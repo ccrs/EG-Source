@@ -16,12 +16,17 @@
  */
 
 #include "ScriptMgr.h"
+#include "AreaBoundary.h"
 #include "CommonHelpers.h"
+#include "Containers.h"
 #include "GameObject.h"
+#include "GameTime.h"
 #include "Map.h"
 #include "MotionMaster.h"
 #include "MovementTypedefs.h"
 #include "ObjectAccessor.h"
+#include "ObjectMgr.h"
+#include "Optional.h"
 #include "Player.h"
 #include "ScriptedCreature.h"
 #include "ScriptedGossip.h"
@@ -33,6 +38,7 @@
 #include "WaypointManager.h"
 #include "WorldStatePackets.h"
 #include <algorithm>
+#include <array>
 #include <functional>
 #include <list>
 #include <map>
@@ -55,6 +61,10 @@ enum BattleForTheUndercityMisc
     NPC_SYLVANAS = 31651,
     NPC_VARIMATHRAS = 31565,
     NPC_BLIGHT_ABERRATION = 31844,
+    NPC_BLIGHT_SPREADER = 31831,
+    NPC_DOOMGUARD_PILLAGER = 32159,
+    NPC_DEATHGUARD_ELITE = 7980,
+    NPC_SEVERED_HEAD_OF_PUTRESS = 32305,
     NPC_KHANOK = 32160,
     NPC_LEGION_WORLD_PORTAL = 32232,
     NPC_PERFIDIOUS_DREADLORD = 32391,
@@ -150,52 +160,66 @@ enum BattleForTheUndercityMisc
     SPAWN_GROUP_HORDE_COURTYARD_BANNERS = 1038,
     SPAWN_GROUP_HORDE_THRONE_PORTAL = 1039,
     SPAWN_GROUP_HORDE_INNER_SANCTUM_BANNERS = 1040,
+    SPAWN_GROUP_HORDE_LEGION_PORTALS = 1041,
+    SPAWN_GROUP_ALLIANCE_STAGING = 1042,
 
     SUMMON_GROUP_COURTYARD_WAVE_FIRST = 0,
     SUMMON_GROUP_COURTYARD_WAVE_LAST = 22,
     SUMMON_GROUP_INNER_SANCTUM_WAVE_FIRST = 23,
     SUMMON_GROUP_INNER_SANCTUM_WAVE_LAST = 77,
-    SUMMON_GROUP_ROYAL_QUARTER_WAVE_FIRST = 78,
-    SUMMON_GROUP_ROYAL_QUARTER_WAVE_LAST = 91,
-    SUMMON_GROUP_BLIGHT_ABERRATION = 92,
-    SUMMON_GROUP_KHANOK = 93,
-    SUMMON_GROUP_VARIMATHRAS_COURTYARD = 94,
-    SUMMON_GROUP_VARIMATHRAS_INNER_SANCTUM = 95,
-    SUMMON_GROUP_VARIMATHRAS_HALL = 96,
-    SUMMON_GROUP_VARIMATHRAS_ROYAL_QUARTER = 97,
-    SUMMON_GROUP_VARIAN_WRYNN_HORDE_RUN = 98,
-    SUMMON_GROUP_JAINA_PROUDMOORE_HORDE_RUN = 99,
-    SUMMON_GROUP_STORMWIND_ELITE_FIRST = 100,
-    SUMMON_GROUP_STORMWIND_ELITE_LAST = 108,
-    SUMMON_GROUP_SAURFANG = 109,
-    SUMMON_GROUP_DISTANT_VOICE = 110,
-    SUMMON_GROUP_GREAT_WIND_VORTEX_1 = 111,
-    SUMMON_GROUP_GREAT_WIND_VORTEX_2 = 112,
-    SUMMON_GROUP_BATTLEGUARD_MARCH_FIRST = 113,
-    SUMMON_GROUP_BATTLEGUARD_MARCH_LAST = 122,
-    SUMMON_GROUP_DEATHGUARD_ELITE_1 = 123,
-    SUMMON_GROUP_DEATHGUARD_ELITE_2 = 124,
-    SUMMON_GROUP_DEATHGUARD_ELITE_3 = 125,
-    SUMMON_GROUP_DEATHGUARD_ELITE_4 = 126,
-    SUMMON_GROUP_DEATHGUARD_ELITE_5 = 127,
-    SUMMON_GROUP_DEATHGUARD_ELITE_6 = 128,
-    SUMMON_GROUP_BATTLEGUARD_REINFORCEMENT_1 = 129,
-    SUMMON_GROUP_BATTLEGUARD_REINFORCEMENT_2 = 130,
+    SUMMON_GROUP_BLIGHT_ABERRATION = 78,
+    SUMMON_GROUP_KHANOK = 79,
+    SUMMON_GROUP_VARIMATHRAS_COURTYARD = 80,
+    SUMMON_GROUP_VARIMATHRAS_INNER_SANCTUM = 81,
+    SUMMON_GROUP_VARIMATHRAS_HALL = 82,
+    SUMMON_GROUP_VARIMATHRAS_ROYAL_QUARTER = 83,
+    SUMMON_GROUP_VARIAN_WRYNN_HORDE_RUN = 84,
+    SUMMON_GROUP_JAINA_PROUDMOORE_HORDE_RUN = 85,
+    SUMMON_GROUP_STORMWIND_ELITE_FIRST = 86,
+    SUMMON_GROUP_STORMWIND_ELITE_LAST = 94,
+    SUMMON_GROUP_SAURFANG = 95,
+    SUMMON_GROUP_DISTANT_VOICE = 96,
+    SUMMON_GROUP_GREAT_WIND_VORTEX_1 = 97,
+    SUMMON_GROUP_GREAT_WIND_VORTEX_2 = 98,
+    SUMMON_GROUP_BATTLEGUARD_MARCH_FIRST = 99,
+    SUMMON_GROUP_BATTLEGUARD_MARCH_LAST = 108,
+    SUMMON_GROUP_DEATHGUARD_ELITE_1 = 109,
+    SUMMON_GROUP_DEATHGUARD_ELITE_2 = 110,
+    SUMMON_GROUP_DEATHGUARD_ELITE_3 = 111,
+    SUMMON_GROUP_DEATHGUARD_ELITE_4 = 112,
+    SUMMON_GROUP_DEATHGUARD_ELITE_5 = 113,
+    SUMMON_GROUP_DEATHGUARD_ELITE_6 = 114,
+    SUMMON_GROUP_BATTLEGUARD_REINFORCEMENT_1 = 115,
+    SUMMON_GROUP_BATTLEGUARD_REINFORCEMENT_2 = 116,
+    SUMMON_GROUP_BLIGHT_SPREADER_FIRST = 117,
+    SUMMON_GROUP_BLIGHT_SPREADER_WALKER_FIRST = 119,
+    SUMMON_GROUP_BLIGHT_SPREADER_LAST = 121,
+    SUMMON_GROUP_BATTLEGUARD_INNER_SANCTUM = 122,
+    SUMMON_GROUP_BATTLEGUARD_LOWER_CITY_1 = 123,
+    SUMMON_GROUP_BATTLEGUARD_LOWER_CITY_2 = 124,
+    SUMMON_GROUP_BATTLEGUARD_LOWER_CITY_3 = 125,
+    SUMMON_GROUP_FELGUARD_AMBUSH = 126,
+    SUMMON_GROUP_INNER_SANCTUM_PACK = 127,
+    SUMMON_GROUP_LEGION_PORTAL_STRIDE = 20,
 
     SUMMON_GROUP_SEWER_POOL_WAVE_FIRST = 0,
-    SUMMON_GROUP_SEWER_POOL_WAVE_LAST = 27,
+    SUMMON_GROUP_SEWER_POOL_WAVE_LAST = 2,
     SUMMON_GROUP_APOTHECARIUM_WAVE_FIRST = 28,
-    SUMMON_GROUP_APOTHECARIUM_WAVE_LAST = 65,
+    SUMMON_GROUP_APOTHECARIUM_WAVE_LAST = 28,
     SUMMON_GROUP_ENGORGED_BLIGHT_WORM = 66,
     SUMMON_GROUP_STORMWIND_ELITES = 67,
     SUMMON_GROUP_GRAND_APOTHECARY_PUTRESS = 68,
     SUMMON_GROUP_THRONE_HORDE = 69,
     SUMMON_GROUP_PERFIDIOUS_DREADLORDS = 70,
+    SUMMON_GROUP_STORMWIND_ELITE_RUNNER_1 = 71,
+    SUMMON_GROUP_STORMWIND_ELITE_RUNNER_2 = 72,
+    SUMMON_GROUP_STORMWIND_ELITES_LATE = 73,
+    SUMMON_GROUP_STORMWIND_ELITE_RUNNER_3 = 74,
+    SUMMON_GROUP_STORMWIND_ELITE_RUNNER_4 = 75,
 
     SUMMON_GROUP_JAINA_ORGRIMMAR = 0,
 
     PATH_THRALL = 3165000,
-    PATH_THRALL_DESCENT = 3165001,
     PATH_SYLVANAS = 3165100,
     PATH_GREAT_WIND_VORTEX_1 = 3178200,
     PATH_GREAT_WIND_VORTEX_2 = 3178201,
@@ -205,10 +229,14 @@ enum BattleForTheUndercityMisc
     PATH_BATTLEGUARD_MARCH = 3173900,
     PATH_BATTLEGUARD_COURTYARD = 3173910,
     PATH_BATTLEGUARD_REINFORCEMENT = 3173920,
+    PATH_BATTLEGUARD_INNER_SANCTUM = 3173930,
     PATH_STORMWIND_ELITE_FORMATION = 3163900,
-    PATH_VARIMATHRAS_RETREAT = 3156500,
+    PATH_BLIGHT_SPREADER_WALKER = 3183100,
     PATH_VARIAN_WRYNN = 3240100,
     PATH_JAINA_PROUDMOORE = 3240200,
+    PATH_SEWER_POOL_LANE = 3240150,
+    PATH_STORMWIND_ELITE_RUNNER = 3238700,
+    PATH_APOTHECARIUM_LANE = 3240153,
     PATH_JAINA_PROUDMOORE_ORGRIMMAR = 3236400,
     PATH_SYLVANAS_ORGRIMMAR = 3141900,
 
@@ -238,6 +266,7 @@ enum BattleForTheUndercityMisc
     POINT_SYLVANAS_COLLAPSED_HALL = 71,
     POINT_SYLVANAS_THRONE_ROOM = 89,
     POINT_SYLVANAS_PLATFORM = 90,
+    POINT_SYLVANAS_DAIS_EDGE = 92,
 
     POINT_VARIAN_SEWERS_ENTRANCE = 4,
     POINT_VARIAN_SEWER_POOL = 17,
@@ -469,9 +498,11 @@ enum BattleForTheUndercityMisc
     DATA_HALL_REOPEN,
     DATA_LEGION_PORTALS_OPEN,
     DATA_LEGION_PORTALS_COLLAPSE,
+    DATA_LEGION_PORTAL_ATTACKERS,
     DATA_RELEASE_POINT,
     DATA_THRONE_DEFENDERS,
     DATA_RESET_RUN,
+    DATA_BLIGHT_EMPOWERMENT,
 
     ACTION_COUNTDOWN = 1,
     ACTION_BATTLE_BEGUN,
@@ -486,6 +517,7 @@ enum BattleForTheUndercityMisc
     ACTION_SYLVANAS_DESCENT,
     ACTION_SYLVANAS_ASSASSINATE,
     ACTION_SYLVANAS_ASCENSION,
+    ACTION_SYLVANAS_THRONE_FIGHT,
     ACTION_JAINA_BRILLIANCE,
     ACTION_JAINA_THRONE,
     ACTION_VARIMATHRAS_LEAVE,
@@ -511,6 +543,37 @@ enum BattleForTheUndercityMisc
     GROUP_EMPTY_RUN,
     GROUP_COMBAT
 };
+
+static CircleBoundary const UndercityShaftBoundary(Position(1544.5f, 240.8f), 25.0);
+static ZRangeBoundary const UndercityShaftHeightBoundary(-35.0f, 100.0f);
+static Position const CourtyardAnchorPosition(1798.851f, 254.913f, 59.989f, 3.464667f);
+static Position const InnerSanctumAnchorPosition(1589.82f, 380.491f, -62.178f, 1.448623f);
+static Position const ThroneRoomAnchorPosition(1301.873f, 359.193f, -67.202f, 4.438606f);
+static Position const ThroneRoomStairFootPosition(1293.6f, 335.0f, -60.0f);
+static Position const ThrallThroneFightPosition(1282.09f, 349.457f, -65.002f, 3.717f);
+static Position const ThrallVictoryPosition(1288.643f, 350.153f, -65.002f, 3.2475f);
+static Position const ThrallDaisJumpPosition(1299.23f, 347.188f, -65.028f);
+static std::array<Position, 4> const ThrallDescentPositions =
+{
+    { { 1536.29f, 240.87f, 32.691f }, { 1552.11f, 240.627f, 7.23f }, { 1536.28f, 241.042f, -18.751f }, { 1543.74f, 240.91f, -41.361f } }
+};
+static Position const AberrationLedgePosition(1805.277f, 264.089f, 65.598f);
+static Position const VarimathrasRetreatPosition(1418.325f, 422.797f, -55.511f);
+static Position const DoomguardCircleCenterPosition(1595.0f, 392.0f, -52.0f);
+static Position const SylvanasCourtyardPosition(1793.3f, 242.75f, 60.6f, 2.095199f);
+static Position const SylvanasHeartstrikeReturnPosition(1789.81f, 238.394f, 60.54f, 3.146326f);
+static Position const SylvanasShaftBottomPosition(1532.84f, 241.1f, -41.38f);
+static Position const SylvanasInnerSanctumPosition(1573.46f, 394.16f, -65.47f, 4.471601f);
+static Position const SylvanasThroneRoomPosition(1301.34f, 357.48f, -67.2f, 4.450124f);
+static Position const SylvanasThroneFightPosition(1278.554f, 349.844f, -65.002f, 4.2888f);
+static Position const SylvanasVictoryPosition(1288.892f, 350.89f, -65.002f, 3.3512f);
+static Position const SylvanasDaisJumpPosition(1295.91f, 348.353f, -65.028f);
+static Position const VarianSewerPoolPosition(1675.941f, 576.456f, -15.608f, 4.3557f);
+static Position const VarianDreadlordFightPosition(1497.294f, 422.507f, -62.12f);
+static Position const VarianPutressFightPosition(1431.094f, 416.168f, -85.202f, 4.5248f);
+static Position const JainaThroneArrivalPosition(1304.28f, 365.908f, -67.292f, 4.1033f);
+static Position const JainaThroneDaisPosition(1299.745f, 349.481f, -65.061f);
+static Position const SaurfangLandingPosition(1299.3f, 346.037f, -65.028f);
 
 class EG_zone_undercity_battle : public WorldZoneScript
 {
@@ -570,6 +633,7 @@ public:
         if (_cleanupPending)
         {
             _cleanupPending = false;
+            BattleEvents.clear();
 
             GuidUnorderedSet const summonGUIDs = std::move(_summonGUIDs);
             _summonGUIDs.clear();
@@ -577,8 +641,18 @@ public:
                 if (Creature* summon = map->GetCreature(guid))
                     summon->DespawnOrUnsummon();
 
-            OnRunEnd(map);
+            OnBattleEnd(map);
         }
+        else if (_handledState != BattleState)
+        {
+            _handledState = BattleState;
+            OnBattleState(map, BattleState);
+        }
+
+        std::vector<std::pair<uint32, uint32>> const events = std::move(BattleEvents);
+        BattleEvents.clear();
+        for (auto const& [event, value] : events)
+            OnBattleEvent(map, event, value);
 
         if (_changedWorldStates.empty())
             return;
@@ -628,26 +702,33 @@ protected:
     void ResetLeader(Map* map, ObjectGuid const& guid)
     {
         if (Creature* leader = map->GetCreature(guid))
+        {
+            leader->setActive(false);
             leader->DespawnOrUnsummon(0s, 5s);
+        }
     }
 
-    virtual void OnRunEnd(Map* /*map*/) { }
+    virtual void OnBattleEnd(Map* /*map*/) { }
+    virtual void OnBattleState(Map* /*map*/, uint32 /*state*/) { }
+    virtual void OnBattleEvent(Map* /*map*/, uint32 /*event*/, uint32 /*value*/) { }
 
     uint32 BattleState;
     TaskScheduler Scheduler;
+    std::vector<std::pair<uint32, uint32>> BattleEvents;
 
 private:
     std::map<uint32, uint32> const _idleWorldStates;
     std::map<uint32, uint32> _worldStates;
     std::set<uint32> _changedWorldStates;
     GuidUnorderedSet _summonGUIDs;
+    Optional<uint32> _handledState;
     bool _cleanupPending;
 };
 
 class EG_zone_undercity_battle_horde : public EG_zone_undercity_battle
 {
 public:
-    EG_zone_undercity_battle_horde() : EG_zone_undercity_battle("EG_zone_undercity_battle_horde", PHASE_HORDE, { { WORLD_STATE_HORDE_BATTLE_BEGUN, 0 }, { WORLD_STATE_HORDE_COUNTDOWN, 0 }, { WORLD_STATE_HORDE_COUNTDOWN_MINUTES, 0 }, { WORLD_STATE_HORDE_ENEMY_CONTROLS_UNDERCITY, 1 }, { WORLD_STATE_HORDE_RUN_ACTIVE, 0 }, { WORLD_STATE_HORDE_COURTYARD_PROGRESS, 0 }, { WORLD_STATE_HORDE_INNER_SANCTUM_PROGRESS, 0 }, { WORLD_STATE_HORDE_ROYAL_QUARTER_PROGRESS, 0 }, { WORLD_STATE_HORDE_COURTYARD_FIGHT, 0 }, { WORLD_STATE_HORDE_COURTYARD_CONTROLLED, 0 }, { WORLD_STATE_HORDE_INNER_SANCTUM_FIGHT, 0 }, { WORLD_STATE_HORDE_INNER_SANCTUM_CONTROLLED, 0 }, { WORLD_STATE_HORDE_ROYAL_QUARTER_FIGHT, 0 }, { WORLD_STATE_HORDE_ROYAL_QUARTER_CONTROLLED, 0 }, { WORLD_STATE_HORDE_RESET_MINUTES, 0 }, { WORLD_STATE_HORDE_RESET_COUNTDOWN, 0 } }), _runStartPending(false), _beginPending(false), _creditPending(false) { }
+    EG_zone_undercity_battle_horde() : EG_zone_undercity_battle("EG_zone_undercity_battle_horde", PHASE_HORDE, { { WORLD_STATE_HORDE_BATTLE_BEGUN, 0 }, { WORLD_STATE_HORDE_COUNTDOWN, 0 }, { WORLD_STATE_HORDE_COUNTDOWN_MINUTES, 0 }, { WORLD_STATE_HORDE_ENEMY_CONTROLS_UNDERCITY, 1 }, { WORLD_STATE_HORDE_RUN_ACTIVE, 0 }, { WORLD_STATE_HORDE_COURTYARD_PROGRESS, 0 }, { WORLD_STATE_HORDE_INNER_SANCTUM_PROGRESS, 0 }, { WORLD_STATE_HORDE_ROYAL_QUARTER_PROGRESS, 0 }, { WORLD_STATE_HORDE_COURTYARD_FIGHT, 0 }, { WORLD_STATE_HORDE_COURTYARD_CONTROLLED, 0 }, { WORLD_STATE_HORDE_INNER_SANCTUM_FIGHT, 0 }, { WORLD_STATE_HORDE_INNER_SANCTUM_CONTROLLED, 0 }, { WORLD_STATE_HORDE_ROYAL_QUARTER_FIGHT, 0 }, { WORLD_STATE_HORDE_ROYAL_QUARTER_CONTROLLED, 0 }, { WORLD_STATE_HORDE_RESET_MINUTES, 0 }, { WORLD_STATE_HORDE_RESET_COUNTDOWN, 0 } }) { }
 
     void OnCreatureCreate(Creature* creature) override
     {
@@ -673,8 +754,13 @@ public:
             case NPC_SAURFANG:
                 _saurfangGUID = creature->GetGUID();
                 break;
+            case NPC_SEVERED_HEAD_OF_PUTRESS:
+                _severedHeadGUID = creature->GetGUID();
+                break;
             case NPC_LEGION_WORLD_PORTAL:
-                _legionPortalGUIDs.insert(creature->GetGUID());
+                for (size_t i = 0; i < _legionPortalGUIDs.size(); ++i)
+                    if (creature->HasStringId(Trinity::StringFormat("undercity_legion_portal_{}", i + 1)))
+                        _legionPortalGUIDs[i] = creature->GetGUID();
                 break;
             case NPC_CAVE_IN_DUMMY:
                 _caveInDummyGUIDs.insert(creature->GetGUID());
@@ -689,7 +775,7 @@ public:
         EG_zone_undercity_battle::OnCreatureRemove(creature);
 
         ObjectGuid const guid = creature->GetGUID();
-        _legionPortalGUIDs.erase(guid);
+        std::replace(_legionPortalGUIDs.begin(), _legionPortalGUIDs.end(), guid, ObjectGuid::Empty);
         _caveInDummyGUIDs.erase(guid);
         if (guid == _thrallGUID)
         {
@@ -704,7 +790,13 @@ public:
         else if (guid == _varianGUID)
             _varianGUID.Clear();
         else if (guid == _jainaGUID)
+        {
             _jainaGUID.Clear();
+            if (Creature* head = creature->GetMap()->GetCreature(_severedHeadGUID))
+                head->DespawnOrUnsummon();
+        }
+        else if (guid == _severedHeadGUID)
+            _severedHeadGUID.Clear();
         else if (guid == _saurfangGUID)
             _saurfangGUID.Clear();
     }
@@ -751,6 +843,10 @@ public:
                     break;
 
                 SetData(DATA_BATTLE_STATE, BATTLE_STATE_ROYAL_QUARTER_CONTROLLED);
+                for (ObjectGuid const& guid : _legionAttackerGUIDs)
+                    if (Creature* attacker = unit->GetMap()->GetCreature(guid))
+                        attacker->DespawnOrUnsummon();
+                _legionAttackerGUIDs.clear();
                 if (Creature* thrall = unit->GetMap()->GetCreature(_thrallGUID))
                     thrall->AI()->DoAction(ACTION_ROYAL_QUARTER_CONTROLLED);
                 break;
@@ -785,12 +881,28 @@ public:
         if (eventId != EVENT_CALL_OF_AIR || !obj || obj->GetGUID() != _thrallGUID || BattleState != BATTLE_STATE_COURTYARD_CONTROLLED)
             return;
 
-        obj->GetMap()->SpawnGroupSpawn(SPAWN_GROUP_HORDE_CYCLONES, true);
-        std::list<Player*> players;
-        obj->GetPlayerListInGrid(players, 50.0f);
-        for (Player* player : players)
-            if (HasPlayer(player->GetGUID()))
-                player->CastSpell(player, SPELL_CYCLONE_FALL, true);
+        Map* map = obj->GetMap();
+        map->SpawnGroupSpawn(SPAWN_GROUP_HORDE_CYCLONES, true);
+        Scheduler.Schedule(0s, [this, map](TaskContext context)
+        {
+            if (BattleState != BATTLE_STATE_COURTYARD_CONTROLLED && BattleState != BATTLE_STATE_INNER_SANCTUM_FIGHT)
+                return;
+
+            for (ObjectGuid const& guid : GetPlayers())
+            {
+                Player* player = ObjectAccessor::GetPlayer(map, guid);
+                if (!player || !player->IsAlive())
+                    continue;
+
+                bool const inShaft = UndercityShaftBoundary.IsWithinBoundary(player) && UndercityShaftHeightBoundary.IsWithinBoundary(player);
+                if (inShaft && !player->HasAura(SPELL_CYCLONE_FALL))
+                    player->CastSpell(player, SPELL_CYCLONE_FALL, true);
+                else if (!inShaft && !player->IsFalling() && player->HasAura(SPELL_CYCLONE_FALL))
+                    player->RemoveAurasDueToSpell(SPELL_CYCLONE_FALL);
+            }
+
+            context.Repeat(500ms);
+        });
     }
 
     void SetData(uint32 type, uint32 value) override
@@ -801,7 +913,8 @@ public:
             case DATA_HALL_REOPEN:
             case DATA_LEGION_PORTALS_OPEN:
             case DATA_LEGION_PORTALS_COLLAPSE:
-                _pendingEvents.emplace_back(type, value);
+            case DATA_LEGION_PORTAL_ATTACKERS:
+                BattleEvents.emplace_back(type, value);
                 return;
             case DATA_BATTLE_STATE:
                 break;
@@ -820,13 +933,11 @@ public:
                     break;
 
                 BattleState = BATTLE_STATE_COUNTDOWN;
-                _runStartPending = true;
                 SetWorldState(WORLD_STATE_HORDE_RUN_ACTIVE, 1);
                 SetWorldState(WORLD_STATE_HORDE_COUNTDOWN, 1);
                 StartCountdown(WORLD_STATE_HORDE_COUNTDOWN_MINUTES, [this]()
                 {
                     BattleState = BATTLE_STATE_BEGUN;
-                    _beginPending = true;
                     SetWorldState(WORLD_STATE_HORDE_COUNTDOWN, 0);
                     SetWorldState(WORLD_STATE_HORDE_BATTLE_BEGUN, 1);
                 });
@@ -886,7 +997,6 @@ public:
                 SetWorldState(WORLD_STATE_HORDE_ROYAL_QUARTER_CONTROLLED, 1);
                 SetWorldState(WORLD_STATE_HORDE_ROYAL_QUARTER_PROGRESS, 2);
                 SetWorldState(WORLD_STATE_HORDE_RESET_COUNTDOWN, 1);
-                _creditPending = true;
                 StartCountdown(WORLD_STATE_HORDE_RESET_MINUTES, [this]()
                 {
                     EndRun();
@@ -901,76 +1011,117 @@ public:
     {
         EG_zone_undercity_battle::OnUpdate(map, diff);
 
-        if (_runStartPending)
-        {
-            _runStartPending = false;
-            for (uint32 groupId : { SPAWN_GROUP_HORDE_COURTYARD, SPAWN_GROUP_HORDE_LOWER_CITY, SPAWN_GROUP_HORDE_INNER_SANCTUM, SPAWN_GROUP_HORDE_ROYAL_QUARTER })
-                map->SpawnGroupSpawn(groupId, true);
-            if (Creature* thrall = map->GetCreature(_thrallGUID))
-                thrall->AI()->DoAction(ACTION_COUNTDOWN);
-        }
-
-        if (_beginPending)
-        {
-            _beginPending = false;
-            if (Creature* thrall = map->GetCreature(_thrallGUID))
-                thrall->AI()->DoAction(ACTION_BATTLE_BEGUN);
-        }
-
-        std::vector<std::pair<uint32, uint32>> const pendingEvents = std::move(_pendingEvents);
-        _pendingEvents.clear();
-        for (auto const& [event, value] : pendingEvents)
-        {
-            switch (event)
-            {
-                case DATA_HALL_COLLAPSE:
-                    for (ObjectGuid const& guid : _caveInDummyGUIDs)
-                        if (Creature* dummy = map->GetCreature(guid))
-                            dummy->CastSpell(dummy, SPELL_HALL_BLOWN_UP);
-                    break;
-                case DATA_HALL_REOPEN:
-                    for (ObjectGuid const& guid : _caveInGUIDs)
-                        if (GameObject* caveIn = map->GetGameObject(guid))
-                            caveIn->ResetDoorOrButton();
-                    break;
-                case DATA_LEGION_PORTALS_OPEN:
-                    for (ObjectGuid const& guid : _legionPortalGUIDs)
-                        if (Creature* portal = map->GetCreature(guid))
-                            portal->CastSpell(nullptr, SPELL_OPENING_LEGION_PORTALS);
-                    break;
-                case DATA_LEGION_PORTALS_COLLAPSE:
-                    for (ObjectGuid const& guid : _legionPortalGUIDs)
-                        if (Creature* portal = map->GetCreature(guid))
-                            if (portal->HasStringId(Trinity::StringFormat("undercity_legion_portal_{}", value)))
-                                portal->CastSpell(nullptr, SPELL_PORTAL_COLLAPSE);
-                    break;
-                default:
-                    break;
-            }
-        }
-
-        if (!_creditPending)
-            return;
-
-        _creditPending = false;
-        for (ObjectGuid const& guid : GetPlayers())
-            if (Player* player = ObjectAccessor::GetPlayer(map, guid))
-                if (player->GetZoneId() == ZONE_UNDERCITY && player->GetQuestStatus(QUEST_BATTLE_FOR_THE_UNDERCITY_HORDE) == QUEST_STATUS_INCOMPLETE)
-                    player->AreaExploredOrEventHappens(QUEST_BATTLE_FOR_THE_UNDERCITY_HORDE);
+        Creature* thrall = map->GetCreature(_thrallGUID);
+        if (BattleState >= BATTLE_STATE_BEGUN && BattleState <= BATTLE_STATE_ROYAL_QUARTER_CONTROLLED && thrall && thrall->HasAura(SPELL_WARCHIEFS_BLESSING_AURA))
+            for (ObjectGuid const& guid : GetPlayers())
+                if (Player* player = ObjectAccessor::GetPlayer(map, guid))
+                    if (player->IsAlive() && !player->HasAura(SPELL_WARCHIEFS_BLESSING_PLAYER))
+                        player->CastSpell(player, SPELL_WARCHIEFS_BLESSING_PLAYER, true);
     }
 
 private:
-    void OnRunEnd(Map* map) override
+    void OnBattleState(Map* map, uint32 state) override
     {
-        _runStartPending = false;
-        _beginPending = false;
-        _creditPending = false;
-        _pendingEvents.clear();
-        for (uint32 groupId : { SPAWN_GROUP_HORDE_COURTYARD, SPAWN_GROUP_HORDE_LOWER_CITY, SPAWN_GROUP_HORDE_CYCLONES, SPAWN_GROUP_HORDE_INNER_SANCTUM, SPAWN_GROUP_HORDE_ROYAL_QUARTER, SPAWN_GROUP_HORDE_COURTYARD_BANNERS, SPAWN_GROUP_HORDE_THRONE_PORTAL, SPAWN_GROUP_HORDE_INNER_SANCTUM_BANNERS })
+        switch (state)
+        {
+            case BATTLE_STATE_IDLE:
+                map->SpawnGroupSpawn(SPAWN_GROUP_HORDE_COURTYARD, true);
+                break;
+            case BATTLE_STATE_COUNTDOWN:
+                for (uint32 groupId : { SPAWN_GROUP_HORDE_COURTYARD, SPAWN_GROUP_HORDE_LOWER_CITY, SPAWN_GROUP_HORDE_INNER_SANCTUM, SPAWN_GROUP_HORDE_ROYAL_QUARTER })
+                    map->SpawnGroupSpawn(groupId, true);
+                if (Creature* thrall = map->GetCreature(_thrallGUID))
+                {
+                    thrall->setActive(true);
+                    thrall->AI()->DoAction(ACTION_COUNTDOWN);
+                }
+                break;
+            case BATTLE_STATE_BEGUN:
+                if (Creature* thrall = map->GetCreature(_thrallGUID))
+                    thrall->AI()->DoAction(ACTION_BATTLE_BEGUN);
+                break;
+            case BATTLE_STATE_ROYAL_QUARTER_CONTROLLED:
+                for (ObjectGuid const& guid : GetPlayers())
+                    if (Player* player = ObjectAccessor::GetPlayer(map, guid))
+                        if (player->GetZoneId() == ZONE_UNDERCITY && player->GetQuestStatus(QUEST_BATTLE_FOR_THE_UNDERCITY_HORDE) == QUEST_STATUS_INCOMPLETE)
+                            player->AreaExploredOrEventHappens(QUEST_BATTLE_FOR_THE_UNDERCITY_HORDE);
+                break;
+            default:
+                break;
+        }
+    }
+
+    void OnBattleEvent(Map* map, uint32 event, uint32 value) override
+    {
+        switch (event)
+        {
+            case DATA_HALL_COLLAPSE:
+                for (ObjectGuid const& guid : _caveInDummyGUIDs)
+                    if (Creature* dummy = map->GetCreature(guid))
+                        dummy->CastSpell(dummy, SPELL_HALL_BLOWN_UP);
+                break;
+            case DATA_HALL_REOPEN:
+                for (ObjectGuid const& guid : _caveInGUIDs)
+                    if (GameObject* caveIn = map->GetGameObject(guid))
+                        caveIn->ResetDoorOrButton();
+                break;
+            case DATA_LEGION_PORTALS_OPEN:
+                for (ObjectGuid const& guid : _legionPortalGUIDs)
+                    if (Creature* portal = map->GetCreature(guid))
+                        portal->CastSpell(nullptr, SPELL_OPENING_LEGION_PORTALS);
+                break;
+            case DATA_LEGION_PORTALS_COLLAPSE:
+                if (Creature* portal = map->GetCreature(_legionPortalGUIDs[value - 1]))
+                    portal->CastSpell(nullptr, SPELL_PORTAL_COLLAPSE);
+                break;
+            case DATA_LEGION_PORTAL_ATTACKERS:
+                Scheduler.Schedule(0s, [this, map](TaskContext context)
+                {
+                    Creature* varimathras = map->GetCreature(_varimathrasGUID);
+                    bool spawning = false;
+                    for (uint8 i = 0; i < _legionPortalGUIDs.size(); ++i)
+                    {
+                        Creature* portal = map->GetCreature(_legionPortalGUIDs[i]);
+                        uint8 const group = uint8(i * SUMMON_GROUP_LEGION_PORTAL_STRIDE + context.GetRepeatCounter());
+                        if (!portal || !varimathras || !varimathras->HasAura(SPELL_OPENING_LEGION_PORTALS, portal->GetGUID()) || context.GetRepeatCounter() >= SUMMON_GROUP_LEGION_PORTAL_STRIDE || !sObjectMgr->GetSummonGroup(NPC_LEGION_WORLD_PORTAL, SUMMONER_TYPE_CREATURE, group))
+                            continue;
+
+                        spawning = true;
+                        std::list<TempSummon*> attackers;
+                        portal->SummonCreatureGroup(group, &attackers);
+                        Position const& destination = i && i < 5 ? ThroneRoomStairFootPosition : ThroneRoomAnchorPosition;
+                        for (TempSummon* attacker : attackers)
+                        {
+                            _legionAttackerGUIDs.push_back(attacker->GetGUID());
+                            Scheduler.Schedule(2500ms, 4300ms, [map, attackerGUID = attacker->GetGUID(), destination](TaskContext /*context*/)
+                            {
+                                if (Creature* attacker = map->GetCreature(attackerGUID))
+                                    if (!attacker->IsEngaged())
+                                        attacker->GetMotionMaster()->MovePoint(0, destination);
+                            });
+                        }
+                    }
+
+                    if (spawning)
+                        context.Repeat(5s);
+                });
+                break;
+            default:
+                break;
+        }
+    }
+
+    void OnBattleEnd(Map* map) override
+    {
+        _legionAttackerGUIDs.clear();
+        for (uint32 groupId : { SPAWN_GROUP_HORDE_COURTYARD, SPAWN_GROUP_HORDE_LOWER_CITY, SPAWN_GROUP_HORDE_CYCLONES, SPAWN_GROUP_HORDE_INNER_SANCTUM, SPAWN_GROUP_HORDE_ROYAL_QUARTER, SPAWN_GROUP_HORDE_COURTYARD_BANNERS, SPAWN_GROUP_HORDE_THRONE_PORTAL, SPAWN_GROUP_HORDE_INNER_SANCTUM_BANNERS, SPAWN_GROUP_HORDE_LEGION_PORTALS })
             map->SpawnGroupDespawn(groupId);
         for (ObjectGuid const& guid : _caveInGUIDs)
             if (GameObject* caveIn = map->GetGameObject(guid))
                 caveIn->ResetDoorOrButton();
+        for (ObjectGuid const& guid : GetPlayers())
+            if (Player* player = ObjectAccessor::GetPlayer(map, guid))
+                player->RemoveAurasDueToSpell(SPELL_WARCHIEFS_BLESSING_PLAYER);
         ResetLeader(map, _thrallGUID);
         ResetLeader(map, _sylvanasGUID);
     }
@@ -981,19 +1132,17 @@ private:
     ObjectGuid _varianGUID;
     ObjectGuid _jainaGUID;
     ObjectGuid _saurfangGUID;
-    GuidUnorderedSet _legionPortalGUIDs;
+    ObjectGuid _severedHeadGUID;
+    std::array<ObjectGuid, 6> _legionPortalGUIDs;
+    GuidVector _legionAttackerGUIDs;
     GuidUnorderedSet _caveInDummyGUIDs;
     GuidUnorderedSet _caveInGUIDs;
-    std::vector<std::pair<uint32, uint32>> _pendingEvents;
-    bool _runStartPending;
-    bool _beginPending;
-    bool _creditPending;
 };
 
 class EG_zone_undercity_battle_alliance : public EG_zone_undercity_battle
 {
 public:
-    EG_zone_undercity_battle_alliance() : EG_zone_undercity_battle("EG_zone_undercity_battle_alliance", PHASE_ALLIANCE, { { WORLD_STATE_ALLIANCE_COUNTDOWN_MINUTES, 0 }, { WORLD_STATE_ALLIANCE_COUNTDOWN, 0 }, { WORLD_STATE_ALLIANCE_SEWERS_PROGRESS, 0 }, { WORLD_STATE_ALLIANCE_SEWERS_FIGHT, 0 }, { WORLD_STATE_ALLIANCE_ENEMY_CONTROLS_UNDERCITY, 1 }, { WORLD_STATE_ALLIANCE_SEWERS_SECURED, 0 }, { WORLD_STATE_ALLIANCE_RUN_ACTIVE, 0 }, { WORLD_STATE_ALLIANCE_MANHUNT_BEGUN, 0 }, { WORLD_STATE_ALLIANCE_APOTHECARIUM_PROGRESS, 0 }, { WORLD_STATE_ALLIANCE_APOTHECARIUM_SECURED, 0 }, { WORLD_STATE_ALLIANCE_APOTHECARIUM_FIGHT, 0 } }), _runStartPending(false), _manhuntPending(false), _teslaPending(false), _defendersPending(false) { }
+    EG_zone_undercity_battle_alliance() : EG_zone_undercity_battle("EG_zone_undercity_battle_alliance", PHASE_ALLIANCE, { { WORLD_STATE_ALLIANCE_COUNTDOWN_MINUTES, 0 }, { WORLD_STATE_ALLIANCE_COUNTDOWN, 0 }, { WORLD_STATE_ALLIANCE_SEWERS_PROGRESS, 0 }, { WORLD_STATE_ALLIANCE_SEWERS_FIGHT, 0 }, { WORLD_STATE_ALLIANCE_ENEMY_CONTROLS_UNDERCITY, 1 }, { WORLD_STATE_ALLIANCE_SEWERS_SECURED, 0 }, { WORLD_STATE_ALLIANCE_RUN_ACTIVE, 0 }, { WORLD_STATE_ALLIANCE_MANHUNT_BEGUN, 0 }, { WORLD_STATE_ALLIANCE_APOTHECARIUM_PROGRESS, 0 }, { WORLD_STATE_ALLIANCE_APOTHECARIUM_SECURED, 0 }, { WORLD_STATE_ALLIANCE_APOTHECARIUM_FIGHT, 0 } }) { }
 
     void OnCreatureCreate(Creature* creature) override
     {
@@ -1009,7 +1158,7 @@ public:
                 break;
             case NPC_GRAND_APOTHECARY_PUTRESS:
                 _putressGUID = creature->GetGUID();
-                _teslaPending = true;
+                BattleEvents.emplace_back(DATA_BLIGHT_EMPOWERMENT, 0);
                 break;
             case NPC_THRALL_THRONE:
                 _thrallGUID = creature->GetGUID();
@@ -1018,7 +1167,7 @@ public:
                 _teslaGUIDs.insert(creature->GetGUID());
                 break;
             case NPC_WARSONG_BATTLEGUARD_THRONE:
-                if (!creature->IsSummon())
+                if (CreatureData const* data = creature->GetCreatureData(); data && data->spawnGroupData && data->spawnGroupData->groupId == SPAWN_GROUP_ALLIANCE_THRONE)
                     _battleguardGUIDs.insert(creature->GetGUID());
                 break;
             default:
@@ -1093,57 +1242,12 @@ public:
         }
     }
 
-    void OnUpdate(Map* map, uint32 diff) override
-    {
-        EG_zone_undercity_battle::OnUpdate(map, diff);
-
-        if (_runStartPending)
-        {
-            _runStartPending = false;
-            for (uint32 groupId : { SPAWN_GROUP_ALLIANCE_ENTRANCE, SPAWN_GROUP_ALLIANCE_SEWERS, SPAWN_GROUP_ALLIANCE_APOTHECARIUM })
-                map->SpawnGroupSpawn(groupId, true);
-            if (Creature* varian = map->GetCreature(_varianGUID))
-                varian->AI()->DoAction(ACTION_COUNTDOWN);
-        }
-
-        if (_teslaPending)
-        {
-            _teslaPending = false;
-            for (ObjectGuid const& guid : _teslaGUIDs)
-                if (Creature* tesla = map->GetCreature(guid))
-                    tesla->CastSpell(nullptr, SPELL_BLIGHT_EMPOWERMENT);
-        }
-
-        if (_defendersPending)
-        {
-            _defendersPending = false;
-            Creature* varian = map->GetCreature(_varianGUID);
-            for (ObjectGuid const& guid : _battleguardGUIDs)
-            {
-                Creature* battleguard = map->GetCreature(guid);
-                if (!battleguard || !varian)
-                    continue;
-
-                battleguard->SetImmuneToAll(false);
-                battleguard->SetReactState(REACT_AGGRESSIVE);
-                battleguard->AI()->AttackStart(varian);
-            }
-        }
-
-        if (!_manhuntPending)
-            return;
-
-        _manhuntPending = false;
-        if (Creature* varian = map->GetCreature(_varianGUID))
-            varian->AI()->DoAction(ACTION_MANHUNT);
-    }
-
     void SetData(uint32 type, uint32 value) override
     {
         switch (type)
         {
             case DATA_THRONE_DEFENDERS:
-                _defendersPending = true;
+                BattleEvents.emplace_back(type, value);
                 return;
             case DATA_RESET_RUN:
                 Scheduler.Schedule(11500ms, [this](TaskContext /*context*/)
@@ -1168,13 +1272,11 @@ public:
                     break;
 
                 BattleState = BATTLE_STATE_COUNTDOWN;
-                _runStartPending = true;
                 SetWorldState(WORLD_STATE_ALLIANCE_RUN_ACTIVE, 1);
                 SetWorldState(WORLD_STATE_ALLIANCE_COUNTDOWN, 1);
                 StartCountdown(WORLD_STATE_ALLIANCE_COUNTDOWN_MINUTES, [this]()
                 {
                     BattleState = BATTLE_STATE_BEGUN;
-                    _manhuntPending = true;
                     SetWorldState(WORLD_STATE_ALLIANCE_COUNTDOWN, 0);
                     SetWorldState(WORLD_STATE_ALLIANCE_MANHUNT_BEGUN, 1);
                 });
@@ -1221,12 +1323,64 @@ public:
     }
 
 private:
-    void OnRunEnd(Map* map) override
+    void OnBattleState(Map* map, uint32 state) override
     {
-        _runStartPending = false;
-        _manhuntPending = false;
-        _teslaPending = false;
-        _defendersPending = false;
+        switch (state)
+        {
+            case BATTLE_STATE_IDLE:
+                map->SpawnGroupSpawn(SPAWN_GROUP_ALLIANCE_STAGING, true);
+                break;
+            case BATTLE_STATE_COUNTDOWN:
+                for (uint32 groupId : { SPAWN_GROUP_ALLIANCE_ENTRANCE, SPAWN_GROUP_ALLIANCE_SEWERS, SPAWN_GROUP_ALLIANCE_APOTHECARIUM })
+                    map->SpawnGroupSpawn(groupId, true);
+                if (Creature* varian = map->GetCreature(_varianGUID))
+                {
+                    varian->setActive(true);
+                    varian->AI()->DoAction(ACTION_COUNTDOWN);
+                }
+                break;
+            case BATTLE_STATE_BEGUN:
+                if (Creature* varian = map->GetCreature(_varianGUID))
+                    varian->AI()->DoAction(ACTION_MANHUNT);
+                break;
+            default:
+                break;
+        }
+    }
+
+    void OnBattleEvent(Map* map, uint32 event, uint32 /*value*/) override
+    {
+        switch (event)
+        {
+            case DATA_BLIGHT_EMPOWERMENT:
+                for (ObjectGuid const& guid : _teslaGUIDs)
+                    if (Creature* tesla = map->GetCreature(guid))
+                        tesla->CastSpell(nullptr, SPELL_BLIGHT_EMPOWERMENT);
+                break;
+            case DATA_THRONE_DEFENDERS:
+            {
+                Creature* varian = map->GetCreature(_varianGUID);
+                if (!varian)
+                    break;
+
+                for (ObjectGuid const& guid : _battleguardGUIDs)
+                {
+                    if (Creature* battleguard = map->GetCreature(guid))
+                    {
+                        battleguard->SetImmuneToAll(false);
+                        battleguard->SetReactState(REACT_AGGRESSIVE);
+                        battleguard->AI()->AttackStart(varian);
+                    }
+                }
+                break;
+            }
+            default:
+                break;
+        }
+    }
+
+    void OnBattleEnd(Map* map) override
+    {
         for (uint32 groupId : { SPAWN_GROUP_ALLIANCE_ENTRANCE, SPAWN_GROUP_ALLIANCE_SEWERS, SPAWN_GROUP_ALLIANCE_APOTHECARIUM, SPAWN_GROUP_ALLIANCE_THRONE })
             map->SpawnGroupDespawn(groupId);
         ResetLeader(map, _varianGUID);
@@ -1239,19 +1393,15 @@ private:
     ObjectGuid _thrallGUID;
     GuidUnorderedSet _teslaGUIDs;
     GuidUnorderedSet _battleguardGUIDs;
-    bool _runStartPending;
-    bool _manhuntPending;
-    bool _teslaPending;
-    bool _defendersPending;
 };
 
 struct EG_npc_undercity_leader : public ScriptedAI
 {
-    EG_npc_undercity_leader(Creature* creature, uint32 gossipMenu, uint32 readyText, uint32 busyText) : ScriptedAI(creature), Summons(me), HasAnchor(false), _gossipMenu(gossipMenu), _readyText(readyText), _busyText(busyText), _pathStarted(false)
+    EG_npc_undercity_leader(Creature* creature, uint32 gossipMenu, uint32 readyText, uint32 busyText) : ScriptedAI(creature), Summons(me), HasAnchor(false), _gossipMenu(gossipMenu), _readyText(readyText), _busyText(busyText)
     {
         Combat.SetValidator([this]
         {
-            return !me->HasUnitState(UNIT_STATE_CASTING);
+            return me->IsInCombat() && !me->HasUnitState(UNIT_STATE_CASTING);
         });
     }
 
@@ -1290,44 +1440,34 @@ struct EG_npc_undercity_leader : public ScriptedAI
 
     void WaypointPathEnded(uint32 /*nodeId*/, uint32 /*pathId*/) override
     {
-        _pathStarted = false;
         PathEnded();
-    }
-
-    void MoveInLineOfSight(Unit* who) override
-    {
-        if (me->IsEngaged() && me->HasReactState(REACT_AGGRESSIVE) && me->CanStartAttack(who, false))
-            me->EngageWithTarget(who);
-
-        ScriptedAI::MoveInLineOfSight(who);
     }
 
     void EnterEvadeMode(EvadeReason /*why*/) override
     {
-        Combat.CancelGroup(GROUP_COMBAT);
-        me->AttackStop();
+        me->CombatStop(true);
         me->GetThreatManager().ClearAllThreat();
         EngagementOver();
-        me->GetMotionMaster()->Remove(CHASE_MOTION_TYPE);
-        if (HasAnchor)
-            me->GetMotionMaster()->MovePoint(POINT_ANCHOR, Anchor, true, Anchor.GetOrientation());
+        if (me->GetVehicle())
+            return;
+
+        me->AddUnitState(UNIT_STATE_EVADE);
+        me->GetMotionMaster()->MoveTargetedHome();
     }
 
     void UpdateAI(uint32 diff) override
     {
-        if (_pathStarted && me->GetMotionMaster()->GetCurrentMovementGeneratorType(MOTION_SLOT_DEFAULT) != WAYPOINT_MOTION_TYPE)
-        {
-            _pathStarted = false;
-            if (ZoneScript* zoneScript = me->GetZoneScript())
-                zoneScript->SetData(DATA_BATTLE_STATE, BATTLE_STATE_IDLE);
-            return;
-        }
-
         Scheduler.Update(diff);
         _waves.Update(diff);
 
         if (!UpdateVictim())
             return;
+
+        if (me->GetExactDist(me->GetHomePosition()) > 70.0f)
+        {
+            EnterEvadeMode(EVADE_REASON_BOUNDARY);
+            return;
+        }
 
         Combat.Update(diff);
         DoMeleeAttackIfReady();
@@ -1348,37 +1488,124 @@ protected:
 
     virtual void PathEnded() { }
 
-    void StartPath(uint32 pathId)
-    {
-        _pathStarted = true;
-        me->GetMotionMaster()->MovePath(pathId, false);
-    }
-
-    void StartWaves(uint8 firstGroup, uint8 lastGroup, Milliseconds interval)
+    void StartWaves(uint8 firstGroup, uint8 lastGroup, Milliseconds interval, size_t batch, Position const& destination)
     {
         _waves.CancelAll();
-        _waves.Schedule(0s, [this, firstGroup, lastGroup, interval](TaskContext context)
+        std::vector<std::vector<TempSummonData>> waves;
+        for (uint8 group = firstGroup; group <= lastGroup; ++group)
+            if (std::vector<TempSummonData> const* data = sObjectMgr->GetSummonGroup(me->GetEntry(), SUMMONER_TYPE_CREATURE, group))
+                waves.push_back(*data);
+
+        if (batch)
         {
-            SummonWave(uint8(firstGroup + context.GetRepeatCounter() % (lastGroup - firstGroup + 1)));
+            std::vector<TempSummonData> members;
+            for (std::vector<TempSummonData> const& wave : waves)
+                members.insert(members.end(), wave.begin(), wave.end());
+
+            waves.clear();
+            for (size_t first = 0; first < members.size(); first += batch)
+                waves.emplace_back(members.begin() + first, members.begin() + std::min(first + batch, members.size()));
+        }
+
+        if (waves.empty())
+            return;
+
+        _waves.Schedule(0s, [this, waves, interval, destination](TaskContext context)
+        {
+            for (TempSummonData const& data : waves[context.GetRepeatCounter() % waves.size()])
+                SummonWave(data, destination);
             context.Repeat(interval);
         });
     }
 
-    void SummonWave(uint8 summonGroup)
+    void StartRefill(uint8 firstGroup, uint8 lastGroup, uint32 firstPath, size_t maxAlive)
     {
-        std::list<TempSummon*> attackers;
-        me->SummonCreatureGroup(summonGroup, &attackers);
-        for (TempSummon* attacker : attackers)
+        _waves.CancelAll();
+        std::vector<RefillPoint> points;
+        for (uint8 group = firstGroup; group <= lastGroup; ++group)
+        {
+            std::vector<TempSummonData> const* data = sObjectMgr->GetSummonGroup(me->GetEntry(), SUMMONER_TYPE_CREATURE, group);
+            if (!data)
+                continue;
+
+            for (TempSummonData const& row : *data)
+            {
+                auto itr = std::find_if(points.begin(), points.end(), [&row](RefillPoint const& point) { return point.Rows.front().pos.GetExactDist(row.pos) < 0.1f; });
+                if (itr == points.end())
+                    points.push_back({ { row }, firstPath + group - firstGroup, ObjectGuid::Empty, 0 });
+                else
+                    itr->Rows.push_back(row);
+            }
+        }
+
+        if (points.empty())
+            return;
+
+        _waves.Schedule(0s, [this, points, maxAlive](TaskContext context) mutable
+        {
+            uint32 const now = GameTime::GetGameTimeMS();
+            size_t alive = size_t(std::count_if(points.begin(), points.end(), [this](RefillPoint const& point)
+            {
+                Creature* occupant = ObjectAccessor::GetCreature(*me, point.Occupant);
+                return occupant && occupant->IsAlive();
+            }));
+            uint8 spawned = 0;
+            for (RefillPoint& point : points)
+            {
+                Creature* occupant = ObjectAccessor::GetCreature(*me, point.Occupant);
+                if (occupant && occupant->IsAlive())
+                    continue;
+
+                if (!point.Occupant.IsEmpty() && !point.ReadyTime)
+                {
+                    point.ReadyTime = now + urand(2100, 6700);
+                    continue;
+                }
+
+                if (now < point.ReadyTime || spawned >= 10 || alive >= maxAlive)
+                    continue;
+
+                TempSummonData const& row = Trinity::Containers::SelectRandomContainerElement(point.Rows);
+                TempSummon* attacker = me->SummonCreature(row.entry, row.pos, row.type, Milliseconds(row.time));
+                if (!attacker)
+                    continue;
+
+                _waveGUIDs.push_back(attacker->GetGUID());
+                point.Occupant = attacker->GetGUID();
+                point.ReadyTime = 0;
+                ++spawned;
+                ++alive;
+                if (WaypointPath const* path = sWaypointMgr->GetPath(point.Path); path && !path->nodes.empty())
+                {
+                    WaypointNode const& node = Trinity::Containers::SelectRandomContainerElement(path->nodes);
+                    attacker->GetMotionMaster()->MovePoint(0, node.x, node.y, node.z);
+                }
+            }
+
+            context.Repeat(5s);
+        });
+    }
+
+    void SummonWave(TempSummonData const& data, Position const& destination)
+    {
+        if (TempSummon* attacker = me->SummonCreature(data.entry, data.pos, data.type, Milliseconds(data.time)))
         {
             _waveGUIDs.push_back(attacker->GetGUID());
-            attacker->AI()->AttackStart(me);
-            me->EngageWithTarget(attacker);
+            if (data.entry == NPC_DOOMGUARD_PILLAGER)
+                attacker->GetMotionMaster()->MoveCirclePath(DoomguardCircleCenterPosition.GetPositionX(), DoomguardCircleCenterPosition.GetPositionY(), DoomguardCircleCenterPosition.GetPositionZ(), 21.0f, false, 5);
+            else
+                attacker->GetMotionMaster()->MovePoint(0, destination);
         }
+    }
+
+    void CancelWaves()
+    {
+        _waves.CancelAll();
     }
 
     void StopWaves()
     {
-        _waves.CancelAll();
+        CancelWaves();
         for (ObjectGuid const& guid : _waveGUIDs)
             if (Creature* attacker = ObjectAccessor::GetCreature(*me, guid))
                 if (attacker->IsAlive())
@@ -1399,18 +1626,25 @@ protected:
     bool HasAnchor;
 
 private:
+    struct RefillPoint
+    {
+        std::vector<TempSummonData> Rows;
+        uint32 Path;
+        ObjectGuid Occupant;
+        uint32 ReadyTime;
+    };
+
     uint32 const _gossipMenu;
     uint32 const _readyText;
     uint32 const _busyText;
     TaskScheduler _waves;
     GuidVector _waveGUIDs;
-    bool _pathStarted;
 };
 
 // 31650 - Thrall
 struct EG_npc_undercity_thrall : public EG_npc_undercity_leader
 {
-    EG_npc_undercity_thrall(Creature* creature) : EG_npc_undercity_leader(creature, GOSSIP_MENU_THRALL, NPC_TEXT_THRALL_READY, NPC_TEXT_THRALL_BUSY), _descentStep(0) { }
+    EG_npc_undercity_thrall(Creature* creature) : EG_npc_undercity_leader(creature, GOSSIP_MENU_THRALL, NPC_TEXT_THRALL_READY, NPC_TEXT_THRALL_BUSY), _descentStep(0), _approachDone(false) { }
 
     void DoAction(int32 action) override
     {
@@ -1452,28 +1686,40 @@ struct EG_npc_undercity_thrall : public EG_npc_undercity_leader
                     me->CastSpell(me, SPELL_WARCHIEFS_BLESSING);
                     me->CastSpell(me, SPELL_WARCHIEFS_BLESSING_AURA);
                 })
+                .Schedule(39200ms, [this](TaskContext /*context*/)
+                {
+                    me->ReplaceAllNpcFlags(UNIT_NPC_FLAG_NONE);
+                    me->SetImmuneToNPC(false);
+                    me->GetMotionMaster()->MovePath(PATH_THRALL, false);
+                    if (Creature* sylvanas = GetActor(DATA_SYLVANAS))
+                        sylvanas->AI()->DoAction(ACTION_START_PATH);
+                })
                 .Schedule(40200ms, [this](TaskContext /*context*/)
                 {
                     Talk(SAY_THRALL_ONWARD);
-                    me->ReplaceAllNpcFlags(UNIT_NPC_FLAG_NONE);
-                    me->SetImmuneToNPC(false);
-                    StartPath(PATH_THRALL);
-                    if (Creature* sylvanas = GetActor(DATA_SYLVANAS))
-                        sylvanas->AI()->DoAction(ACTION_START_PATH);
+                })
+                .Schedule(40900ms, [this](TaskContext context)
+                {
                     for (uint8 i = 0; i <= SUMMON_GROUP_BATTLEGUARD_MARCH_LAST - SUMMON_GROUP_BATTLEGUARD_MARCH_FIRST; ++i)
                     {
                         std::list<TempSummon*> battleguards;
                         me->SummonCreatureGroup(SUMMON_GROUP_BATTLEGUARD_MARCH_FIRST + i, &battleguards);
                         for (TempSummon* battleguard : battleguards)
-                        {
                             _battleguardGUIDs.push_back(battleguard->GetGUID());
-                            battleguard->GetMotionMaster()->MovePath(PATH_BATTLEGUARD_MARCH + i, false);
-                        }
                     }
+
+                    context.Schedule(1900ms, [this](TaskContext /*context*/)
+                    {
+                        for (size_t i = 0; i < _battleguardGUIDs.size(); ++i)
+                            if (Creature* battleguard = ObjectAccessor::GetCreature(*me, _battleguardGUIDs[i]))
+                                battleguard->GetMotionMaster()->MovePath(PATH_BATTLEGUARD_MARCH + i, false);
+                    });
                 });
                 break;
             case ACTION_COURTYARD_CONTROLLED:
                 StopWaves();
+                Summons.DespawnEntry(NPC_BLIGHT_SPREADER);
+                _spreaderGroups.clear();
                 HasAnchor = false;
                 ReleaseSylvanas(POINT_SYLVANAS_COURTYARD);
                 me->ResumeMovement();
@@ -1507,16 +1753,56 @@ struct EG_npc_undercity_thrall : public EG_npc_undercity_leader
                 {
                     Talk(SAY_THRALL_WE_COME_FOR_YOU);
                 })
-                .Schedule(38800ms, [this](TaskContext /*context*/)
+                .Schedule(38800ms, [this](TaskContext context)
                 {
                     HasAnchor = false;
                     ReleaseSylvanas(POINT_SYLVANAS_INNER_SANCTUM);
                     me->ResumeMovement();
+                    context.Schedule(50800ms, [this](TaskContext /*context*/)
+                    {
+                        me->SummonCreatureGroup(SUMMON_GROUP_DEATHGUARD_ELITE_4);
+                    })
+                    .Schedule(77800ms, [this](TaskContext /*context*/)
+                    {
+                        me->SummonCreatureGroup(SUMMON_GROUP_DEATHGUARD_ELITE_5);
+                    })
+                    .Schedule(95400ms, [this](TaskContext /*context*/)
+                    {
+                        ActorTalk(DATA_SYLVANAS, SAY_SYLVANAS_ROYAL_QUARTER_AHEAD);
+                    })
+                    .Schedule(102400ms, [this](TaskContext /*context*/)
+                    {
+                        me->SummonCreatureGroup(SUMMON_GROUP_VARIMATHRAS_HALL);
+                    })
+                    .Schedule(103800ms, [this](TaskContext /*context*/)
+                    {
+                        ActorTalk(DATA_VARIMATHRAS, SAY_VARIMATHRAS_BRING_DOWN_THE_HALLS);
+                    })
+                    .Schedule(107000ms, [this](TaskContext /*context*/)
+                    {
+                        if (Creature* varimathras = GetActor(DATA_VARIMATHRAS))
+                            varimathras->AI()->DoAction(ACTION_VARIMATHRAS_RETREAT);
+                    })
+                    .Schedule(107400ms, [this](TaskContext /*context*/)
+                    {
+                        if (ZoneScript* zoneScript = me->GetZoneScript())
+                            zoneScript->SetData(DATA_HALL_COLLAPSE, 0);
+                    })
+                    .Schedule(122900ms, [this](TaskContext /*context*/)
+                    {
+                        _approachDone = true;
+                        ReleaseSylvanas(POINT_SYLVANAS_ROYAL_QUARTER_APPROACH);
+                        me->ResumeMovement();
+                    });
                 });
                 break;
             case ACTION_ROYAL_QUARTER_CONTROLLED:
                 StopWaves();
-                Scheduler.Schedule(2600ms, [this](TaskContext /*context*/)
+                Scheduler.Schedule(7800ms, [this](TaskContext /*context*/)
+                {
+                    Summons.DespawnEntry(NPC_DEATHGUARD_ELITE);
+                })
+                .Schedule(2600ms, [this](TaskContext /*context*/)
                 {
                     Talk(SAY_THRALL_VICTORIOUS);
                 })
@@ -1559,7 +1845,7 @@ struct EG_npc_undercity_thrall : public EG_npc_undercity_leader
                             vortices.emplace_back(vortex->GetGUID(), path);
                     }
 
-                    context.Schedule(2600ms, [this, vortices](TaskContext /*context*/)
+                    context.Schedule(1600ms, [this, vortices](TaskContext /*context*/)
                     {
                         for (auto const& [guid, path] : vortices)
                             if (Creature* vortex = ObjectAccessor::GetCreature(*me, guid))
@@ -1614,9 +1900,9 @@ struct EG_npc_undercity_thrall : public EG_npc_undercity_leader
                 .Schedule(56500ms, [this](TaskContext /*context*/)
                 {
                     Talk(SAY_THRALL_ATTACK);
-                    Anchor.Relocate(1798.851f, 254.913f, 59.989f, 3.464667f);
-                    HasAnchor = true;
-                    StartWaves(SUMMON_GROUP_COURTYARD_WAVE_FIRST, SUMMON_GROUP_COURTYARD_WAVE_LAST, 10400ms);
+                    StartWaves(SUMMON_GROUP_COURTYARD_WAVE_FIRST, SUMMON_GROUP_COURTYARD_WAVE_LAST, 2300ms, 3, CourtyardAnchorPosition);
+                    for (uint8 group = SUMMON_GROUP_BLIGHT_SPREADER_FIRST; group <= SUMMON_GROUP_BLIGHT_SPREADER_LAST; ++group)
+                        SummonBlightSpreader(group);
                     ReleaseSylvanas(POINT_SYLVANAS_COURTYARD_ENTRANCE);
                     me->ResumeMovement();
                 })
@@ -1635,8 +1921,12 @@ struct EG_npc_undercity_thrall : public EG_npc_undercity_leader
                 });
                 break;
             case POINT_THRALL_COURTYARD:
-                if (GetBattleState() == BATTLE_STATE_COURTYARD_FIGHT)
-                    me->PauseMovement();
+                if (GetBattleState() != BATTLE_STATE_COURTYARD_FIGHT)
+                    break;
+
+                me->PauseMovement();
+                Anchor.Relocate(CourtyardAnchorPosition);
+                HasAnchor = true;
                 break;
             case POINT_THRALL_COURTYARD_SECURED:
                 me->PauseMovement();
@@ -1681,19 +1971,34 @@ struct EG_npc_undercity_thrall : public EG_npc_undercity_leader
                 })
                 .Schedule(73200ms, [this](TaskContext /*context*/)
                 {
-                    WaypointPath const* path = sWaypointMgr->GetPath(PATH_THRALL_DESCENT);
-                    if (path && !path->nodes.empty() && _descentStep < path->nodes.size())
-                        me->NearTeleportTo(path->nodes.back().x, path->nodes.back().y, path->nodes.back().z, me->GetOrientation());
+                    if (_descentStep < ThrallDescentPositions.size())
+                        me->NearTeleportTo(ThrallDescentPositions.back().GetPositionX(), ThrallDescentPositions.back().GetPositionY(), ThrallDescentPositions.back().GetPositionZ(), me->GetOrientation());
                     Talk(SAY_THRALL_INNER_SANCTUM_BREACHED);
                     if (ZoneScript* zoneScript = me->GetZoneScript())
                         zoneScript->SetData(DATA_BATTLE_STATE, BATTLE_STATE_INNER_SANCTUM_FIGHT);
                     ReleaseSylvanas(POINT_SYLVANAS_SHAFT);
                     me->ResumeMovement();
+                })
+                .Schedule(76700ms, [this](TaskContext /*context*/)
+                {
+                    SummonEmoteGroup(SUMMON_GROUP_BATTLEGUARD_LOWER_CITY_1, EMOTE_STATE_READY2H);
+                })
+                .Schedule(87200ms, [this](TaskContext /*context*/)
+                {
+                    SummonEmoteGroup(SUMMON_GROUP_BATTLEGUARD_LOWER_CITY_2, EMOTE_STATE_READY2H);
+                })
+                .Schedule(94500ms, [this](TaskContext /*context*/)
+                {
+                    SummonEmoteGroup(SUMMON_GROUP_BATTLEGUARD_LOWER_CITY_3, EMOTE_STATE_READY2H);
                 });
                 break;
             case POINT_THRALL_LOWER_CITY:
                 me->PauseMovement();
-                Scheduler.Schedule(7100ms, [this](TaskContext /*context*/)
+                Scheduler.Schedule(42200ms, [this](TaskContext /*context*/)
+                {
+                    SummonEmoteGroup(SUMMON_GROUP_FELGUARD_AMBUSH, EMOTE_STATE_READY2HL);
+                })
+                .Schedule(7100ms, [this](TaskContext /*context*/)
                 {
                     ActorTalk(DATA_SYLVANAS, SAY_SYLVANAS_BEAUTIFUL_CITY);
                 })
@@ -1725,7 +2030,7 @@ struct EG_npc_undercity_thrall : public EG_npc_undercity_leader
                 break;
             case POINT_THRALL_INNER_SANCTUM:
                 me->PauseMovement();
-                Anchor.Relocate(1589.82f, 380.491f, -62.178f, 1.448623f);
+                Anchor.Relocate(InnerSanctumAnchorPosition);
                 HasAnchor = true;
                 Scheduler.Schedule(16600ms, [this](TaskContext /*context*/)
                 {
@@ -1734,6 +2039,18 @@ struct EG_npc_undercity_thrall : public EG_npc_undercity_leader
                 .Schedule(17600ms, [this](TaskContext /*context*/)
                 {
                     me->SummonCreatureGroup(SUMMON_GROUP_VARIMATHRAS_INNER_SANCTUM);
+                })
+                .Schedule(86800ms, [this](TaskContext /*context*/)
+                {
+                    me->SummonCreatureGroup(SUMMON_GROUP_INNER_SANCTUM_PACK);
+                })
+                .Schedule(18500ms, [this](TaskContext /*context*/)
+                {
+                    std::list<TempSummon*> battleguards;
+                    me->SummonCreatureGroup(SUMMON_GROUP_BATTLEGUARD_INNER_SANCTUM, &battleguards);
+                    for (TempSummon* battleguard : battleguards)
+                        battleguard->GetMotionMaster()->MovePath(PATH_BATTLEGUARD_INNER_SANCTUM, false);
+                    StartWaves(SUMMON_GROUP_INNER_SANCTUM_WAVE_FIRST, SUMMON_GROUP_INNER_SANCTUM_WAVE_LAST, 5700ms, 0, Anchor);
                 })
                 .Schedule(20700ms, [this](TaskContext /*context*/)
                 {
@@ -1747,7 +2064,6 @@ struct EG_npc_undercity_thrall : public EG_npc_undercity_leader
                 .Schedule(27200ms, [this](TaskContext /*context*/)
                 {
                     ActorTalk(DATA_VARIMATHRAS, SAY_VARIMATHRAS_BROTHERS_HUNGRY);
-                    StartWaves(SUMMON_GROUP_INNER_SANCTUM_WAVE_FIRST, SUMMON_GROUP_INNER_SANCTUM_WAVE_LAST, 5700ms);
                     if (Creature* sylvanas = GetActor(DATA_SYLVANAS))
                         sylvanas->AI()->DoAction(ACTION_SYLVANAS_ASSASSINATE);
                 })
@@ -1766,39 +2082,8 @@ struct EG_npc_undercity_thrall : public EG_npc_undercity_leader
                 });
                 break;
             case POINT_THRALL_ROYAL_QUARTER_APPROACH:
-                me->PauseMovement();
-                me->SummonCreatureGroup(SUMMON_GROUP_DEATHGUARD_ELITE_4);
-                Scheduler.Schedule(27s, [this](TaskContext /*context*/)
-                {
-                    me->SummonCreatureGroup(SUMMON_GROUP_DEATHGUARD_ELITE_5);
-                })
-                .Schedule(44600ms, [this](TaskContext /*context*/)
-                {
-                    ActorTalk(DATA_SYLVANAS, SAY_SYLVANAS_ROYAL_QUARTER_AHEAD);
-                })
-                .Schedule(51600ms, [this](TaskContext /*context*/)
-                {
-                    me->SummonCreatureGroup(SUMMON_GROUP_VARIMATHRAS_HALL);
-                })
-                .Schedule(53s, [this](TaskContext /*context*/)
-                {
-                    ActorTalk(DATA_VARIMATHRAS, SAY_VARIMATHRAS_BRING_DOWN_THE_HALLS);
-                })
-                .Schedule(56200ms, [this](TaskContext /*context*/)
-                {
-                    if (Creature* varimathras = GetActor(DATA_VARIMATHRAS))
-                        varimathras->AI()->DoAction(ACTION_VARIMATHRAS_RETREAT);
-                })
-                .Schedule(56600ms, [this](TaskContext /*context*/)
-                {
-                    if (ZoneScript* zoneScript = me->GetZoneScript())
-                        zoneScript->SetData(DATA_HALL_COLLAPSE, 0);
-                })
-                .Schedule(72100ms, [this](TaskContext /*context*/)
-                {
-                    ReleaseSylvanas(POINT_SYLVANAS_ROYAL_QUARTER_APPROACH);
-                    me->ResumeMovement();
-                });
+                if (!_approachDone)
+                    me->PauseMovement();
                 break;
             case POINT_THRALL_COLLAPSED_HALL:
                 me->PauseMovement();
@@ -1817,6 +2102,7 @@ struct EG_npc_undercity_thrall : public EG_npc_undercity_leader
                 .Schedule(21600ms, [this](TaskContext /*context*/)
                 {
                     me->SummonCreatureGroup(SUMMON_GROUP_VARIMATHRAS_ROYAL_QUARTER);
+                    me->GetMap()->SpawnGroupSpawn(SPAWN_GROUP_HORDE_LEGION_PORTALS, true);
                 })
                 .Schedule(26100ms, [this](TaskContext /*context*/)
                 {
@@ -1839,7 +2125,7 @@ struct EG_npc_undercity_thrall : public EG_npc_undercity_leader
                 break;
             case POINT_THRALL_THRONE_ROOM:
                 me->PauseMovement();
-                Anchor.Relocate(1301.873f, 359.193f, -67.202f, 4.438606f);
+                Anchor.Relocate(ThroneRoomAnchorPosition);
                 HasAnchor = true;
                 Scheduler.Schedule(1s, [this](TaskContext /*context*/)
                 {
@@ -1849,11 +2135,10 @@ struct EG_npc_undercity_thrall : public EG_npc_undercity_leader
                 {
                     ActorTalk(DATA_VARIMATHRAS, SAY_VARIMATHRAS_WELCOME_TO_YOUR_FUTURE);
                 })
-                .Schedule(5100ms, [this](TaskContext context)
+                .Schedule(5800ms, [this](TaskContext /*context*/)
                 {
-                    SummonWave(uint8(SUMMON_GROUP_ROYAL_QUARTER_WAVE_FIRST + context.GetRepeatCounter()));
-                    if (context.GetRepeatCounter() < uint32(SUMMON_GROUP_ROYAL_QUARTER_WAVE_LAST - SUMMON_GROUP_ROYAL_QUARTER_WAVE_FIRST))
-                        context.Repeat(12s);
+                    if (ZoneScript* zoneScript = me->GetZoneScript())
+                        zoneScript->SetData(DATA_LEGION_PORTAL_ATTACKERS, 0);
                 })
                 .Schedule(62100ms, [this](TaskContext /*context*/)
                 {
@@ -1906,6 +2191,13 @@ struct EG_npc_undercity_thrall : public EG_npc_undercity_leader
                 .Schedule(227300ms, [this](TaskContext /*context*/)
                 {
                     me->SummonCreatureGroup(SUMMON_GROUP_DISTANT_VOICE);
+                })
+                .Schedule(232600ms, [this](TaskContext /*context*/)
+                {
+                    Anchor.Relocate(ThrallVictoryPosition);
+                    me->GetMotionMaster()->MovePoint(POINT_ANCHOR, ThrallThroneFightPosition, true, ThrallThroneFightPosition.GetOrientation());
+                    if (Creature* sylvanas = GetActor(DATA_SYLVANAS))
+                        sylvanas->AI()->DoAction(ACTION_SYLVANAS_THRONE_FIGHT);
                 })
                 .Schedule(235600ms, [this](TaskContext /*context*/)
                 {
@@ -1974,11 +2266,17 @@ struct EG_npc_undercity_thrall : public EG_npc_undercity_leader
                 {
                     Talk(SAY_THRALL_ALLIANCE_HORNS);
                     me->ResumeMovement();
+                    me->GetMotionMaster()->MoveJump(ThrallDaisJumpPosition, 8.0f, 9.29f);
                 });
                 break;
             case POINT_THRALL_ALLIANCE_INTRUSION:
                 me->PauseMovement();
-                Scheduler.Schedule(13300ms, [this](TaskContext /*context*/)
+                Combat.CancelAll();
+                Scheduler.Schedule(86100ms, [this](TaskContext /*context*/)
+                {
+                    me->CastSpell(me, SPELL_THUNDER);
+                })
+                .Schedule(13300ms, [this](TaskContext /*context*/)
                 {
                     ActorTalk(DATA_VARIAN_WRYNN_HORDE_RUN, SAY_VARIAN_HORDE_RUN_AWAY_TOO_LONG);
                 })
@@ -2077,6 +2375,7 @@ struct EG_npc_undercity_thrall : public EG_npc_undercity_leader
         {
             case NPC_BLIGHT_ABERRATION:
                 summon->AI()->Talk(SAY_BLIGHT_ABERRATION_RELEASED);
+                summon->GetMotionMaster()->MovePoint(0, AberrationLedgePosition);
                 Scheduler.Schedule(7900ms, [this, aberrationGUID = summon->GetGUID()](TaskContext /*context*/)
                 {
                     Creature* aberration = ObjectAccessor::GetCreature(*me, aberrationGUID);
@@ -2085,8 +2384,6 @@ struct EG_npc_undercity_thrall : public EG_npc_undercity_leader
 
                     aberration->AI()->Talk(SAY_BLIGHT_ABERRATION_ROAR);
                     aberration->SetImmuneToAll(false);
-                    aberration->AI()->AttackStart(me);
-                    me->EngageWithTarget(aberration);
                 });
                 break;
             case NPC_KHANOK:
@@ -2117,27 +2414,36 @@ struct EG_npc_undercity_thrall : public EG_npc_undercity_leader
                 summon->GetMotionMaster()->MovePath(PATH_JAINA_PROUDMOORE_HORDE_RUN, false);
                 break;
             case NPC_SAURFANG:
-            {
-                WaypointPath const* path = sWaypointMgr->GetPath(PATH_SAURFANG);
-                if (!path || path->nodes.empty())
-                    break;
-
-                WaypointNode const& node = path->nodes.front();
-                summon->GetMotionMaster()->MoveJump(node.x, node.y, node.z, summon->GetOrientation(), 12.0f, Movement::gravity * summon->GetExactDist(node.x, node.y, node.z) / 24.0f);
+                summon->GetMotionMaster()->MoveJump(SaurfangLandingPosition, 12.0f, 8.78f);
                 Scheduler.Schedule(2300ms, [this, saurfangGUID = summon->GetGUID()](TaskContext /*context*/)
                 {
                     if (Creature* saurfang = ObjectAccessor::GetCreature(*me, saurfangGUID))
                         saurfang->GetMotionMaster()->MovePath(PATH_SAURFANG, false);
                 });
                 break;
-            }
             default:
                 break;
         }
     }
 
-    void JustEngagedWith(Unit* /*who*/) override
+    void SummonedCreatureDies(Creature* summon, Unit* /*killer*/) override
     {
+        auto itr = _spreaderGroups.find(summon->GetGUID());
+        if (itr == _spreaderGroups.end())
+            return;
+
+        uint8 const group = itr->second;
+        _spreaderGroups.erase(itr);
+        Scheduler.Schedule(19s, 79s, [this, group](TaskContext /*context*/)
+        {
+            if (GetBattleState() == BATTLE_STATE_COURTYARD_FIGHT)
+                SummonBlightSpreader(group);
+        });
+    }
+
+    void JustAppeared() override
+    {
+        EG_npc_undercity_leader::JustAppeared();
         Combat.Schedule(7300ms, GROUP_COMBAT, [this](TaskContext context)
         {
             DoCastVictim(SPELL_LAVA_BURST);
@@ -2158,6 +2464,11 @@ struct EG_npc_undercity_thrall : public EG_npc_undercity_leader
             DoCastVictim(SPELL_FORCE_OF_NATURE);
             context.Repeat(68s, 106s);
         });
+    }
+
+    void JustEngagedWith(Unit* /*who*/) override
+    {
+        me->SetHomePosition(HasAnchor ? Anchor : me->GetPosition());
     }
 
 protected:
@@ -2196,6 +2507,26 @@ protected:
     }
 
 private:
+    void SummonEmoteGroup(uint8 group, Emote emote)
+    {
+        std::list<TempSummon*> summons;
+        me->SummonCreatureGroup(group, &summons);
+        for (TempSummon* summon : summons)
+            summon->SetEmoteState(emote);
+    }
+
+    void SummonBlightSpreader(uint8 group)
+    {
+        std::list<TempSummon*> spreaders;
+        me->SummonCreatureGroup(group, &spreaders);
+        for (TempSummon* spreader : spreaders)
+        {
+            _spreaderGroups[spreader->GetGUID()] = group;
+            if (group >= SUMMON_GROUP_BLIGHT_SPREADER_WALKER_FIRST)
+                spreader->GetMotionMaster()->MovePath(PATH_BLIGHT_SPREADER_WALKER + group - SUMMON_GROUP_BLIGHT_SPREADER_WALKER_FIRST, false);
+        }
+    }
+
     void ReleaseSylvanas(uint32 pointId)
     {
         if (Creature* sylvanas = GetActor(DATA_SYLVANAS))
@@ -2210,25 +2541,26 @@ private:
 
     void DescentJump()
     {
-        WaypointPath const* path = sWaypointMgr->GetPath(PATH_THRALL_DESCENT);
-        if (!path || _descentStep >= path->nodes.size())
+        if (_descentStep >= ThrallDescentPositions.size())
             return;
 
-        WaypointNode const& node = path->nodes[_descentStep];
-        me->GetMotionMaster()->MoveJump(node.x, node.y, node.z, me->GetOrientation(), 8.0f, Movement::gravity * me->GetExactDist(node.x, node.y, node.z) / 16.0f, POINT_DESCENT);
+        Position const& destination = ThrallDescentPositions[_descentStep];
+        me->GetMotionMaster()->MoveJump(destination, 8.0f, Movement::gravity * me->GetExactDist(destination) / 16.0f, POINT_DESCENT);
     }
 
     GuidVector _battleguardGUIDs;
     uint32 _descentStep;
+    std::unordered_map<ObjectGuid, uint8> _spreaderGroups;
+    bool _approachDone;
 };
 
 struct EG_npc_undercity_companion : public ScriptedAI
 {
-    EG_npc_undercity_companion(Creature* creature, uint32 pathId, uint32 leaderData, std::set<uint32> stops) : ScriptedAI(creature), _pathId(pathId), _leaderData(leaderData), _stops(std::move(stops)), _releasedPoint(0), _pausedPoint(0)
+    EG_npc_undercity_companion(Creature* creature, uint32 pathId, uint32 leaderData, float attackRange, std::set<uint32> stops, std::map<uint32, Position> returnPoints) : ScriptedAI(creature), HasAnchor(false), _pathId(pathId), _leaderData(leaderData), _attackRange(attackRange), _stops(std::move(stops)), _returnPoints(std::move(returnPoints)), _releasedPoint(0), _pausedPoint(0)
     {
         Combat.SetValidator([this]
         {
-            return !me->HasUnitState(UNIT_STATE_CASTING);
+            return me->IsInCombat() && !me->HasUnitState(UNIT_STATE_CASTING);
         });
     }
 
@@ -2237,7 +2569,7 @@ struct EG_npc_undercity_companion : public ScriptedAI
         if (action != ACTION_START_PATH)
             return;
 
-        me->SetImmuneToNPC(false);
+        me->SetImmuneToAll(false);
         me->GetMotionMaster()->MovePath(_pathId, false);
     }
 
@@ -2251,6 +2583,7 @@ struct EG_npc_undercity_companion : public ScriptedAI
             return;
 
         _pausedPoint = 0;
+        HasAnchor = false;
         me->ResumeMovement();
     }
 
@@ -2261,40 +2594,52 @@ struct EG_npc_undercity_companion : public ScriptedAI
 
         _pausedPoint = waypointId;
         me->PauseMovement();
+        auto itr = _returnPoints.find(waypointId);
+        Anchor = itr != _returnPoints.end() ? itr->second : me->GetPosition();
+        HasAnchor = true;
+        if (itr != _returnPoints.end())
+            me->GetMotionMaster()->MovePoint(POINT_ANCHOR, Anchor, true, Anchor.GetOrientation());
     }
 
     void AttackStart(Unit* victim) override
     {
-        AttackStartCaster(victim, 25.0f);
-    }
-
-    void MoveInLineOfSight(Unit* who) override
-    {
-        if (me->IsEngaged() && me->HasReactState(REACT_AGGRESSIVE) && me->CanStartAttack(who, false))
-            me->EngageWithTarget(who);
-
-        ScriptedAI::MoveInLineOfSight(who);
+        AttackStartCaster(victim, _attackRange);
     }
 
     void EnterEvadeMode(EvadeReason /*why*/) override
     {
-        Combat.CancelAll();
-        me->AttackStop();
+        me->CombatStop(true);
         me->GetThreatManager().ClearAllThreat();
         EngagementOver();
-        me->GetMotionMaster()->Remove(CHASE_MOTION_TYPE);
+        if (me->GetVehicle())
+            return;
+
+        me->AddUnitState(UNIT_STATE_EVADE);
+        me->GetMotionMaster()->MoveTargetedHome();
     }
 
     void UpdateAI(uint32 diff) override
     {
         Scheduler.Update(diff);
 
+        if (me->IsInEvadeMode())
+            return;
+
         if (!UpdateVictim())
         {
+            if (me->HasReactState(REACT_PASSIVE))
+                return;
+
             Creature* leader = GetActor(_leaderData);
-            Unit* victim = leader && me->IsWithinDist(leader, 40.0f) ? leader->GetVictim() : nullptr;
-            if (victim && me->IsValidAttackTarget(victim))
+            Unit* victim = leader ? leader->GetVictim() : nullptr;
+            if (victim && me->IsValidAttackTarget(victim) && me->IsWithinDist(victim, _attackRange) && me->IsWithinLOSInMap(victim))
                 AttackStart(victim);
+            return;
+        }
+
+        if (!me->GetVehicle() && me->GetExactDist(me->GetHomePosition()) > 60.0f)
+        {
+            EnterEvadeMode(EVADE_REASON_BOUNDARY);
             return;
         }
 
@@ -2317,11 +2662,15 @@ protected:
 
     TaskScheduler Scheduler;
     TaskScheduler Combat;
+    Position Anchor;
+    bool HasAnchor;
 
 private:
     uint32 const _pathId;
     uint32 const _leaderData;
+    float const _attackRange;
     std::set<uint32> const _stops;
+    std::map<uint32, Position> const _returnPoints;
     uint32 _releasedPoint;
     uint32 _pausedPoint;
 };
@@ -2329,13 +2678,15 @@ private:
 // 31651 - Lady Sylvanas Windrunner
 struct EG_npc_undercity_sylvanas : public EG_npc_undercity_companion
 {
-    EG_npc_undercity_sylvanas(Creature* creature) : EG_npc_undercity_companion(creature, PATH_SYLVANAS, DATA_THRALL, { POINT_SYLVANAS_GATE, POINT_SYLVANAS_COURTYARD_ENTRANCE, POINT_SYLVANAS_COURTYARD, POINT_SYLVANAS_ELEVATOR, POINT_SYLVANAS_SHAFT, POINT_SYLVANAS_LOWER_CITY, POINT_SYLVANAS_INNER_SANCTUM, POINT_SYLVANAS_ROYAL_QUARTER_APPROACH, POINT_SYLVANAS_COLLAPSED_HALL, POINT_SYLVANAS_THRONE_ROOM, POINT_SYLVANAS_PLATFORM }), _descentPending(false) { }
+    EG_npc_undercity_sylvanas(Creature* creature) : EG_npc_undercity_companion(creature, PATH_SYLVANAS, DATA_THRALL, 30.0f, { POINT_SYLVANAS_GATE, POINT_SYLVANAS_COURTYARD_ENTRANCE, POINT_SYLVANAS_COURTYARD, POINT_SYLVANAS_ELEVATOR, POINT_SYLVANAS_SHAFT, POINT_SYLVANAS_LOWER_CITY, POINT_SYLVANAS_INNER_SANCTUM, POINT_SYLVANAS_ROYAL_QUARTER_APPROACH, POINT_SYLVANAS_COLLAPSED_HALL, POINT_SYLVANAS_THRONE_ROOM, POINT_SYLVANAS_PLATFORM }, { { POINT_SYLVANAS_COURTYARD, SylvanasCourtyardPosition }, { POINT_SYLVANAS_INNER_SANCTUM, SylvanasInnerSanctumPosition }, { POINT_SYLVANAS_THRONE_ROOM, SylvanasThroneRoomPosition } }), _descentPending(false), _assassinations(0) { }
 
     void WaypointReached(uint32 waypointId, uint32 pathId) override
     {
         EG_npc_undercity_companion::WaypointReached(waypointId, pathId);
         if (waypointId == POINT_SYLVANAS_SHAFT && _descentPending)
             Descend();
+        else if (waypointId == POINT_SYLVANAS_DAIS_EDGE)
+            me->GetMotionMaster()->MoveJump(SylvanasDaisJumpPosition, 6.94f, 11.7f);
     }
 
     void DoAction(int32 action) override
@@ -2358,20 +2709,33 @@ struct EG_npc_undercity_sylvanas : public EG_npc_undercity_companion
                     if (GetBattleState() != BATTLE_STATE_INNER_SANCTUM_FIGHT)
                         return;
 
+                    if (!_assassinations)
+                        _assassinations = urand(1, 7);
+
                     if (!me->GetVehicle() && !me->HasUnitState(UNIT_STATE_CASTING))
                     {
+                        --_assassinations;
                         me->CastSpell(nullptr, SPELL_ASSASSINATE_BOARD);
-                        context.Schedule(1s, [this](TaskContext /*context*/)
+                        context.Schedule(100ms, [this](TaskContext /*context*/)
                         {
                             if (me->GetVehicle())
                                 me->CastSpell(nullptr, SPELL_ASSASSINATE_KILL);
                         });
                     }
 
-                    context.Repeat(5s);
+                    if (_assassinations)
+                        context.Repeat(2500ms);
+                    else
+                        context.Repeat(8s, 18s);
                 });
                 break;
+            case ACTION_SYLVANAS_THRONE_FIGHT:
+                Anchor.Relocate(SylvanasVictoryPosition);
+                HasAnchor = true;
+                me->GetMotionMaster()->MovePoint(POINT_ANCHOR, SylvanasThroneFightPosition, true, SylvanasThroneFightPosition.GetOrientation());
+                break;
             case ACTION_SYLVANAS_ASCENSION:
+                Combat.CancelAll();
                 SetData(DATA_RELEASE_POINT, POINT_SYLVANAS_THRONE_ROOM);
                 me->CastSpell(nullptr, SPELL_ASCENSION);
                 break;
@@ -2381,8 +2745,9 @@ struct EG_npc_undercity_sylvanas : public EG_npc_undercity_companion
         }
     }
 
-    void JustEngagedWith(Unit* /*who*/) override
+    void JustAppeared() override
     {
+        EG_npc_undercity_companion::JustAppeared();
         Combat.Schedule(2100ms, GROUP_COMBAT, [this](TaskContext context)
         {
             DoCastVictim(SPELL_SHOOT);
@@ -2398,10 +2763,16 @@ struct EG_npc_undercity_sylvanas : public EG_npc_undercity_companion
             DoCastVictim(SPELL_MULTI_SHOT);
             context.Repeat(7300ms, 34900ms);
         })
-        .Schedule(18300ms, GROUP_COMBAT, [this](TaskContext context)
+        .Schedule(1600ms, GROUP_COMBAT, [this](TaskContext context)
         {
-            if (GetBattleState() == BATTLE_STATE_COURTYARD_FIGHT)
-                me->CastSpell(nullptr, SPELL_HEARTSTRIKE);
+            if (GetBattleState() == BATTLE_STATE_COURTYARD_FIGHT && me->CastSpell(nullptr, SPELL_HEARTSTRIKE) == SPELL_CAST_OK)
+            {
+                Scheduler.Schedule(8s, [this](TaskContext /*context*/)
+                {
+                    if (GetBattleState() == BATTLE_STATE_COURTYARD_FIGHT)
+                        me->GetMotionMaster()->MoveJump(SylvanasHeartstrikeReturnPosition, 50.0f, 4.05f, EVENT_JUMP, true);
+                });
+            }
             context.Repeat(18300ms, 39300ms);
         })
         .Schedule(20s, 40s, GROUP_COMBAT, [this](TaskContext context)
@@ -2412,15 +2783,22 @@ struct EG_npc_undercity_sylvanas : public EG_npc_undercity_companion
         });
     }
 
+    void JustEngagedWith(Unit* /*who*/) override
+    {
+        me->SetHomePosition(HasAnchor ? Anchor : me->GetPosition());
+    }
+
 private:
     void Descend()
     {
         _descentPending = false;
         me->CastSpell(me, SPELL_TELEPORT_VISUAL_ONLY);
-        me->NearTeleportTo(1532.84f, 241.1f, -41.38f, me->GetOrientation());
+        me->NearTeleportTo(SylvanasShaftBottomPosition.GetPositionX(), SylvanasShaftBottomPosition.GetPositionY(), SylvanasShaftBottomPosition.GetPositionZ(), me->GetOrientation());
+        Anchor.Relocate(SylvanasShaftBottomPosition.GetPositionX(), SylvanasShaftBottomPosition.GetPositionY(), SylvanasShaftBottomPosition.GetPositionZ());
     }
 
     bool _descentPending;
+    uint8 _assassinations;
 };
 
 // 31565 - Varimathras
@@ -2455,7 +2833,7 @@ struct EG_npc_undercity_varimathras : public ScriptedAI
                 me->DespawnOrUnsummon(3500ms);
                 break;
             case ACTION_VARIMATHRAS_RETREAT:
-                me->GetMotionMaster()->MovePath(PATH_VARIMATHRAS_RETREAT, false);
+                me->GetMotionMaster()->MovePoint(0, { .Destination = VarimathrasRetreatPosition, .Velocity = 27.97f });
                 me->DespawnOrUnsummon(3700ms);
                 break;
             case ACTION_VARIMATHRAS_ATTACK:
@@ -2465,7 +2843,10 @@ struct EG_npc_undercity_varimathras : public ScriptedAI
                 me->SetReactState(REACT_AGGRESSIVE);
                 ZoneScript* zoneScript = me->GetZoneScript();
                 if (Creature* thrall = zoneScript ? ObjectAccessor::GetCreature(*me, zoneScript->GetGuidData(DATA_THRALL)) : nullptr)
+                {
                     AttackStart(thrall);
+                    me->GetThreatManager().FixateTarget(thrall);
+                }
                 break;
             }
             default:
@@ -2484,22 +2865,23 @@ struct EG_npc_undercity_varimathras : public ScriptedAI
     void JustEngagedWith(Unit* /*who*/) override
     {
         me->CastSpell(me, SPELL_MIGHT_OF_VARIMATHRAS);
-        _scheduler.Schedule(14600ms, [this](TaskContext context)
+        _scheduler.Schedule(9300ms, [this](TaskContext context)
         {
             DoCastSelf(SPELL_SHADOW_BOLT_VOLLEY);
             context.Repeat(14600ms, 27800ms);
         })
-        .Schedule(14600ms, [this](TaskContext context)
+        .Schedule(66300ms, [this](TaskContext context)
         {
             DoCastVictim(SPELL_DRAIN_LIFE);
             context.Repeat(14600ms, 27600ms);
         })
-        .Schedule(33800ms, [this](TaskContext context)
+        .Schedule(24400ms, [this](TaskContext context)
         {
-            DoCastVictim(SPELL_CARRION_SWARM);
-            context.Repeat(33800ms, 35200ms);
+            if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0))
+                DoCast(target, SPELL_CARRION_SWARM);
+            context.Repeat(33800ms, 38800ms);
         })
-        .Schedule(27500ms, [this](TaskContext context)
+        .Schedule(11000ms, [this](TaskContext context)
         {
             DoCastSelf(SPELL_SHADOW_NOVA);
             context.Repeat(27500ms, 89100ms);
@@ -2666,13 +3048,14 @@ struct EG_npc_undercity_varian : public EG_npc_undercity_leader
                 Scheduler.Schedule(4800ms, [this](TaskContext /*context*/)
                 {
                     me->CastSpell(me, SPELL_STRENGTH_OF_WRYNN);
+                    me->SetImmuneToAll(false);
                 })
                 .Schedule(12900ms, [this](TaskContext /*context*/)
                 {
                     Talk(SAY_VARIAN_DESTINY_AWAITS);
                     me->ReplaceAllNpcFlags(UNIT_NPC_FLAG_NONE);
                     me->SetImmuneToNPC(false);
-                    StartPath(PATH_VARIAN_WRYNN);
+                    me->GetMotionMaster()->MovePath(PATH_VARIAN_WRYNN, false);
                     if (Creature* jaina = GetActor(DATA_JAINA_PROUDMOORE))
                         jaina->AI()->DoAction(ACTION_START_PATH);
                 });
@@ -2686,7 +3069,18 @@ struct EG_npc_undercity_varian : public EG_npc_undercity_leader
                 .Schedule(3s, [this](TaskContext /*context*/)
                 {
                     Talk(SAY_VARIAN_FALL_IN);
+                })
+                .Schedule(4500ms, [this](TaskContext /*context*/)
+                {
                     me->SummonCreatureGroup(SUMMON_GROUP_STORMWIND_ELITES);
+                    SummonEliteRunner(SUMMON_GROUP_STORMWIND_ELITE_RUNNER_1, PATH_STORMWIND_ELITE_RUNNER);
+                    SummonEliteRunner(SUMMON_GROUP_STORMWIND_ELITE_RUNNER_2, PATH_STORMWIND_ELITE_RUNNER + 1);
+                })
+                .Schedule(9300ms, [this](TaskContext /*context*/)
+                {
+                    me->SummonCreatureGroup(SUMMON_GROUP_STORMWIND_ELITES_LATE);
+                    SummonEliteRunner(SUMMON_GROUP_STORMWIND_ELITE_RUNNER_3, PATH_STORMWIND_ELITE_RUNNER + 2);
+                    SummonEliteRunner(SUMMON_GROUP_STORMWIND_ELITE_RUNNER_4, PATH_STORMWIND_ELITE_RUNNER + 3);
                 })
                 .Schedule(9500ms, [this](TaskContext /*context*/)
                 {
@@ -2694,12 +3088,14 @@ struct EG_npc_undercity_varian : public EG_npc_undercity_leader
                 })
                 .Schedule(17600ms, [this](TaskContext /*context*/)
                 {
+                    HasAnchor = false;
                     ReleaseJaina(POINT_JAINA_SEWER_POOL);
                     me->ResumeMovement();
                 });
                 break;
             case ACTION_APOTHECARIUM_SECURED:
                 StopWaves();
+                HasAnchor = false;
                 ReleaseJaina(POINT_JAINA_PUTRESS);
                 Scheduler.Schedule(2300ms, [this](TaskContext /*context*/)
                 {
@@ -2745,20 +3141,26 @@ struct EG_npc_undercity_varian : public EG_npc_undercity_leader
                 break;
             case POINT_VARIAN_SEWER_POOL:
                 me->PauseMovement();
+                Anchor.Relocate(VarianSewerPoolPosition);
+                HasAnchor = true;
+                Combat.Schedule(8100ms, GROUP_COMBAT, [this](TaskContext context)
+                {
+                    DoCastSelf(SPELL_WHIRLWIND);
+                    context.Repeat(8100ms, 16900ms);
+                });
                 Scheduler.Schedule(1300ms, [this](TaskContext /*context*/)
                 {
                     Talk(SAY_VARIAN_STAND_YOUR_GROUND);
-                    StartWaves(SUMMON_GROUP_SEWER_POOL_WAVE_FIRST, SUMMON_GROUP_SEWER_POOL_WAVE_LAST, 5400ms);
+                })
+                .Schedule(5700ms, [this](TaskContext /*context*/)
+                {
+                    StartRefill(SUMMON_GROUP_SEWER_POOL_WAVE_FIRST, SUMMON_GROUP_SEWER_POOL_WAVE_LAST, PATH_SEWER_POOL_LANE, 22);
                 })
                 .Schedule(185300ms, [this](TaskContext /*context*/)
                 {
+                    CancelWaves();
                     me->SummonCreatureGroup(SUMMON_GROUP_ENGORGED_BLIGHT_WORM);
-                    me->ResumeMovement();
                 });
-                break;
-            case POINT_VARIAN_ENGORGED_BLIGHT_WORM:
-                if (GetBattleState() == BATTLE_STATE_SEWERS_FIGHT)
-                    me->PauseMovement();
                 break;
             case POINT_VARIAN_CANALS:
                 me->PauseMovement();
@@ -2803,8 +3205,23 @@ struct EG_npc_undercity_varian : public EG_npc_undercity_leader
                 ActorTalk(DATA_GRAND_APOTHECARY_PUTRESS, SAY_PUTRESS_KILL_THEM);
                 std::list<TempSummon*> dreadlords;
                 me->SummonCreatureGroup(SUMMON_GROUP_PERFIDIOUS_DREADLORDS, &dreadlords);
+                uint32 delay = 0;
                 for (TempSummon* dreadlord : dreadlords)
-                    dreadlord->AI()->AttackStart(me);
+                {
+                    Scheduler.Schedule(Milliseconds(delay), [this, dreadlordGUID = dreadlord->GetGUID()](TaskContext /*context*/)
+                    {
+                        if (Creature* dreadlord = ObjectAccessor::GetCreature(*me, dreadlordGUID))
+                            dreadlord->GetMotionMaster()->MovePoint(0, VarianDreadlordFightPosition);
+                    });
+                    delay += 1600;
+                }
+
+                if (Creature* jaina = GetActor(DATA_JAINA_PROUDMOORE))
+                {
+                    jaina->SetReactState(REACT_PASSIVE);
+                    if (jaina->IsEngaged())
+                        jaina->AI()->EnterEvadeMode();
+                }
                 Scheduler.Schedule(3900ms, [this](TaskContext /*context*/)
                 {
                     Talk(SAY_VARIAN_MAIN_CHAMBER);
@@ -2826,12 +3243,15 @@ struct EG_npc_undercity_varian : public EG_npc_undercity_leader
 
                 _waitingForDreadlords = true;
                 me->PauseMovement();
+                Anchor.Relocate(VarianDreadlordFightPosition.GetPositionX(), VarianDreadlordFightPosition.GetPositionY(), VarianDreadlordFightPosition.GetPositionZ(), me->GetOrientation());
+                HasAnchor = true;
                 Scheduler.Schedule(3min, [this](TaskContext /*context*/)
                 {
                     if (!_waitingForDreadlords)
                         return;
 
                     _waitingForDreadlords = false;
+                    HasAnchor = false;
                     me->ResumeMovement();
                 });
                 break;
@@ -2848,10 +3268,15 @@ struct EG_npc_undercity_varian : public EG_npc_undercity_leader
                 break;
             case POINT_VARIAN_NOWHERE_TO_RUN:
                 me->PauseMovement();
+                Anchor.Relocate(VarianPutressFightPosition);
+                HasAnchor = true;
                 Scheduler.Schedule(1600ms, [this](TaskContext /*context*/)
                 {
                     Talk(SAY_VARIAN_NOWHERE_TO_RUN);
-                    StartWaves(SUMMON_GROUP_APOTHECARIUM_WAVE_FIRST, SUMMON_GROUP_APOTHECARIUM_WAVE_LAST, 5700ms);
+                })
+                .Schedule(3800ms, [this](TaskContext /*context*/)
+                {
+                    StartRefill(SUMMON_GROUP_APOTHECARIUM_WAVE_FIRST, SUMMON_GROUP_APOTHECARIUM_WAVE_LAST, PATH_APOTHECARIUM_LANE, 26);
                 })
                 .Schedule(6400ms, [this](TaskContext /*context*/)
                 {
@@ -2976,9 +3401,15 @@ struct EG_npc_undercity_varian : public EG_npc_undercity_leader
         {
             if (Creature* worm = ObjectAccessor::GetCreature(*me, wormGUID))
                 worm->AI()->Talk(SAY_ENGORGED_BLIGHT_WORM_UNLEASHED);
+        })
+        .Schedule(5s, [this, wormGUID = summon->GetGUID()](TaskContext /*context*/)
+        {
+            if (Creature* worm = ObjectAccessor::GetCreature(*me, wormGUID))
+            {
+                worm->SetImmuneToAll(false);
+                AttackStart(worm);
+            }
         });
-        summon->AI()->AttackStart(me);
-        me->EngageWithTarget(summon);
     }
 
     void SummonedCreatureDies(Creature* summon, Unit* /*killer*/) override
@@ -2994,16 +3425,13 @@ struct EG_npc_undercity_varian : public EG_npc_undercity_leader
             return;
 
         _waitingForDreadlords = false;
+        HasAnchor = false;
         me->ResumeMovement();
     }
 
     void JustEngagedWith(Unit* /*who*/) override
     {
-        Combat.Schedule(8100ms, GROUP_COMBAT, [this](TaskContext context)
-        {
-            DoCastSelf(SPELL_WHIRLWIND);
-            context.Repeat(8100ms, 16900ms);
-        });
+        me->SetHomePosition(HasAnchor ? Anchor : me->GetPosition());
     }
 
 protected:
@@ -3038,6 +3466,11 @@ protected:
                 defender->SetImmuneToAll(false);
                 defender->SetReactState(REACT_AGGRESSIVE);
                 defender->AI()->AttackStart(me);
+                if (defender->GetEntry() == NPC_SYLVANAS_THRONE)
+                {
+                    AttackStart(defender);
+                    me->GetThreatManager().FixateTarget(defender);
+                }
             }
 
             if (ZoneScript* zoneScript = me->GetZoneScript())
@@ -3047,10 +3480,15 @@ protected:
         {
             ActorTalk(DATA_JAINA_PROUDMOORE, SAY_JAINA_VARIAN_NO);
         })
-        .Schedule(71800ms, [this](TaskContext /*context*/)
+        .Schedule(64400ms, [this](TaskContext /*context*/)
         {
             if (Creature* jaina = GetActor(DATA_JAINA_PROUDMOORE))
                 jaina->AI()->DoAction(ACTION_JAINA_THRONE);
+        })
+        .Schedule(70100ms, [this](TaskContext /*context*/)
+        {
+            if (Creature* jaina = GetActor(DATA_JAINA_PROUDMOORE))
+                jaina->GetMotionMaster()->MovePoint(0, JainaThroneDaisPosition);
         })
         .Schedule(73400ms, [this](TaskContext /*context*/)
         {
@@ -3071,6 +3509,14 @@ protected:
     }
 
 private:
+    void SummonEliteRunner(uint8 group, uint32 path)
+    {
+        std::list<TempSummon*> elites;
+        me->SummonCreatureGroup(group, &elites);
+        for (TempSummon* elite : elites)
+            elite->GetMotionMaster()->MovePath(path, false);
+    }
+
     void ReleaseJaina(uint32 pointId)
     {
         if (Creature* jaina = GetActor(DATA_JAINA_PROUDMOORE))
@@ -3083,7 +3529,7 @@ private:
 // 32402 - Lady Jaina Proudmoore
 struct EG_npc_undercity_jaina : public EG_npc_undercity_companion
 {
-    EG_npc_undercity_jaina(Creature* creature) : EG_npc_undercity_companion(creature, PATH_JAINA_PROUDMOORE, DATA_VARIAN_WRYNN, { POINT_JAINA_SEWERS_ENTRANCE, POINT_JAINA_SEWER_POOL, POINT_JAINA_CANALS, POINT_JAINA_MAIN_CHAMBER, POINT_JAINA_PUTRESS, POINT_JAINA_APOTHECARIUM }) { }
+    EG_npc_undercity_jaina(Creature* creature) : EG_npc_undercity_companion(creature, PATH_JAINA_PROUDMOORE, DATA_VARIAN_WRYNN, 50.0f, { POINT_JAINA_SEWERS_ENTRANCE, POINT_JAINA_SEWER_POOL, POINT_JAINA_CANALS, POINT_JAINA_MAIN_CHAMBER, POINT_JAINA_PUTRESS, POINT_JAINA_APOTHECARIUM }, { }) { }
 
     void DoAction(int32 action) override
     {
@@ -3094,15 +3540,11 @@ struct EG_npc_undercity_jaina : public EG_npc_undercity_companion
                 break;
             case ACTION_JAINA_THRONE:
             {
+                HasAnchor = false;
+                me->SetHomePosition(JainaThroneArrivalPosition);
                 EnterEvadeMode(EVADE_REASON_OTHER);
-                me->SetImmuneToAll(true);
                 me->SetReactState(REACT_PASSIVE);
-                WaypointPath const* path = sWaypointMgr->GetPath(PATH_JAINA_PROUDMOORE);
-                if (!path || path->nodes.empty())
-                    break;
-
-                WaypointNode const& node = path->nodes.back();
-                me->NearTeleportTo(node.x, node.y, node.z, me->GetOrientation());
+                me->NearTeleportTo(JainaThroneArrivalPosition);
                 break;
             }
             default:
@@ -3111,8 +3553,9 @@ struct EG_npc_undercity_jaina : public EG_npc_undercity_companion
         }
     }
 
-    void JustEngagedWith(Unit* /*who*/) override
+    void JustAppeared() override
     {
+        EG_npc_undercity_companion::JustAppeared();
         Combat.Schedule(1500ms, GROUP_COMBAT, [this](TaskContext context)
         {
             DoCastVictim(SPELL_FIREBALL);
@@ -3128,16 +3571,27 @@ struct EG_npc_undercity_jaina : public EG_npc_undercity_companion
             DoCastVictim(SPELL_FIRE_BLAST);
             context.Repeat(6400ms, 21200ms);
         })
-        .Schedule(9800ms, GROUP_COMBAT, [this](TaskContext context)
+        .Schedule(33s, GROUP_COMBAT, [this](TaskContext context)
         {
             DoCastVictim(SPELL_BLIZZARD);
             context.Repeat(9800ms, 25800ms);
         })
-        .Schedule(21100ms, GROUP_COMBAT, [this](TaskContext context)
+        .Schedule(5s, GROUP_COMBAT, [this](TaskContext context)
         {
             DoCastSelf(SPELL_SUMMON_WATER_ELEMENTALS);
             context.Repeat(21100ms, 25900ms);
         });
+    }
+
+    void JustEngagedWith(Unit* /*who*/) override
+    {
+        me->SetHomePosition(HasAnchor ? Anchor : me->GetPosition());
+    }
+
+    void JustSummoned(Creature* summon) override
+    {
+        if (Unit* victim = me->GetVictim())
+            summon->AI()->AttackStart(victim);
     }
 };
 
@@ -3146,6 +3600,7 @@ struct EG_npc_undercity_putress : public ScriptedAI
 {
     EG_npc_undercity_putress(Creature* creature) : ScriptedAI(creature)
     {
+        SetCombatMovement(false);
         _combat.SetValidator([this]
         {
             return !me->HasUnitState(UNIT_STATE_CASTING);
@@ -3175,19 +3630,30 @@ struct EG_npc_undercity_putress : public ScriptedAI
         me->SetReactState(REACT_AGGRESSIVE);
         ZoneScript* zoneScript = me->GetZoneScript();
         if (Creature* varian = zoneScript ? ObjectAccessor::GetCreature(*me, zoneScript->GetGuidData(DATA_VARIAN_WRYNN)) : nullptr)
+        {
             AttackStart(varian);
+            me->GetThreatManager().FixateTarget(varian);
+            varian->AI()->AttackStart(me);
+        }
+
+        if (Creature* jaina = zoneScript ? ObjectAccessor::GetCreature(*me, zoneScript->GetGuidData(DATA_JAINA_PROUDMOORE)) : nullptr)
+        {
+            jaina->SetReactState(REACT_AGGRESSIVE);
+            jaina->AI()->AttackStart(me);
+        }
     }
 
     void JustEngagedWith(Unit* /*who*/) override
     {
-        _combat.Schedule(4s, [this](TaskContext context)
+        _combat.Schedule(2s, [this](TaskContext context)
         {
-            DoCastVictim(SPELL_THROW_BLIGHT_BARREL);
-            context.Repeat(14200ms, 23s);
+            if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0))
+                DoCast(target, SPELL_THROW_BLIGHT_BARREL);
+            context.Repeat(14200ms, 27700ms);
         })
         .Schedule(94s, [this](TaskContext context)
         {
-            if (Creature* experiment = me->FindNearestCreatureWithOptions(40.0f, { .CreatureId = NPC_FAILED_EXPERIMENT, .IsAlive = true }))
+            if (Creature* experiment = me->FindNearestCreatureWithOptions(30.0f, { .CreatureId = NPC_FAILED_EXPERIMENT, .IsAlive = true }))
                 DoCast(experiment, SPELL_UNHOLY_FRENZY);
             context.Repeat(11400ms, 19400ms);
         });
@@ -3222,16 +3688,11 @@ struct EG_npc_undercity_blight_worm : public ScriptedAI
 
     void IsSummonedBy(WorldObject* /*summoner*/) override
     {
+        me->SetReactState(REACT_PASSIVE);
         me->CastSpell(me, SPELL_BLIGHT_EXPLOSION);
     }
 
-    void UpdateAI(uint32 /*diff*/) override
-    {
-        if (!UpdateVictim())
-            return;
-
-        DoMeleeAttackIfReady();
-    }
+    void UpdateAI(uint32 /*diff*/) override { }
 };
 
 // 32363 - Thrall
@@ -3424,6 +3885,22 @@ class EG_spell_undercity_warchiefs_blessing : public SpellScript
     }
 };
 
+// 59668 - Vortex
+class EG_spell_undercity_vortex : public SpellScript
+{
+    PrepareSpellScript(EG_spell_undercity_vortex);
+
+    void HandleScript(SpellEffIndex /*effIndex*/)
+    {
+        GetHitCreature()->DespawnOrUnsummon(0s, 1h);
+    }
+
+    void Register() override
+    {
+        OnEffectHitTarget += SpellEffectFn(EG_spell_undercity_vortex::HandleScript, EFFECT_0, SPELL_EFFECT_SCRIPT_EFFECT);
+    }
+};
+
 // 60101 - Hall Blown Up
 class EG_spell_undercity_hall_blown_up : public SpellScript
 {
@@ -3447,14 +3924,15 @@ class EG_spell_undercity_grip_of_darkness : public SpellScript
 {
     PrepareSpellScript(EG_spell_undercity_grip_of_darkness);
 
+    bool Validate(SpellInfo const* spellInfo) override
+    {
+        return ValidateSpellInfo({ uint32(spellInfo->GetEffect(EFFECT_0).CalcValue()) });
+    }
+
     void HandleDummy(SpellEffIndex /*effIndex*/)
     {
-        WorldLocation const* dest = GetHitDest();
-        if (!dest)
-            return;
-
-        Unit* target = GetHitUnit();
-        target->GetMotionMaster()->MoveJump(*dest, 50.0f, Movement::gravity * target->GetExactDist(*dest) / 100.0f);
+        if (WorldLocation const* dest = GetHitDest())
+            GetHitUnit()->CastSpell(dest->GetPosition(), uint32(GetEffectValue()), true);
     }
 
     void Register() override
@@ -3556,6 +4034,7 @@ void AddSC_EG_battle_for_undercity()
     RegisterCreatureAI(EG_npc_undercity_blight_worm);
     RegisterCreatureAI(EG_npc_undercity_thrall_orgrimmar);
     RegisterSpellScript(EG_spell_undercity_warchiefs_blessing);
+    RegisterSpellScript(EG_spell_undercity_vortex);
     RegisterSpellScript(EG_spell_undercity_hall_blown_up);
     RegisterSpellScript(EG_spell_undercity_grip_of_darkness);
     RegisterSpellScript(EG_spell_undercity_call_of_earth);
