@@ -3770,6 +3770,7 @@ class spell_gen_vampiric_touch : public AuraScript
 
 enum VehicleScaling
 {
+    SPELL_GEAR_SCALING_WG   = 65635, // EG
     SPELL_GEAR_SCALING      = 66668
 };
 
@@ -3794,6 +3795,10 @@ class spell_gen_vehicle_scaling : public AuraScript
             case SPELL_GEAR_SCALING:
                 factor = 1.0f;
                 baseItemLevel = 190;
+                break;
+            case SPELL_GEAR_SCALING_WG: // EG
+                factor = 1.0f;
+                baseItemLevel = 200;
                 break;
             default:
                 factor = 1.0f;
