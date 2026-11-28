@@ -1361,14 +1361,6 @@ INSERT INTO `waypoint_data` (`id`, `point`, `position_x`, `position_y`, `positio
 (3165100, 92, 1295.689, 341.601, -60.002, NULL, 0, 0, 0, 100, 0),
 (3165100, 93, 1295.91, 348.353, -65.028, 1.2392, 1, 1, 0, 100, 0);
 
-DELETE FROM `waypoint_data` WHERE `id`=3230300;
-INSERT INTO `waypoint_data` (`id`, `point`, `position_x`, `position_y`, `position_z`, `orientation`, `delay`, `move_type`, `action`, `action_chance`, `wpguid`) VALUES
-(3230300, 1, 1302.689, 360.152, -67.202, NULL, 0, 1, 0, 100, 0);
-
-DELETE FROM `waypoint_data` WHERE `id`=3141800;
-INSERT INTO `waypoint_data` (`id`, `point`, `position_x`, `position_y`, `position_z`, `orientation`, `delay`, `move_type`, `action`, `action_chance`, `wpguid`) VALUES
-(3141800, 1, 1299.594, 350.341, -65.075, NULL, 0, 1, 0, 100, 0);
-
 DELETE FROM `waypoint_data` WHERE `id`=3231500;
 INSERT INTO `waypoint_data` (`id`, `point`, `position_x`, `position_y`, `position_z`, `orientation`, `delay`, `move_type`, `action`, `action_chance`, `wpguid`) VALUES
 (3231500, 1, 1299.3, 346.037, -65.028, NULL, 0, 1, 0, 100, 0),
@@ -3286,7 +3278,8 @@ INSERT INTO `conditions` (`SourceTypeOrReferenceId`, `SourceGroup`, `SourceEntry
 (13, 7, 64670, 0, 1, 31, 0, 3, 31651, 0, 0, 0, 0, '', 'Warchief''s Blessing (area) - target Lady Sylvanas Windrunner'),
 (13, 7, 64670, 0, 2, 31, 0, 3, 31739, 0, 0, 0, 0, '', 'Warchief''s Blessing (area) - target Warsong Battleguard'),
 (13, 7, 64670, 0, 3, 31, 0, 3, 7980, 0, 0, 0, 0, '', 'Warchief''s Blessing (area) - target Deathguard Elite'),
-(13, 7, 64670, 0, 4, 31, 0, 3, 32315, 0, 0, 0, 0, '', 'Warchief''s Blessing (area) - target High Overlord Saurfang');
+(13, 7, 64670, 0, 4, 31, 0, 3, 32315, 0, 0, 0, 0, '', 'Warchief''s Blessing (area) - target High Overlord Saurfang'),
+(13, 7, 64670, 0, 5, 31, 0, 3, 31650, 0, 0, 0, 0, '', 'Warchief''s Blessing (area) - target Thrall');
 
 DELETE FROM `conditions` WHERE `SourceTypeOrReferenceId`=13 AND `SourceGroup`=7 AND `SourceEntry`=59756 AND `SourceId`=0;
 INSERT INTO `conditions` (`SourceTypeOrReferenceId`, `SourceGroup`, `SourceEntry`, `SourceId`, `ElseGroup`, `ConditionTypeOrReference`, `ConditionTarget`, `ConditionValue1`, `ConditionValue2`, `ConditionValue3`, `NegativeCondition`, `ErrorType`, `ErrorTextId`, `ScriptName`, `Comment`) VALUES
@@ -3297,6 +3290,28 @@ DELETE FROM `conditions` WHERE `SourceTypeOrReferenceId`=13 AND `SourceGroup`=7 
 INSERT INTO `conditions` (`SourceTypeOrReferenceId`, `SourceGroup`, `SourceEntry`, `SourceId`, `ElseGroup`, `ConditionTypeOrReference`, `ConditionTarget`, `ConditionValue1`, `ConditionValue2`, `ConditionValue3`, `NegativeCondition`, `ErrorType`, `ErrorTextId`, `ScriptName`, `Comment`) VALUES
 (13, 7, 61011, 0, 0, 32, 0, 16, 0, 0, 0, 0, 0, '', 'Improved Brilliance Aura - target players'),
 (13, 7, 61011, 0, 1, 31, 0, 3, 32402, 0, 0, 0, 0, '', 'Improved Brilliance Aura - target Lady Jaina Proudmoore');
+
+DELETE FROM `conditions` WHERE `SourceTypeOrReferenceId`=13 AND `SourceGroup`=7 AND `SourceEntry`=60509 AND `SourceId`=0;
+INSERT INTO `conditions` (`SourceTypeOrReferenceId`, `SourceGroup`, `SourceEntry`, `SourceId`, `ElseGroup`, `ConditionTypeOrReference`, `ConditionTarget`, `ConditionValue1`, `ConditionValue2`, `ConditionValue3`, `NegativeCondition`, `ErrorType`, `ErrorTextId`, `ScriptName`, `Comment`) VALUES
+(13, 7, 60509, 0, 0, 31, 0, 3, 32303, 0, 0, 0, 0, '', 'Strength of Wrynn (Horde run) - target King Varian Wrynn'),
+(13, 7, 60509, 0, 1, 31, 0, 3, 31639, 0, 0, 0, 0, '', 'Strength of Wrynn (Horde run) - target Stormwind Elite');
+
+DELETE FROM `conditions` WHERE `SourceTypeOrReferenceId`=13 AND `SourceGroup`=7 AND `SourceEntry`=60964 AND `SourceId`=0;
+INSERT INTO `conditions` (`SourceTypeOrReferenceId`, `SourceGroup`, `SourceEntry`, `SourceId`, `ElseGroup`, `ConditionTypeOrReference`, `ConditionTarget`, `ConditionValue1`, `ConditionValue2`, `ConditionValue3`, `NegativeCondition`, `ErrorType`, `ErrorTextId`, `ScriptName`, `Comment`) VALUES
+(13, 7, 60964, 0, 0, 32, 0, 16, 0, 0, 0, 0, 0, '', 'Strength of Wrynn - target players'),
+(13, 7, 60964, 0, 1, 31, 0, 3, 32401, 0, 0, 0, 0, '', 'Strength of Wrynn - target King Varian Wrynn'),
+(13, 7, 60964, 0, 2, 31, 0, 3, 32402, 0, 0, 0, 0, '', 'Strength of Wrynn - target Lady Jaina Proudmoore'),
+(13, 7, 60964, 0, 3, 31, 0, 3, 32378, 0, 0, 0, 0, '', 'Strength of Wrynn - target Valeera Sanguinar'),
+(13, 7, 60964, 0, 4, 31, 0, 3, 32387, 0, 0, 0, 0, '', 'Strength of Wrynn - target Stormwind Elite'),
+(13, 7, 60964, 0, 5, 31, 0, 3, 32388, 0, 0, 0, 0, '', 'Strength of Wrynn - target Alliance Flying Machine'),
+(13, 7, 60964, 0, 6, 31, 0, 3, 32389, 0, 0, 0, 0, '', 'Strength of Wrynn - target Alliance Siege Vehicle'),
+(13, 7, 60964, 0, 7, 31, 0, 3, 10955, 0, 0, 0, 0, '', 'Strength of Wrynn - target Summoned Water Elemental');
+
+DELETE FROM `conditions` WHERE `SourceTypeOrReferenceId`=13 AND `SourceGroup`=7 AND `SourceEntry`=61212 AND `SourceId`=0;
+INSERT INTO `conditions` (`SourceTypeOrReferenceId`, `SourceGroup`, `SourceEntry`, `SourceId`, `ElseGroup`, `ConditionTypeOrReference`, `ConditionTarget`, `ConditionValue1`, `ConditionValue2`, `ConditionValue3`, `NegativeCondition`, `ErrorType`, `ErrorTextId`, `ScriptName`, `Comment`) VALUES
+(13, 7, 61212, 0, 0, 31, 0, 3, 32518, 0, 0, 0, 0, '', 'Warchief''s Blessing (throne) - target Thrall'),
+(13, 7, 61212, 0, 1, 31, 0, 3, 32365, 0, 0, 0, 0, '', 'Warchief''s Blessing (throne) - target Lady Sylvanas Windrunner'),
+(13, 7, 61212, 0, 2, 31, 0, 3, 32510, 0, 0, 0, 0, '', 'Warchief''s Blessing (throne) - target Warsong Battleguard');
 
 DELETE FROM `conditions` WHERE `SourceTypeOrReferenceId`=17 AND `SourceGroup`=0 AND `SourceEntry`=59395 AND `SourceId`=0;
 INSERT INTO `conditions` (`SourceTypeOrReferenceId`, `SourceGroup`, `SourceEntry`, `SourceId`, `ElseGroup`, `ConditionTypeOrReference`, `ConditionTarget`, `ConditionValue1`, `ConditionValue2`, `ConditionValue3`, `NegativeCondition`, `ErrorType`, `ErrorTextId`, `ScriptName`, `Comment`) VALUES
@@ -3321,6 +3336,7 @@ INSERT INTO `spell_target_position` (`ID`, `EffectIndex`, `MapID`, `PositionX`, 
 UPDATE `gameobject_template_addon` SET `faction`=114, `flags`=4 WHERE `entry`=194935;
 
 UPDATE `creature_template` SET `VehicleId`=293 WHERE `entry`=32159;
+UPDATE `creature_template` SET `unit_flags`=33555200 WHERE `entry`=32305;
 
 DELETE FROM `creature_template_addon` WHERE `entry` IN (31811,31869,32232,32365);
 INSERT INTO `creature_template_addon` (`entry`, `path_id`, `mount`, `MountCreatureID`, `StandState`, `AnimTier`, `VisFlags`, `SheathState`, `PvPFlags`, `emote`, `visibilityDistanceType`, `auras`) VALUES
@@ -3328,6 +3344,8 @@ INSERT INTO `creature_template_addon` (`entry`, `path_id`, `mount`, `MountCreatu
 (31869, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, '59838'),
 (32232, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, '60284'),
 (32365, 0, 0, 0, 0, 0, 0, 0, 1, 376, 3, NULL);
+
+UPDATE `creature_template_addon` SET `mount`=0, `MountCreatureID`=0 WHERE `entry` IN (31650,31651);
 
 DELETE FROM `creature_summon_groups` WHERE `summonerId`=31650 AND `summonerType`=0 AND `groupId` IN (97,98);
 INSERT INTO `creature_summon_groups` (`summonerId`, `summonerType`, `groupId`, `entry`, `position_x`, `position_y`, `position_z`, `orientation`, `summonType`, `summonTime`, `Comment`) VALUES
@@ -3346,26 +3364,6 @@ INSERT INTO `creature_summon_groups` (`summonerId`, `summonerType`, `groupId`, `
 (32401, 0, 68, 31530, 1427.839, 406.186, -85.169, 2.7052, 8, 0, '32401 - Battle for the Undercity - Grand Apothecary Putress'),
 (32401, 0, 69, 32518, 1299.514, 347.882, -64.944, 1.3613, 8, 0, '32401 - Battle for the Undercity - Thrall'),
 (32401, 0, 69, 32365, 1296.229, 348.431, -64.944, 1.1344, 8, 0, '32401 - Battle for the Undercity - Lady Sylvanas Windrunner');
-
-DELETE FROM `waypoint_data` WHERE `id` IN (3178200,3178201);
-INSERT INTO `waypoint_data` (`id`, `point`, `position_x`, `position_y`, `position_z`, `orientation`, `delay`, `move_type`, `action`, `action_chance`, `wpguid`) VALUES
-(3178200, 1, 1876.9, 239.8, 60.9, NULL, 0, 0, 0, 100, 0),
-(3178200, 2, 1874.4, 238.8, 62.4, NULL, 0, 0, 0, 100, 0),
-(3178200, 3, 1867.4, 237.5, 62.4, NULL, 0, 0, 0, 100, 0),
-(3178200, 4, 1863.2, 235.8, 62.4, NULL, 0, 0, 0, 100, 0),
-(3178200, 5, 1862.2, 229.3, 62.4, NULL, 0, 0, 0, 100, 0),
-(3178200, 6, 1859.2, 227.5, 62.4, NULL, 0, 0, 0, 100, 0),
-(3178200, 7, 1855.2, 228.0, 62.4, NULL, 0, 0, 0, 100, 0),
-(3178200, 8, 1852.9, 236.5, 62.4, NULL, 0, 0, 0, 100, 0),
-(3178200, 9, 1842.1, 237.01, 62.27, NULL, 0, 0, 0, 100, 0),
-(3178201, 1, 1877.3, 237.1, 60.7, NULL, 0, 0, 0, 100, 0),
-(3178201, 2, 1874.3, 239.3, 62.5, NULL, 0, 0, 0, 100, 0),
-(3178201, 3, 1865.0, 239.8, 62.5, NULL, 0, 0, 0, 100, 0),
-(3178201, 4, 1861.5, 248.3, 62.5, NULL, 0, 0, 0, 100, 0),
-(3178201, 5, 1862.0, 229.3, 62.5, NULL, 0, 0, 0, 100, 0),
-(3178201, 6, 1854.5, 228.3, 62.5, NULL, 0, 0, 0, 100, 0),
-(3178201, 7, 1853.8, 240.1, 62.5, NULL, 0, 0, 0, 100, 0),
-(3178201, 8, 1838.8, 235.18, 60.57, NULL, 0, 0, 0, 100, 0);
 
 DELETE FROM `waypoint_data` WHERE `id` IN (3238700,3238701,3238702,3238703);
 INSERT INTO `waypoint_data` (`id`, `point`, `position_x`, `position_y`, `position_z`, `orientation`, `delay`, `move_type`, `action`, `action_chance`, `wpguid`) VALUES
@@ -3565,6 +3563,54 @@ INSERT INTO `waypoint_data` (`id`, `point`, `position_x`, `position_y`, `positio
 (3183100, 1, 1783.625, 282.721, 70.598, NULL, 0, 0, 0, 100, 0),
 (3183101, 1, 1804.978, 283.42, 70.598, NULL, 0, 0, 0, 100, 0),
 (3183102, 1, 1805.292, 282.642, 70.598, NULL, 0, 0, 0, 100, 0);
+
+DELETE FROM `script_spline_chain_meta` WHERE (`entry`=31418 AND `chainId`=1) OR (`entry`=31782 AND `chainId` IN (1,2)) OR (`entry`=32303 AND `chainId`=1);
+INSERT INTO `script_spline_chain_meta` (`entry`, `chainId`, `splineId`, `expectedDuration`, `msUntilNext`, `velocity`) VALUES
+(32303, 1, 0, 4207, 0, 9.034),
+(31418, 1, 0, 2964, 0, 7.0),
+(31782, 1, 0, 20882, 0, 2.498),
+(31782, 2, 0, 31986, 0, 2.487);
+DELETE FROM `script_spline_chain_waypoints` WHERE (`entry`=31418 AND `chainId`=1) OR (`entry`=31782 AND `chainId` IN (1,2)) OR (`entry`=32303 AND `chainId`=1);
+INSERT INTO `script_spline_chain_waypoints` (`entry`, `chainId`, `splineId`, `wpId`, `x`, `y`, `z`) VALUES
+(32303, 1, 0, 0, 1312.649, 396.242, -62.747),
+(32303, 1, 0, 1, 1310.919, 388.447, -64.225),
+(32303, 1, 0, 2, 1309.669, 382.697, -65.225),
+(32303, 1, 0, 3, 1308.919, 380.197, -65.975),
+(32303, 1, 0, 4, 1307.919, 377.697, -66.475),
+(32303, 1, 0, 5, 1307.669, 375.947, -66.725),
+(32303, 1, 0, 6, 1306.669, 372.447, -66.725),
+(32303, 1, 0, 7, 1305.169, 367.447, -66.725),
+(32303, 1, 0, 8, 1304.419, 365.197, -66.725),
+(32303, 1, 0, 9, 1304.169, 364.697, -66.725),
+(32303, 1, 0, 10, 1303.169, 361.197, -66.725),
+(32303, 1, 0, 11, 1302.689, 360.152, -67.202),
+(31418, 1, 0, 0, 1305.422, 369.58, -67.209),
+(31418, 1, 0, 1, 1304.758, 367.461, -66.892),
+(31418, 1, 0, 2, 1304.008, 364.961, -66.892),
+(31418, 1, 0, 3, 1304.008, 364.461, -66.892),
+(31418, 1, 0, 4, 1302.758, 360.711, -66.892),
+(31418, 1, 0, 5, 1301.508, 355.711, -66.892),
+(31418, 1, 0, 6, 1300.508, 352.711, -64.892),
+(31418, 1, 0, 7, 1299.594, 350.341, -65.075),
+(31782, 1, 0, 0, 1880.225, 240.578, 59.502),
+(31782, 1, 0, 1, 1876.914, 239.797, 60.889),
+(31782, 1, 0, 2, 1874.414, 238.797, 62.389),
+(31782, 1, 0, 3, 1867.414, 237.547, 62.389),
+(31782, 1, 0, 4, 1863.164, 235.797, 62.389),
+(31782, 1, 0, 5, 1862.164, 229.297, 62.389),
+(31782, 1, 0, 6, 1859.164, 227.547, 62.389),
+(31782, 1, 0, 7, 1855.164, 228.047, 62.389),
+(31782, 1, 0, 8, 1852.914, 236.547, 62.389),
+(31782, 1, 0, 9, 1842.103, 237.015, 62.275),
+(31782, 2, 0, 0, 1878.781, 234.946, 59.846),
+(31782, 2, 0, 1, 1877.291, 237.062, 60.708),
+(31782, 2, 0, 2, 1874.291, 239.312, 62.458),
+(31782, 2, 0, 3, 1865.041, 239.812, 62.458),
+(31782, 2, 0, 4, 1861.541, 248.312, 62.458),
+(31782, 2, 0, 5, 1862.041, 229.312, 62.458),
+(31782, 2, 0, 6, 1854.541, 228.312, 62.458),
+(31782, 2, 0, 7, 1853.791, 240.062, 62.458),
+(31782, 2, 0, 8, 1838.8, 235.179, 60.569);
 
 UPDATE `creature_template` SET `ScriptName`='EG_npc_undercity_sylvanas' WHERE `entry`=31651;
 UPDATE `creature_template` SET `ScriptName`='EG_npc_undercity_varimathras' WHERE `entry`=31565;

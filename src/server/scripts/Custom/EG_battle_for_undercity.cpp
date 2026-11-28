@@ -89,6 +89,9 @@ enum BattleForTheUndercityMisc
     GO_THRONE_ROOM_CAVE_IN_1 = 193628,
     GO_THRONE_ROOM_CAVE_IN_2 = 193629,
 
+    MODEL_THRALL_DIRE_WOLF = 19014,
+    MODEL_SYLVANAS_UNDEAD_WAR_HORSE = 10719,
+
     SPELL_WARCHIEFS_BLESSING = 59647,
     SPELL_WARCHIEFS_BLESSING_PLAYER = 59641,
     SPELL_WARCHIEFS_BLESSING_AURA = 64670,
@@ -221,10 +224,6 @@ enum BattleForTheUndercityMisc
 
     PATH_THRALL = 3165000,
     PATH_SYLVANAS = 3165100,
-    PATH_GREAT_WIND_VORTEX_1 = 3178200,
-    PATH_GREAT_WIND_VORTEX_2 = 3178201,
-    PATH_VARIAN_WRYNN_HORDE_RUN = 3230300,
-    PATH_JAINA_PROUDMOORE_HORDE_RUN = 3141800,
     PATH_SAURFANG = 3231500,
     PATH_BATTLEGUARD_MARCH = 3173900,
     PATH_BATTLEGUARD_COURTYARD = 3173910,
@@ -239,6 +238,11 @@ enum BattleForTheUndercityMisc
     PATH_APOTHECARIUM_LANE = 3240153,
     PATH_JAINA_PROUDMOORE_ORGRIMMAR = 3236400,
     PATH_SYLVANAS_ORGRIMMAR = 3141900,
+
+    SPLINE_CHAIN_GREAT_WIND_VORTEX_1 = 1,
+    SPLINE_CHAIN_GREAT_WIND_VORTEX_2 = 2,
+    SPLINE_CHAIN_VARIAN_WRYNN_HORDE_RUN = 1,
+    SPLINE_CHAIN_JAINA_PROUDMOORE_HORDE_RUN = 1,
 
     POINT_THRALL_GATE = 3,
     POINT_THRALL_COURTYARD_ENTRANCE = 10,
@@ -545,7 +549,7 @@ enum BattleForTheUndercityMisc
 };
 
 static CircleBoundary const UndercityShaftBoundary(Position(1544.5f, 240.8f), 25.0);
-static ZRangeBoundary const UndercityShaftHeightBoundary(-35.0f, 100.0f);
+static ZRangeBoundary const UndercityShaftHeightBoundary(-35.0f, 53.0f);
 static Position const CourtyardAnchorPosition(1798.851f, 254.913f, 59.989f, 3.464667f);
 static Position const InnerSanctumAnchorPosition(1589.82f, 380.491f, -62.178f, 1.448623f);
 static Position const ThroneRoomAnchorPosition(1301.873f, 359.193f, -67.202f, 4.438606f);
@@ -1827,29 +1831,26 @@ struct EG_npc_undercity_thrall : public EG_npc_undercity_leader
         {
             case POINT_THRALL_GATE:
                 me->PauseMovement();
-                me->Dismount();
-                if (Creature* sylvanas = GetActor(DATA_SYLVANAS))
-                    sylvanas->Dismount();
                 Scheduler.Schedule(3s, [this](TaskContext /*context*/)
                 {
                     Talk(SAY_THRALL_CALL_OF_AIR);
                 })
                 .Schedule(3500ms, [this](TaskContext context)
                 {
-                    std::vector<std::pair<ObjectGuid, uint32>> vortices;
-                    for (auto const& [summonGroup, path] : { std::pair<uint8, uint32>(SUMMON_GROUP_GREAT_WIND_VORTEX_1, PATH_GREAT_WIND_VORTEX_1), std::pair<uint8, uint32>(SUMMON_GROUP_GREAT_WIND_VORTEX_2, PATH_GREAT_WIND_VORTEX_2) })
+                    std::vector<std::pair<ObjectGuid, uint16>> vortices;
+                    for (auto const& [summonGroup, chain] : { std::pair<uint8, uint16>(SUMMON_GROUP_GREAT_WIND_VORTEX_1, SPLINE_CHAIN_GREAT_WIND_VORTEX_1), std::pair<uint8, uint16>(SUMMON_GROUP_GREAT_WIND_VORTEX_2, SPLINE_CHAIN_GREAT_WIND_VORTEX_2) })
                     {
                         std::list<TempSummon*> summons;
                         me->SummonCreatureGroup(summonGroup, &summons);
                         for (TempSummon* vortex : summons)
-                            vortices.emplace_back(vortex->GetGUID(), path);
+                            vortices.emplace_back(vortex->GetGUID(), chain);
                     }
 
                     context.Schedule(1600ms, [this, vortices](TaskContext /*context*/)
                     {
-                        for (auto const& [guid, path] : vortices)
+                        for (auto const& [guid, chain] : vortices)
                             if (Creature* vortex = ObjectAccessor::GetCreature(*me, guid))
-                                vortex->GetMotionMaster()->MovePath(path, false);
+                                vortex->GetMotionMaster()->MoveAlongSplineChain(0, chain, false);
                     });
                 })
                 .Schedule(14200ms, [this](TaskContext /*context*/)
@@ -1895,6 +1896,7 @@ struct EG_npc_undercity_thrall : public EG_npc_undercity_leader
                 .Schedule(48400ms, [this](TaskContext /*context*/)
                 {
                     Talk(SAY_THRALL_TIDAL_WAVE);
+                    me->Dismount();
                     me->CastSpell(nullptr, SPELL_TIDAL_WAVE);
                 })
                 .Schedule(56500ms, [this](TaskContext /*context*/)
@@ -2251,7 +2253,7 @@ struct EG_npc_undercity_thrall : public EG_npc_undercity_leader
                     context.Schedule(11400ms, [this, elites](TaskContext /*context*/)
                     {
                         if (Creature* varian = GetActor(DATA_VARIAN_WRYNN_HORDE_RUN))
-                            varian->GetMotionMaster()->MovePath(PATH_VARIAN_WRYNN_HORDE_RUN, false);
+                            varian->GetMotionMaster()->MoveAlongSplineChain(0, SPLINE_CHAIN_VARIAN_WRYNN_HORDE_RUN, false);
                         for (auto const& [guid, path] : elites)
                             if (Creature* elite = ObjectAccessor::GetCreature(*me, guid))
                                 elite->GetMotionMaster()->MovePath(path, false);
@@ -2303,6 +2305,7 @@ struct EG_npc_undercity_thrall : public EG_npc_undercity_leader
 
                         soldier->SetImmuneToAll(false);
                         soldier->SetReactState(REACT_AGGRESSIVE);
+                        soldier->SetHomePosition(soldier->GetPosition());
                         soldier->AI()->AttackStart(me);
                     }
                 })
@@ -2411,7 +2414,7 @@ struct EG_npc_undercity_thrall : public EG_npc_undercity_leader
             case NPC_JAINA_PROUDMOORE_HORDE_RUN:
                 summon->SetImmuneToAll(true);
                 summon->SetReactState(REACT_PASSIVE);
-                summon->GetMotionMaster()->MovePath(PATH_JAINA_PROUDMOORE_HORDE_RUN, false);
+                summon->GetMotionMaster()->MoveAlongSplineChain(0, SPLINE_CHAIN_JAINA_PROUDMOORE_HORDE_RUN, false);
                 break;
             case NPC_SAURFANG:
                 summon->GetMotionMaster()->MoveJump(SaurfangLandingPosition, 12.0f, 8.78f);
@@ -2439,6 +2442,12 @@ struct EG_npc_undercity_thrall : public EG_npc_undercity_leader
             if (GetBattleState() == BATTLE_STATE_COURTYARD_FIGHT)
                 SummonBlightSpreader(group);
         });
+    }
+
+    void InitializeAI() override
+    {
+        EG_npc_undercity_leader::InitializeAI();
+        me->Mount(MODEL_THRALL_DIRE_WOLF);
     }
 
     void JustAppeared() override
@@ -2693,6 +2702,10 @@ struct EG_npc_undercity_sylvanas : public EG_npc_undercity_companion
     {
         switch (action)
         {
+            case ACTION_START_PATH:
+                me->Dismount();
+                EG_npc_undercity_companion::DoAction(action);
+                break;
             case ACTION_SYLVANAS_SING:
                 Talk(SAY_SYLVANAS_BEGINS_TO_SING);
                 me->CastSpell(me, SPELL_SONG_OF_SYLVANAS);
@@ -2743,6 +2756,12 @@ struct EG_npc_undercity_sylvanas : public EG_npc_undercity_companion
                 EG_npc_undercity_companion::DoAction(action);
                 break;
         }
+    }
+
+    void InitializeAI() override
+    {
+        EG_npc_undercity_companion::InitializeAI();
+        me->Mount(MODEL_SYLVANAS_UNDEAD_WAR_HORSE);
     }
 
     void JustAppeared() override
