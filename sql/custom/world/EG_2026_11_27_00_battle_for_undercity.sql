@@ -105,8 +105,14 @@ UPDATE `creature_template` SET `minlevel`=75, `maxlevel`=75, `exp`=2, `unit_flag
 UPDATE `creature_template` SET `speed_walk`=2.0, `speed_run`=2.0, `unit_flags`=33536 WHERE `entry`=31565;
 UPDATE `creature_template` SET `exp`=2, `HealthModifier`=0.424, `unit_flags`=33554432 WHERE `entry`=31576;
 UPDATE `creature_template` SET `exp`=2, `HealthModifier`=0.424, `unit_flags`=33554432 WHERE `entry`=31577;
+UPDATE `creature_template` SET `minlevel`=75, `maxlevel`=76, `exp`=2, `HealthModifier`=3.0, `speed_walk`=1.0, `speed_run`=1.28968, `unit_flags`=33536 WHERE `entry`=31639;
+UPDATE `creature_template` SET `minlevel`=60, `maxlevel`=60, `HealthModifier`=3.0, `speed_walk`=1.0, `speed_run`=1.14286 WHERE `entry`=31642;
 UPDATE `creature_template` SET `unit_flags`=512, `DamageModifier`=10.1, `flags_extra`=1073741824 WHERE `entry`=31650;
 UPDATE `creature_template` SET `speed_walk`=0.88889, `speed_run`=0.99286, `unit_flags`=512, `flags_extra`=1073741824 WHERE `entry`=31651;
+UPDATE `creature_template` SET `minlevel`=80, `maxlevel`=80, `exp`=2, `HealthModifier`=15.0, `unit_flags`=33555200 WHERE `entry`=31652;
+UPDATE `creature_template` SET `minlevel`=80, `maxlevel`=80, `exp`=2, `HealthModifier`=0.424, `unit_flags`=33554432 WHERE `entry`=31653;
+UPDATE `creature_template` SET `minlevel`=80, `maxlevel`=80, `exp`=2, `HealthModifier`=8.0, `unit_flags`=768 WHERE `entry`=31654;
+UPDATE `creature_template` SET `minlevel`=1, `maxlevel`=1, `HealthModifier`=1.0, `unit_flags`=33555200 WHERE `entry`=31684;
 UPDATE `creature_template` SET `exp`=2, `HealthModifier`=0.424, `speed_walk`=4.0, `speed_run`=1.42857, `unit_flags`=33554432 WHERE `entry`=31688;
 UPDATE `creature_template` SET `HealthModifier`=5.8209, `unit_flags`=32768 WHERE `entry`=31739;
 UPDATE `creature_template` SET `speed_run`=2.85714, `unit_flags`=33555200 WHERE `entry`=31765;
@@ -114,17 +120,21 @@ UPDATE `creature_template` SET `speed_run`=2.85714, `unit_flags`=33555200 WHERE 
 UPDATE `creature_template` SET `unit_flags`=33555200 WHERE `entry`=31811;
 UPDATE `creature_template` SET `speed_walk`=2.8, `speed_run`=0.85714 WHERE `entry`=31831;
 UPDATE `creature_template` SET `speed_walk`=2.0, `speed_run`=2.0, `unit_flags`=33536 WHERE `entry`=31844;
+UPDATE `creature_template` SET `minlevel`=80, `maxlevel`=80, `exp`=2, `HealthModifier`=1.0, `speed_walk`=1.0, `speed_run`=1.14286, `unit_flags`=33555200 WHERE `entry`=31869;
+UPDATE `creature_template` SET `minlevel`=76, `maxlevel`=76, `exp`=2, `HealthModifier`=550.0, `speed_walk`=2.0, `speed_run`=2.0, `unit_flags`=33536 WHERE `entry`=32160;
 UPDATE `creature_template` SET `unit_flags`=33555200 WHERE `entry`=32200;
+UPDATE `creature_template` SET `minlevel`=80, `maxlevel`=80, `exp`=2, `HealthModifier`=1.0, `unit_flags`=33555200 WHERE `entry`=32232;
 UPDATE `creature_template` SET `speed_walk`=0.77778, `speed_run`=0.99206 WHERE `entry`=32271;
 UPDATE `creature_template` SET `unit_flags`=33587968 WHERE `entry`=32277;
-UPDATE `creature_template` SET `HealthModifier`=800, `DamageModifier`=10.3, `flags_extra`=2048 WHERE `entry`=32303;
+UPDATE `creature_template` SET `minlevel`=83, `maxlevel`=83, `exp`=2, `speed_walk`=1.0, `speed_run`=1.28968, `unit_flags`=768, `HealthModifier`=800, `DamageModifier`=10.3, `flags_extra`=2048 WHERE `entry`=32303;
+UPDATE `creature_template` SET `minlevel`=80, `maxlevel`=80, `exp`=2, `HealthModifier`=1.0, `speed_walk`=1.0, `speed_run`=1.14286, `unit_flags`=768, `modelid1`=27903, `modelid2`=0 WHERE `entry`=32305;
 UPDATE `creature_template` SET `speed_run`=2.28571, `unit_flags`=32768 WHERE `entry`=32315;
 UPDATE `creature_template` SET `minlevel`=83, `maxlevel`=83, `exp`=2, `speed_walk`=0.88889, `speed_run`=0.99206 WHERE `entry`=32365;
 UPDATE `creature_template` SET `minlevel`=80, `maxlevel`=80, `exp`=2, `HealthModifier`=84.8016 WHERE `entry`=32376;
 UPDATE `creature_template` SET `minlevel`=80, `maxlevel`=80, `exp`=2, `HealthModifier`=63.5952, `DamageModifier`=20, `flags_extra`=2048 WHERE `entry`=32378;
 UPDATE `creature_template` SET `minlevel`=75, `maxlevel`=76, `exp`=2, `DamageModifier`=4.0, `HealthModifier`=10 WHERE `entry`=32387;
-UPDATE `creature_template` SET `HealthModifier`=15 WHERE `entry`=32388;
-UPDATE `creature_template` SET `HealthModifier`=14 WHERE `entry`=32389;
+UPDATE `creature_template` SET `minlevel`=74, `maxlevel`=74, `exp`=2, `speed_walk`=1.2, `speed_run`=1.38571, `unit_flags`=256, `HealthModifier`=15 WHERE `entry`=32388;
+UPDATE `creature_template` SET `minlevel`=74, `maxlevel`=75, `exp`=2, `speed_walk`=1.0, `speed_run`=2.0, `unit_flags`=256, `HealthModifier`=14, `modelid1`=25341, `modelid2`=0 WHERE `entry`=32389;
 UPDATE `creature_template` SET `minlevel`=74, `maxlevel`=75, `exp`=2, `unit_flags`=0, `DamageModifier`=3.0 WHERE `entry`=32390;
 UPDATE `creature_template` SET `minlevel`=75, `maxlevel`=75, `exp`=2, `unit_flags`=0 WHERE `entry`=32391;
 UPDATE `creature_template` SET `minlevel`=74, `maxlevel`=74, `exp`=2, `speed_walk`=0.66667, `speed_run`=1.19048, `unit_flags`=0 WHERE `entry`=32392;
@@ -135,11 +145,12 @@ UPDATE `creature_template` SET `minlevel`=74, `maxlevel`=75, `exp`=2, `unit_flag
 UPDATE `creature_template` SET `minlevel`=74, `maxlevel`=75, `exp`=2, `unit_flags`=32768 WHERE `entry`=32397;
 UPDATE `creature_template` SET `minlevel`=83, `maxlevel`=83, `exp`=2, `speed_run`=1.42857, `DamageModifier`=10.3, `flags_extra`=1073743872 WHERE `entry`=32401;
 UPDATE `creature_template` SET `minlevel`=83, `maxlevel`=83, `exp`=2, `speed_run`=1.0, `unit_flags`=832, `flags_extra`=1073741824 WHERE `entry`=32402;
-UPDATE `creature_template` SET `minlevel`=75, `maxlevel`=75, `exp`=2, `speed_run`=1.0 WHERE `entry`=32483;
+UPDATE `creature_template` SET `minlevel`=75, `maxlevel`=75, `exp`=2, `speed_run`=1.0, `HealthModifier`=500, `DamageModifier`=35 WHERE `entry`=32483;
 UPDATE `creature_template` SET `DamageModifier`=3.0, `flags_extra`=2048 WHERE `entry`=32510;
 UPDATE `creature_template` SET `speed_walk`=2.0, `speed_run`=2.0 WHERE `entry`=32511;
 UPDATE `creature_template` SET `DamageModifier`=10.1 WHERE `entry`=32518;
 UPDATE `creature_template` SET `speed_run`=1.71429 WHERE `entry`=32519;
+UPDATE `creature_template` SET `minlevel`=76, `maxlevel`=76, `exp`=2, `HealthModifier`=700.0, `speed_walk`=2.0, `speed_run`=2.0 WHERE `entry`=32521;
 
 DELETE FROM `spawn_group_template` WHERE `groupId` IN (1029,1030,1031,1032,1033,1034,1035,1036,1037,1041,1042);
 INSERT INTO `spawn_group_template` (`groupId`, `groupName`, `groupFlags`) VALUES
@@ -3174,11 +3185,13 @@ INSERT INTO `smart_scripts` (`entryorguid`, `source_type`, `id`, `link`, `event_
 
 DELETE FROM `smart_scripts` WHERE `entryorguid`=32388 AND `source_type`=0;
 INSERT INTO `smart_scripts` (`entryorguid`, `source_type`, `id`, `link`, `event_type`, `event_phase_mask`, `event_chance`, `event_flags`, `event_param1`, `event_param2`, `event_param3`, `event_param4`, `action_type`, `action_param1`, `action_param2`, `action_param3`, `action_param4`, `action_param5`, `action_param6`, `target_type`, `target_param1`, `target_param2`, `target_param3`, `target_x`, `target_y`, `target_z`, `target_o`, `comment`) VALUES
-(32388, 0, 0, 0, 0, 0, 100, 0, 500, 1500, 1500, 1800, 11, 59391, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 'Alliance Flying Machine - In Combat - Cast Suppressive Fire');
+(32388, 0, 0, 0, 0, 0, 100, 0, 500, 1500, 1500, 1800, 11, 59391, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 'Alliance Flying Machine - In Combat - Cast Suppressive Fire'),
+(32388, 0, 1, 0, 10, 0, 100, 0, 0, 70, 0, 0, 49, 0, 0, 0, 0, 0, 0, 7, 0, 0, 0, 0, 0, 0, 0, 'Alliance Flying Machine - Out of Combat - Hostile within 70 yd in LOS - Attack Start');
 
 DELETE FROM `smart_scripts` WHERE `entryorguid`=32389 AND `source_type`=0;
 INSERT INTO `smart_scripts` (`entryorguid`, `source_type`, `id`, `link`, `event_type`, `event_phase_mask`, `event_chance`, `event_flags`, `event_param1`, `event_param2`, `event_param3`, `event_param4`, `action_type`, `action_param1`, `action_param2`, `action_param3`, `action_param4`, `action_param5`, `action_param6`, `target_type`, `target_param1`, `target_param2`, `target_param3`, `target_x`, `target_y`, `target_z`, `target_o`, `comment`) VALUES
-(32389, 0, 0, 0, 0, 0, 100, 0, 1000, 3000, 3200, 4800, 11, 59392, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 'Alliance Siege Vehicle - In Combat - Cast Siege Shell');
+(32389, 0, 0, 0, 0, 0, 100, 0, 1000, 3000, 3200, 4800, 11, 59392, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 'Alliance Siege Vehicle - In Combat - Cast Siege Shell'),
+(32389, 0, 1, 0, 10, 0, 100, 0, 0, 70, 0, 0, 49, 0, 0, 0, 0, 0, 0, 7, 0, 0, 0, 0, 0, 0, 0, 'Alliance Siege Vehicle - Out of Combat - Hostile within 70 yd in LOS - Attack Start');
 
 DELETE FROM `smart_scripts` WHERE `entryorguid`=32390 AND `source_type`=0;
 INSERT INTO `smart_scripts` (`entryorguid`, `source_type`, `id`, `link`, `event_type`, `event_phase_mask`, `event_chance`, `event_flags`, `event_param1`, `event_param2`, `event_param3`, `event_param4`, `action_type`, `action_param1`, `action_param2`, `action_param3`, `action_param4`, `action_param5`, `action_param6`, `target_type`, `target_param1`, `target_param2`, `target_param3`, `target_x`, `target_y`, `target_z`, `target_o`, `comment`) VALUES
@@ -3207,15 +3220,16 @@ INSERT INTO `smart_scripts` (`entryorguid`, `source_type`, `id`, `link`, `event_
 
 UPDATE `creature_template` SET `AIName`='SmartAI' WHERE `entry` IN (31482,31526,31527,31528,31529,31531,31532,31576,31577,31639,31652,31654,31688,31739,31765,31782,31831,32159,32160,32269,32270,32271,32378,32387,32388,32389,32390,32391,32392,32394,32395,32510);
 
-DELETE FROM `creature_template_addon` WHERE `entry` IN (31531,31653,32303,32305,32315,32391,32401);
+DELETE FROM `creature_template_addon` WHERE `entry` IN (31531,31653,32303,32305,32315,32391,32401,32483);
 INSERT INTO `creature_template_addon` (`entry`, `path_id`, `mount`, `MountCreatureID`, `StandState`, `AnimTier`, `VisFlags`, `SheathState`, `PvPFlags`, `emote`, `visibilityDistanceType`, `auras`) VALUES
 (31531, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, '20809'),
 (31653, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, '59457'),
 (32303, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, '60509 42459 18943'),
-(32305, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, '60497'),
+(32305, 0, 0, 0, 0, 0, 0, 1, 0, 0, 4, '60497'),
 (32315, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, '26341'),
 (32391, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, '20809'),
-(32401, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, '42459 18943');
+(32401, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, '42459 18943'),
+(32483, 0, 0, 0, 0, 0, 0, 1, 0, 0, 4, '61130');
 
 UPDATE `creature_template` SET `VehicleId`=281 WHERE `entry`=31652;
 
@@ -3318,9 +3332,12 @@ INSERT INTO `conditions` (`SourceTypeOrReferenceId`, `SourceGroup`, `SourceEntry
 (17, 0, 59395, 0, 0, 31, 1, 3, 31650, 0, 1, 0, 0, '', 'Abomination Hook - not on Thrall'),
 (17, 0, 59395, 0, 0, 31, 1, 3, 31651, 0, 1, 0, 0, '', 'Abomination Hook - not on Lady Sylvanas Windrunner'),
 (17, 0, 59395, 0, 0, 31, 1, 3, 32401, 0, 1, 0, 0, '', 'Abomination Hook - not on King Varian Wrynn'),
-(17, 0, 59395, 0, 0, 31, 1, 3, 32402, 0, 1, 0, 0, '', 'Abomination Hook - not on Lady Jaina Proudmoore');
+(17, 0, 59395, 0, 0, 31, 1, 3, 32402, 0, 1, 0, 0, '', 'Abomination Hook - not on Lady Jaina Proudmoore'),
+(17, 0, 59395, 0, 0, 31, 1, 3, 32388, 0, 1, 0, 0, '', 'Abomination Hook - not on Alliance Flying Machine'),
+(17, 0, 59395, 0, 0, 31, 1, 3, 32389, 0, 1, 0, 0, '', 'Abomination Hook - not on Alliance Siege Vehicle');
 
 UPDATE `creature_model_info` SET `CombatReach`=10 WHERE `DisplayID`=27992;
+UPDATE `creature_model_info` SET `BoundingRadius`=0.4596, `CombatReach`=1.8 WHERE `DisplayID`=27903;
 
 DELETE FROM `creature_template_movement` WHERE `CreatureId` IN (31526,32159,32388,32389);
 INSERT INTO `creature_template_movement` (`CreatureId`, `Ground`, `Swim`, `Flight`, `Rooted`, `Chase`, `Random`, `InteractionPauseTimer`) VALUES
@@ -3336,14 +3353,14 @@ INSERT INTO `spell_target_position` (`ID`, `EffectIndex`, `MapID`, `PositionX`, 
 UPDATE `gameobject_template_addon` SET `faction`=114, `flags`=4 WHERE `entry`=194935;
 
 UPDATE `creature_template` SET `VehicleId`=293 WHERE `entry`=32159;
-UPDATE `creature_template` SET `unit_flags`=33555200 WHERE `entry`=32305;
 
-DELETE FROM `creature_template_addon` WHERE `entry` IN (31811,31869,32232,32365);
+DELETE FROM `creature_template_addon` WHERE `entry` IN (31811,31869,32232,32365,32388);
 INSERT INTO `creature_template_addon` (`entry`, `path_id`, `mount`, `MountCreatureID`, `StandState`, `AnimTier`, `VisFlags`, `SheathState`, `PvPFlags`, `emote`, `visibilityDistanceType`, `auras`) VALUES
 (31811, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, '60284'),
 (31869, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, '59838'),
 (32232, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, '60284'),
-(32365, 0, 0, 0, 0, 0, 0, 0, 1, 376, 3, NULL);
+(32365, 0, 0, 0, 0, 0, 0, 0, 1, 376, 3, NULL),
+(32388, 0, 0, 0, 0, 3, 0, 1, 0, 0, 0, NULL);
 
 UPDATE `creature_template_addon` SET `mount`=0, `MountCreatureID`=0 WHERE `entry` IN (31650,31651);
 
@@ -3352,7 +3369,7 @@ INSERT INTO `creature_summon_groups` (`summonerId`, `summonerType`, `groupId`, `
 (31650, 0, 97, 31782, 1880.22, 240.58, 59.5, 5.916, 3, 24700, '31650 - Battle for the Undercity - Great Wind Vortex'),
 (31650, 0, 98, 31782, 1878.78, 234.95, 59.85, 0.314, 3, 37300, '31650 - Battle for the Undercity - Great Wind Vortex');
 
-DELETE FROM `creature_summon_groups` WHERE `summonerId`=32401 AND `summonerType`=0 AND `groupId` IN (67,68,69,71,72,73,74,75);
+DELETE FROM `creature_summon_groups` WHERE `summonerId`=32401 AND `summonerType`=0 AND `groupId` IN (67,68,69,71,72,73,74,75,76,77,78);
 INSERT INTO `creature_summon_groups` (`summonerId`, `summonerType`, `groupId`, `entry`, `position_x`, `position_y`, `position_z`, `orientation`, `summonType`, `summonTime`, `Comment`) VALUES
 (32401, 0, 67, 32387, 1669.886, 651.844, 17.948, 5.5501, 8, 0, '32401 - Battle for the Undercity - Stormwind Elite (fall in +1.5 s)'),
 (32401, 0, 71, 32387, 1676.114, 642.327, 13.37, 0.0873, 8, 0, '32401 - Battle for the Undercity - Stormwind Elite (fall in +1.5 s, runner)'),
@@ -3361,6 +3378,9 @@ INSERT INTO `creature_summon_groups` (`summonerId`, `summonerType`, `groupId`, `
 (32401, 0, 73, 32387, 1663.698, 638.066, 18.628, 5.8119, 8, 0, '32401 - Battle for the Undercity - Stormwind Elite (fall in +6.3 s)'),
 (32401, 0, 74, 32387, 1672.697, 639.353, 14.519, 5.6723, 8, 0, '32401 - Battle for the Undercity - Stormwind Elite (fall in +6.3 s, runner)'),
 (32401, 0, 75, 32387, 1689.157, 615.108, 2.899, 4.3284, 8, 0, '32401 - Battle for the Undercity - Stormwind Elite (fall in +6.3 s, runner)'),
+(32401, 0, 76, 32390, 1679.678, 728.628, 77.332, 6.247, 6, 3000, '32401 - Battle for the Undercity - Treacherous Guardian (camp assault, ledge 1)'),
+(32401, 0, 77, 32390, 1679.921, 728.519, 77.268, 6.1834, 6, 3000, '32401 - Battle for the Undercity - Treacherous Guardian (camp assault, ledge 2)'),
+(32401, 0, 78, 32390, 1682.903, 728.514, 76.799, 6.2509, 6, 3000, '32401 - Battle for the Undercity - Treacherous Guardian (camp assault, ledge 3)'),
 (32401, 0, 68, 31530, 1427.839, 406.186, -85.169, 2.7052, 8, 0, '32401 - Battle for the Undercity - Grand Apothecary Putress'),
 (32401, 0, 69, 32518, 1299.514, 347.882, -64.944, 1.3613, 8, 0, '32401 - Battle for the Undercity - Thrall'),
 (32401, 0, 69, 32365, 1296.229, 348.431, -64.944, 1.1344, 8, 0, '32401 - Battle for the Undercity - Lady Sylvanas Windrunner');
@@ -3383,6 +3403,15 @@ INSERT INTO `waypoint_data` (`id`, `point`, `position_x`, `position_y`, `positio
 (3238703, 1, 1666.347, 577.527, -14.448, NULL, 0, 1, 0, 100, 0),
 (3238703, 2, 1664.336, 547.262, -14.119, NULL, 0, 1, 0, 100, 0),
 (3238703, 3, 1662.908, 539.944, -11.324, 1.2043, 1, 1, 0, 100, 0);
+
+DELETE FROM `waypoint_data` WHERE `id` IN (3240154,3240155,3240156);
+INSERT INTO `waypoint_data` (`id`, `point`, `position_x`, `position_y`, `position_z`, `orientation`, `delay`, `move_type`, `action`, `action_chance`, `wpguid`) VALUES
+(3240154, 1, 1737.585, 761.828, 53.561, NULL, 0, 1, 0, 100, 0),
+(3240154, 2, 1723.559, 729.006, 53.075, NULL, 0, 1, 0, 100, 0),
+(3240155, 1, 1737.585, 761.828, 53.561, NULL, 0, 1, 0, 100, 0),
+(3240155, 2, 1723.559, 729.006, 53.075, NULL, 0, 1, 0, 100, 0),
+(3240156, 1, 1737.585, 761.828, 53.561, NULL, 0, 1, 0, 100, 0),
+(3240156, 2, 1723.559, 729.006, 53.075, NULL, 0, 1, 0, 100, 0);
 
 DELETE FROM `creature_summon_groups` WHERE `summonerId`=31650 AND `summonerType`=0 AND `groupId` IN (99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116,117,118,119,120,121,122,123,124,125,126,127);
 INSERT INTO `creature_summon_groups` (`summonerId`, `summonerType`, `groupId`, `entry`, `position_x`, `position_y`, `position_z`, `orientation`, `summonType`, `summonTime`, `Comment`) VALUES
@@ -3620,7 +3649,7 @@ UPDATE `creature_template` SET `ScriptName`='EG_npc_undercity_blight_worm' WHERE
 UPDATE `creature_template` SET `ScriptName`='EG_npc_undercity_thrall_alliance_run' WHERE `entry`=32518;
 UPDATE `creature_template` SET `ScriptName`='EG_npc_undercity_sylvanas_alliance_run' WHERE `entry`=32365;
 
-DELETE FROM `spell_script_names` WHERE `spell_id` IN (59647,59668,60101,60104,60207,60285,60496,60516);
+DELETE FROM `spell_script_names` WHERE `spell_id` IN (59647,59668,60101,60104,60207,60285,60496,60516,61123);
 INSERT INTO `spell_script_names` (`spell_id`, `ScriptName`) VALUES
 (59647, 'EG_spell_undercity_warchiefs_blessing'),
 (59668, 'EG_spell_undercity_vortex'),
@@ -3629,7 +3658,8 @@ INSERT INTO `spell_script_names` (`spell_id`, `ScriptName`) VALUES
 (60207, 'EG_spell_undercity_call_of_earth'),
 (60285, 'EG_spell_undercity_portal_collapse'),
 (60496, 'EG_spell_undercity_roll_putress_head'),
-(60516, 'EG_spell_undercity_greater_mass_teleport');
+(60516, 'EG_spell_undercity_greater_mass_teleport'),
+(61123, 'EG_spell_undercity_ingest');
 
 UPDATE `creature_template` SET `ScriptName`='EG_npc_undercity_thrall_orgrimmar' WHERE `entry`=32363;
 

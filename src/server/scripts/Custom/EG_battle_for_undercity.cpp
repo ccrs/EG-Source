@@ -146,6 +146,9 @@ enum BattleForTheUndercityMisc
     SPELL_UNHOLY_FRENZY = 60300,
     SPELL_WARCHIEFS_BLESSING_THRONE = 61212,
     SPELL_BLIGHT_EXPLOSION = 61126,
+    SPELL_INGEST = 61123,
+    SPELL_INGEST_VEHICLE = 61124,
+    SPELL_BLIGHT_BREATH = 61125,
     SPELL_BLIGHT_EMPOWERMENT = 59449,
     SPELL_AIR_REVENANT_ENTRANCE = 55761,
 
@@ -219,6 +222,9 @@ enum BattleForTheUndercityMisc
     SUMMON_GROUP_STORMWIND_ELITES_LATE = 73,
     SUMMON_GROUP_STORMWIND_ELITE_RUNNER_3 = 74,
     SUMMON_GROUP_STORMWIND_ELITE_RUNNER_4 = 75,
+    SUMMON_GROUP_CAMP_ASSAULT_1 = 76,
+    SUMMON_GROUP_CAMP_ASSAULT_2 = 77,
+    SUMMON_GROUP_CAMP_ASSAULT_3 = 78,
 
     SUMMON_GROUP_JAINA_ORGRIMMAR = 0,
 
@@ -236,6 +242,7 @@ enum BattleForTheUndercityMisc
     PATH_SEWER_POOL_LANE = 3240150,
     PATH_STORMWIND_ELITE_RUNNER = 3238700,
     PATH_APOTHECARIUM_LANE = 3240153,
+    PATH_CAMP_ASSAULT_LANE = 3240154,
     PATH_JAINA_PROUDMOORE_ORGRIMMAR = 3236400,
     PATH_SYLVANAS_ORGRIMMAR = 3141900,
 
@@ -577,6 +584,8 @@ static Position const VarianDreadlordFightPosition(1497.294f, 422.507f, -62.12f)
 static Position const VarianPutressFightPosition(1431.094f, 416.168f, -85.202f, 4.5248f);
 static Position const JainaThroneArrivalPosition(1304.28f, 365.908f, -67.292f, 4.1033f);
 static Position const JainaThroneDaisPosition(1299.745f, 349.481f, -65.061f);
+static Position const AllianceCampNorthPosition(1737.585f, 761.828f, 53.561f);
+static Position const AllianceCampSouthPosition(1723.559f, 729.006f, 53.075f);
 static Position const SaurfangLandingPosition(1299.3f, 346.037f, -65.028f);
 
 class EG_zone_undercity_battle : public WorldZoneScript
@@ -1455,8 +1464,15 @@ struct EG_npc_undercity_leader : public ScriptedAI
         if (me->GetVehicle())
             return;
 
-        me->AddUnitState(UNIT_STATE_EVADE);
         me->GetMotionMaster()->MoveTargetedHome();
+    }
+
+    void MoveInLineOfSight(Unit* who) override
+    {
+        if (me->GetMotionMaster()->GetCurrentMovementGeneratorType() == HOME_MOTION_TYPE)
+            return;
+
+        ScriptedAI::MoveInLineOfSight(who);
     }
 
     void UpdateAI(uint32 diff) override
@@ -2623,20 +2639,24 @@ struct EG_npc_undercity_companion : public ScriptedAI
         if (me->GetVehicle())
             return;
 
-        me->AddUnitState(UNIT_STATE_EVADE);
         me->GetMotionMaster()->MoveTargetedHome();
+    }
+
+    void MoveInLineOfSight(Unit* who) override
+    {
+        if (me->GetMotionMaster()->GetCurrentMovementGeneratorType() == HOME_MOTION_TYPE)
+            return;
+
+        ScriptedAI::MoveInLineOfSight(who);
     }
 
     void UpdateAI(uint32 diff) override
     {
         Scheduler.Update(diff);
 
-        if (me->IsInEvadeMode())
-            return;
-
         if (!UpdateVictim())
         {
-            if (me->HasReactState(REACT_PASSIVE))
+            if (me->HasReactState(REACT_PASSIVE) || me->GetMotionMaster()->GetCurrentMovementGeneratorType() == HOME_MOTION_TYPE)
                 return;
 
             Creature* leader = GetActor(_leaderData);
@@ -3040,11 +3060,19 @@ struct EG_npc_undercity_varian : public EG_npc_undercity_leader
 {
     EG_npc_undercity_varian(Creature* creature) : EG_npc_undercity_leader(creature, GOSSIP_MENU_VARIAN, NPC_TEXT_VARIAN_READY, NPC_TEXT_VARIAN_BUSY), _waitingForDreadlords(false) { }
 
+    void JustAppeared() override
+    {
+        EG_npc_undercity_leader::JustAppeared();
+        if (GetBattleState() == BATTLE_STATE_IDLE)
+            StartRefill(SUMMON_GROUP_CAMP_ASSAULT_1, SUMMON_GROUP_CAMP_ASSAULT_3, PATH_CAMP_ASSAULT_LANE, 1);
+    }
+
     void DoAction(int32 action) override
     {
         switch (action)
         {
             case ACTION_COUNTDOWN:
+                CancelWaves();
                 Scheduler.Schedule(1200ms, [this](TaskContext /*context*/)
                 {
                     Talk(SAY_VARIAN_HEROES);
@@ -3052,6 +3080,21 @@ struct EG_npc_undercity_varian : public EG_npc_undercity_leader
                 .Schedule(9300ms, [this](TaskContext /*context*/)
                 {
                     Talk(SAY_VARIAN_HIDDEN_INSIDE);
+                })
+                .Schedule(23800ms, [this](TaskContext /*context*/)
+                {
+                    if (std::vector<TempSummonData> const* data = sObjectMgr->GetSummonGroup(me->GetEntry(), SUMMONER_TYPE_CREATURE, SUMMON_GROUP_CAMP_ASSAULT_1))
+                        SummonWave(data->front(), AllianceCampNorthPosition);
+                })
+                .Schedule(25s, [this](TaskContext /*context*/)
+                {
+                    if (std::vector<TempSummonData> const* data = sObjectMgr->GetSummonGroup(me->GetEntry(), SUMMONER_TYPE_CREATURE, SUMMON_GROUP_CAMP_ASSAULT_2))
+                        SummonWave(data->front(), AllianceCampSouthPosition);
+                })
+                .Schedule(42s, [this](TaskContext /*context*/)
+                {
+                    if (std::vector<TempSummonData> const* data = sObjectMgr->GetSummonGroup(me->GetEntry(), SUMMONER_TYPE_CREATURE, SUMMON_GROUP_CAMP_ASSAULT_3))
+                        SummonWave(data->front(), AllianceCampNorthPosition);
                 })
                 .Schedule(124s, [this](TaskContext /*context*/)
                 {
@@ -3063,6 +3106,7 @@ struct EG_npc_undercity_varian : public EG_npc_undercity_leader
                 });
                 break;
             case ACTION_MANHUNT:
+                StopWaves();
                 Talk(SAY_VARIAN_MARCH_BEGINS);
                 Scheduler.Schedule(4800ms, [this](TaskContext /*context*/)
                 {
@@ -3235,12 +3279,6 @@ struct EG_npc_undercity_varian : public EG_npc_undercity_leader
                     delay += 1600;
                 }
 
-                if (Creature* jaina = GetActor(DATA_JAINA_PROUDMOORE))
-                {
-                    jaina->SetReactState(REACT_PASSIVE);
-                    if (jaina->IsEngaged())
-                        jaina->AI()->EnterEvadeMode();
-                }
                 Scheduler.Schedule(3900ms, [this](TaskContext /*context*/)
                 {
                     Talk(SAY_VARIAN_MAIN_CHAMBER);
@@ -3558,14 +3596,16 @@ struct EG_npc_undercity_jaina : public EG_npc_undercity_companion
                 me->CastSpell(me, SPELL_IMPROVED_BRILLIANCE_AURA);
                 break;
             case ACTION_JAINA_THRONE:
-            {
                 HasAnchor = false;
-                me->SetHomePosition(JainaThroneArrivalPosition);
-                EnterEvadeMode(EVADE_REASON_OTHER);
                 me->SetReactState(REACT_PASSIVE);
+                me->CombatStop(true);
+                me->GetThreatManager().ClearAllThreat();
+                if (IsEngaged())
+                    EngagementOver();
+                me->GetMotionMaster()->Clear();
+                me->SetHomePosition(JainaThroneArrivalPosition);
                 me->NearTeleportTo(JainaThroneArrivalPosition);
                 break;
-            }
             default:
                 EG_npc_undercity_companion::DoAction(action);
                 break;
@@ -3656,10 +3696,7 @@ struct EG_npc_undercity_putress : public ScriptedAI
         }
 
         if (Creature* jaina = zoneScript ? ObjectAccessor::GetCreature(*me, zoneScript->GetGuidData(DATA_JAINA_PROUDMOORE)) : nullptr)
-        {
-            jaina->SetReactState(REACT_AGGRESSIVE);
             jaina->AI()->AttackStart(me);
-        }
     }
 
     void JustEngagedWith(Unit* /*who*/) override
@@ -3703,15 +3740,65 @@ struct EG_npc_undercity_blight_worm : public ScriptedAI
     EG_npc_undercity_blight_worm(Creature* creature) : ScriptedAI(creature)
     {
         SetCombatMovement(false);
+        _combat.SetValidator([this]
+        {
+            return !me->HasUnitState(UNIT_STATE_CASTING);
+        });
     }
 
     void IsSummonedBy(WorldObject* /*summoner*/) override
     {
-        me->SetReactState(REACT_PASSIVE);
         me->CastSpell(me, SPELL_BLIGHT_EXPLOSION);
     }
 
-    void UpdateAI(uint32 /*diff*/) override { }
+    void JustEngagedWith(Unit* /*who*/) override
+    {
+        _combat.Schedule(750ms, [this](TaskContext context)
+        {
+            me->SetFacingToObject(me->GetVictim());
+            DoCastSelf(SPELL_BLIGHT_BREATH);
+            context.Repeat(15s);
+        })
+        .Schedule(2s, [this](TaskContext context)
+        {
+            if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0, 40.0f, true))
+                DoCast(target, SPELL_INGEST);
+            context.Repeat(20s);
+        });
+    }
+
+    void EnterEvadeMode(EvadeReason /*why*/) override { }
+
+    void GetUnitVehicleExitParameters(UnitVehicleExitParameters& parameters, Unit* /*passenger*/) override
+    {
+        parameters.ExitPosition = me->GetFirstCollisionPosition(frand(1.f, 7.0f), frand(0.0f, 2.0f * float(M_PI)));
+    }
+
+    void MoveInLineOfSight(Unit* who) override
+    {
+        if (me->HasReactState(REACT_AGGRESSIVE) && me->CanStartAttack(who, false))
+            me->EngageWithTarget(who);
+    }
+
+    void UpdateAI(uint32 diff) override
+    {
+        if (!UpdateVictim())
+            return;
+
+        Unit* victim = me->GetVictim();
+        if (!me->IsWithinMeleeRange(victim) || victim->GetVehicleBase() == me)
+            if (Unit* target = SelectTarget(SelectTargetMethod::MaxThreat, 0, [this](Unit* unit)
+            {
+                return me->IsWithinMeleeRange(unit) && unit->GetVehicleBase() != me;
+            }))
+                AttackStart(target);
+
+        _combat.Update(diff);
+        DoMeleeAttackIfReady();
+    }
+
+private:
+    TaskScheduler _combat;
 };
 
 // 32363 - Thrall
@@ -4016,6 +4103,27 @@ class EG_spell_undercity_roll_putress_head : public SpellScript
     }
 };
 
+// 61123 - Ingest
+class EG_spell_undercity_ingest : public SpellScript
+{
+    PrepareSpellScript(EG_spell_undercity_ingest);
+
+    bool Validate(SpellInfo const* /*spellInfo*/) override
+    {
+        return ValidateSpellInfo({ SPELL_INGEST_VEHICLE });
+    }
+
+    void HandleScript(SpellEffIndex /*effIndex*/)
+    {
+        GetHitUnit()->CastSpell(GetCaster(), SPELL_INGEST_VEHICLE, true);
+    }
+
+    void Register() override
+    {
+        OnEffectHitTarget += SpellEffectFn(EG_spell_undercity_ingest::HandleScript, EFFECT_0, SPELL_EFFECT_SCRIPT_EFFECT);
+    }
+};
+
 // 60516 - Greater Mass Teleport
 class EG_spell_undercity_greater_mass_teleport : public SpellScript
 {
@@ -4059,6 +4167,7 @@ void AddSC_EG_battle_for_undercity()
     RegisterSpellScript(EG_spell_undercity_call_of_earth);
     RegisterSpellScript(EG_spell_undercity_portal_collapse);
     RegisterSpellScript(EG_spell_undercity_roll_putress_head);
+    RegisterSpellScript(EG_spell_undercity_ingest);
     RegisterSpellScript(EG_spell_undercity_greater_mass_teleport);
     new EG_zone_undercity_battle_horde();
     new EG_zone_undercity_battle_alliance();
