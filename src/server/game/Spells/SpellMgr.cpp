@@ -5331,20 +5331,20 @@ void SpellMgr::LoadSpellInfoCorrections()
         spellInfo->AuraInterruptFlags |= AURA_INTERRUPT_FLAG_LANDING;
     });
 
-    // Hookshot Aura (Flame Leviathan)
+    // Hookshot Aura
     ApplySpellFix({ 62336 }, [](SpellInfo* spellInfo)
     {
         spellInfo->_GetEffect(EFFECT_0).TriggerSpell = 0;
     });
 
-    // Flaming Cinder (Koralon)
+    // Flaming Cinder
     ApplySpellFix({ 66690 }, [](SpellInfo* spellInfo)
     {
         spellInfo->_GetEffect(EFFECT_0).RadiusEntry = sSpellRadiusStore.LookupEntry(EFFECT_RADIUS_100_YARDS);
         spellInfo->MaxAffectedTargets = 1;
     });
 
-    // Tower Kill Credit (Wintergrasp)
+    // Tower Kill Credit
     ApplySpellFix({ 20723 }, [](SpellInfo* spellInfo)
     {
         spellInfo->Attributes |= SPELL_ATTR0_UNAFFECTED_BY_INVULNERABILITY;
@@ -5352,16 +5352,66 @@ void SpellMgr::LoadSpellInfoCorrections()
         spellInfo->AttributesCu |= SPELL_ATTR0_CU_ALLOW_GHOST_TARGET;
     });
 
-    // Tower Control (Wintergrasp)
+    // Tower Control
     ApplySpellFix({ 62064 }, [](SpellInfo* spellInfo)
     {
         spellInfo->Attributes |= SPELL_ATTR0_UNAFFECTED_BY_INVULNERABILITY;
     });
 
-    // Bomb Blast (Infra-green Bomber)
+    // Bomb Blast
     ApplySpellFix({ 60523 }, [](SpellInfo* spellInfo)
     {
         spellInfo->RangeEntry = sSpellRangeStore.LookupEntry(13); // 50000yd
+    });
+
+    // Assassinate
+    ApplySpellFix({ 60046 }, [](SpellInfo* spellInfo)
+    {
+        spellInfo->RangeEntry = sSpellRangeStore.LookupEntry(5);
+    });
+
+    // Demonic Blast
+    ApplySpellFix({ 60094 }, [](SpellInfo* spellInfo)
+    {
+        spellInfo->MaxAffectedTargets = 1;
+        spellInfo->AttributesEx3 |= SPELL_ATTR3_NO_INITIAL_AGGRO;
+    });
+
+    // Heartstrike
+    ApplySpellFix({ 59792 }, [](SpellInfo* spellInfo)
+    {
+        spellInfo->MaxAffectedTargets = 1;
+        spellInfo->_GetEffect(EFFECT_0).TargetB = SpellImplicitTargetInfo();
+    });
+
+    // Blight Barrel
+    ApplySpellFix({ 59284 }, [](SpellInfo* spellInfo)
+    {
+        spellInfo->MaxAffectedTargets = 1;
+    });
+
+    // Portal Collapse
+    ApplySpellFix({ 60285 }, [](SpellInfo* spellInfo)
+    {
+        spellInfo->Speed = 0.0f;
+    });
+
+    // Song of Sylvanas
+    ApplySpellFix({ 59756 }, [](SpellInfo* spellInfo)
+    {
+        spellInfo->AttributesEx3 &= ~SPELL_ATTR3_ONLY_TARGET_PLAYERS;
+    });
+
+    // Improved Brilliance Aura
+    ApplySpellFix({ 61011 }, [](SpellInfo* spellInfo)
+    {
+        spellInfo->AttributesEx3 &= ~SPELL_ATTR3_ONLY_TARGET_PLAYERS;
+    });
+
+    // Blight Empowerment
+    ApplySpellFix({ 59449 }, [](SpellInfo* spellInfo)
+    {
+        spellInfo->_GetEffect(EFFECT_0).BasePoints = 14;
     });
 
     for (uint32 i = 0; i < GetSpellInfoStoreSize(); ++i)
