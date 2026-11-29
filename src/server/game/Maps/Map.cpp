@@ -707,7 +707,7 @@ bool Map::AddToMap(Transport* obj)
     {
         for (Map::PlayerList::const_iterator itr = GetPlayers().begin(); itr != GetPlayers().end(); ++itr)
         {
-            if (itr->GetSource()->GetTransport() != obj)
+            if (itr->GetSource()->GetTransport() != obj && obj->IsPhaseVisibleFor(itr->GetSource()->GetPhaseMask())) // EG
             {
                 UpdateData data;
                 obj->BuildCreateUpdateBlockForPlayer(&data, itr->GetSource());
@@ -1068,7 +1068,7 @@ void Map::RemoveFromMap(Transport* obj, bool remove)
         WorldPacket packet;
         data.BuildPacket(&packet);
         for (Map::PlayerList::const_iterator itr = players.begin(); itr != players.end(); ++itr)
-        if (itr->GetSource()->GetTransport() != obj)
+        if (itr->GetSource()->GetTransport() != obj && obj->IsPhaseVisibleFor(itr->GetSource()->GetPhaseMask())) // EG
             itr->GetSource()->SendDirectMessage(&packet);
     }
 
@@ -2989,7 +2989,7 @@ void Map::SendInitTransports(Player* player)
     // Hack to send out transports
     UpdateData transData;
     for (TransportsContainer::const_iterator i = _transports.begin(); i != _transports.end(); ++i)
-        if (*i != player->GetTransport())
+        if (*i != player->GetTransport() && (*i)->IsPhaseVisibleFor(player->GetPhaseMask())) // EG
             (*i)->BuildCreateUpdateBlockForPlayer(&transData, player);
 
     if (!transData.HasData())
@@ -3005,7 +3005,7 @@ void Map::SendRemoveTransports(Player* player)
     // Hack to send out transports
     UpdateData transData;
     for (TransportsContainer::const_iterator i = _transports.begin(); i != _transports.end(); ++i)
-        if (*i != player->GetTransport())
+        if (*i != player->GetTransport() && (*i)->IsPhaseVisibleFor(player->GetPhaseMask())) // EG
             (*i)->BuildOutOfRangeUpdateBlock(&transData);
 
     if (!transData.HasData())

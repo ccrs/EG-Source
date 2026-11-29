@@ -22418,13 +22418,18 @@ void Player::SetPhaseMask(uint32 newPhaseMask, bool update)
     if (newPhaseMask == GetPhaseMask())
         return;
 
+    uint32 const oldPhaseMask = GetPhaseMask(); // EG
+
     Unit::SetPhaseMask(newPhaseMask, false);
 
     if (Unit* vehicle = GetVehicleRoot())
         vehicle->SetPhaseMask(newPhaseMask, update);
 
-    if (IsInWorld())
-        sScriptMgr->OnPlayerChangeWorldZonePhase(this, m_zoneUpdateId, m_areaUpdateId); // EG
+    if (IsInWorld()) // EG
+    {
+        sScriptMgr->OnPlayerChangeWorldZonePhase(this, m_zoneUpdateId, m_areaUpdateId);
+        GetMap()->UpdateTransportsVisibility(this, oldPhaseMask);
+    }
 
     if (update)
         UpdateObjectVisibility();

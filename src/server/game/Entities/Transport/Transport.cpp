@@ -777,7 +777,8 @@ void Transport::BuildUpdate(UpdateDataMapType& data_map)
         return;
 
     for (Map::PlayerList::const_iterator itr = players.begin(); itr != players.end(); ++itr)
-        BuildFieldsUpdate(itr->GetSource(), data_map);
+        if (itr->GetSource()->GetTransport() == this || IsPhaseVisibleFor(itr->GetSource()->GetPhaseMask())) // EG
+            BuildFieldsUpdate(itr->GetSource(), data_map);
 
     ClearUpdateMask(true);
 }
