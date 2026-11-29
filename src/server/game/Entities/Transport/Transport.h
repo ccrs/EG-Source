@@ -43,6 +43,7 @@ class TC_GAME_API Transport : public GameObject, public TransportBase
         virtual void DelayedUpdate(uint32 diff);
 
         void BuildUpdate(UpdateDataMapType& data_map) override;
+        virtual bool IsPhaseVisibleFor(uint32 /*phaseMask*/) const { return true; } // EG
 
         virtual void AddPassenger(WorldObject* passenger);
         virtual void RemovePassenger(WorldObject* passenger);

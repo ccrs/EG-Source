@@ -54,6 +54,7 @@ class TC_GAME_API LocalTransport : public Transport
         uint32 GetTransportPathTimer() const override;
 
         bool IsTransportStopped() const override { return _stopped; }
+        bool IsPhaseVisibleFor(uint32 phaseMask) const override { return InSamePhase(phaseMask); }
 
         void SetNeedDoInitialRelocation(bool val) { _needDoInitialRelocation = val; }
 

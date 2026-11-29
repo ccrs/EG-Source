@@ -77,6 +77,7 @@
 #include "Transmogrification.h"
 #include "Transport.h"
 #include "Unit.h"
+#include "UpdateData.h"
 #include "Util.h"
 #include "Vehicle.h"
 #include "VehicleDefines.h"
@@ -680,6 +681,32 @@ void Group::InitializeStoredMember(MemberSlot const& member, Player* player)
         player->ResetInstances(INSTANCE_RESET_GROUP_JOIN, false);
         player->ResetInstances(INSTANCE_RESET_GROUP_JOIN, true);
     }
+}
+
+void Map::UpdateTransportsVisibility(Player* player, uint32 oldPhaseMask)
+{
+    UpdateData data;
+    for (Transport* transport : _transports)
+    {
+        if (transport == player->GetTransport())
+            continue;
+
+        bool const visible = transport->IsPhaseVisibleFor(player->GetPhaseMask());
+        if (visible == transport->IsPhaseVisibleFor(oldPhaseMask))
+            continue;
+
+        if (visible)
+            transport->BuildCreateUpdateBlockForPlayer(&data, player);
+        else
+            transport->BuildOutOfRangeUpdateBlock(&data);
+    }
+
+    if (!data.HasData())
+        return;
+
+    WorldPacket packet;
+    data.BuildPacket(&packet);
+    player->SendDirectMessage(&packet);
 }
 
 Item* Player::GetWeaponForDamageMods(WeaponAttackType attackType) const
