@@ -148,6 +148,7 @@ namespace WorldPackets
         struct CharCustomizeInfo;
         struct CharRaceOrFactionChangeInfo;
 
+        class AlterApperance;
         class EnumCharacters;
         class CreateCharacter;
         class CharDelete;
@@ -160,7 +161,7 @@ namespace WorldPackets
         class ShowingHelm;
         class PlayerLogout;
         class SetActionBarToggles;
-        class PlayedTimeClient;
+        class RequestPlayedTime;
         class SetTitle;
     }
 
@@ -317,6 +318,7 @@ namespace WorldPackets
         class OpeningCinematic;
         class TogglePvP;
         class WorldTeleport;
+        class ZoneUpdate;
     }
 
     namespace Movement
@@ -326,6 +328,7 @@ namespace WorldPackets
         class MoveTeleportAck;
         class MovementSpeedAck;
         class SetActiveMover;
+        class MoveNotActiveMover;
     }
 
     namespace NPC
@@ -481,14 +484,6 @@ enum PartyOperation
     PARTY_OP_UNINVITE = 1,
     PARTY_OP_LEAVE    = 2,
     PARTY_OP_SWAP     = 4
-};
-
-enum BarberShopResult
-{
-    BARBER_SHOP_RESULT_SUCCESS      = 0,
-    BARBER_SHOP_RESULT_NO_MONEY     = 1,
-    BARBER_SHOP_RESULT_NOT_ON_CHAIR = 2,
-    BARBER_SHOP_RESULT_NO_MONEY_2   = 3
 };
 
 enum BattlefieldLeaveReason : uint8; // EG
@@ -807,7 +802,7 @@ class TC_GAME_API WorldSession
         void HandleCharRenameOpcode(WorldPackets::Character::CharacterRenameRequest& request);
         void HandleCharRenameCallBack(std::shared_ptr<WorldPackets::Character::CharacterRenameInfo> renameInfo, PreparedQueryResult result);
         void HandleSetPlayerDeclinedNames(WorldPacket& recvData);
-        void HandleAlterAppearance(WorldPacket& recvData);
+        void HandleAlterAppearance(WorldPackets::Character::AlterApperance& packet);
         void HandleCharCustomize(WorldPackets::Character::CharCustomize& packet);
         void HandleCharCustomizeCallback(std::shared_ptr<WorldPackets::Character::CharCustomizeInfo> customizeInfo, PreparedQueryResult result);
         void HandleOpeningCinematic(WorldPackets::Misc::OpeningCinematic& packet);
@@ -818,10 +813,9 @@ class TC_GAME_API WorldSession
         void SendCharCustomize(ResponseCodes result, WorldPackets::Character::CharCustomizeInfo const* customizeInfo);
         void SendCharFactionChange(ResponseCodes result, WorldPackets::Character::CharRaceOrFactionChangeInfo const* factionChangeInfo);
         void SendSetPlayerDeclinedNamesResult(DeclinedNameResult result, ObjectGuid guid);
-        void SendBarberShopResult(BarberShopResult result);
 
         // played time
-        void HandlePlayedTime(WorldPackets::Character::PlayedTimeClient& packet);
+        void HandlePlayedTime(WorldPackets::Character::RequestPlayedTime& packet);
 
         // Inspect
         void HandleInspectOpcode(WorldPackets::Inspect::Inspect& inspect);
@@ -874,7 +868,7 @@ class TC_GAME_API WorldSession
 
         void HandleTogglePvP(WorldPackets::Misc::TogglePvP& togglePvP);
 
-        void HandleZoneUpdateOpcode(WorldPacket& recvPacket);
+        void HandleZoneUpdateOpcode(WorldPackets::Misc::ZoneUpdate& zoneUpdate);
         void HandleSetSelectionOpcode(WorldPackets::Misc::SetSelection& packet);
         void HandleStandStateChangeOpcode(WorldPackets::Misc::StandStateChange& packet);
         void HandleEmoteOpcode(WorldPackets::Chat::EmoteClient& packet);
@@ -920,7 +914,7 @@ class TC_GAME_API WorldSession
         void HandleMovementOpcode(OpcodeClient opcode, MovementInfo& movementInfo);
         bool NormalizeTransportMovementInfo(Unit* mover, MovementInfo& movementInfo);
         void HandleSetActiveMoverOpcode(WorldPackets::Movement::SetActiveMover& packet);
-        void HandleMoveNotActiveMover(WorldPacket& recvData);
+        void HandleMoveNotActiveMover(WorldPackets::Movement::MoveNotActiveMover& moveNotActiveMover);
         void HandleDismissControlledVehicle(WorldPacket& recvData);
         void HandleRequestVehicleExit(WorldPacket& recvData);
         void HandleChangeSeatsOnControlledVehicle(WorldPacket& recvData);
@@ -1201,7 +1195,7 @@ class TC_GAME_API WorldSession
         void HandleLfgTeleportOpcode(WorldPacket& recvData);
         void HandleLfrJoinOpcode(WorldPacket& recvData);
         void HandleLfrLeaveOpcode(WorldPacket& recvData);
-        void HandleLfgGetStatus(WorldPacket& recvData);
+        void HandleDFGetJoinStatus(WorldPacket& recvData);
 
         void SendLfgUpdatePlayer(lfg::LfgUpdateData const& updateData);
         void SendLfgUpdateParty(lfg::LfgUpdateData const& updateData);
