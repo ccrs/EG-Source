@@ -23,6 +23,7 @@
 #include "Group.h"
 #include "Log.h"
 #include "Loot.h"
+#include "ObjectAccessor.h"
 #include "ObjectMgr.h"
 #include "Player.h"
 #include "SharedDefines.h"
@@ -610,6 +611,9 @@ void LootTemplate::Process(Loot& loot, bool rate, uint16 lootMode, uint8 groupId
             LootTemplate const* Referenced = LootTemplates_Reference.GetLootFor(item->reference);
             if (!Referenced)
                 continue;                                       // Error message already printed at loading stage
+
+            if (!item->conditions.empty() && !sConditionMgr->IsObjectMeetToConditions(ObjectAccessor::FindConnectedPlayer(loot.lootOwnerGUID), item->conditions)) // EG
+                continue;
 
             bool const factionConvertible = std::exchange(loot.FactionConvertible, loot.FactionConvertible || std::any_of(item->conditions.begin(), item->conditions.end(), [](Condition const* condition) // EG
             {
