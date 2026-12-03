@@ -15,273 +15,192 @@
  * with this program. If not, see <http://www.gnu.org/licenses/>.
  */
 
-// Known bugs:
-//    - They should be floating but they aren't respecting the floor =(
-//    - Hardcoded bullets spawner
-
-#include "ScriptMgr.h"
-#include "CellImpl.h"
-#include "GridNotifiersImpl.h"
+#include "trial_of_the_crusader.h"
+#include "Containers.h"
+#include "Creature.h"
 #include "InstanceScript.h"
+#include "Map.h"
 #include "MotionMaster.h"
-#include "ObjectAccessor.h"
+#include "Player.h"
 #include "ScriptedCreature.h"
-#include "ScriptedGossip.h"
+#include "ScriptMgr.h"
 #include "SpellAuraEffects.h"
+#include "SpellInfo.h"
 #include "SpellMgr.h"
 #include "SpellScript.h"
-#include "trial_of_the_crusader.h"
+#include "TaskScheduler.h"
+#include <algorithm>
+#include <array>
 
-enum Texts
+enum TwinValkyrMisc
 {
-    SAY_AGGRO               = 0,
-    SAY_NIGHT               = 1,
-    SAY_LIGHT               = 2,
-    EMOTE_VORTEX            = 3,
-    EMOTE_TWIN_PACT         = 4,
-    SAY_TWIN_PACT           = 5,
-    SAY_KILL_PLAYER         = 6,
-    SAY_BERSERK             = 7,
-    SAY_DEATH               = 8
-};
+    SAY_AGGRO = 0,
+    SAY_LIGHT_VORTEX,
+    SAY_DARK_VORTEX,
+    EMOTE_VORTEX,
+    EMOTE_TWIN_PACT,
+    SAY_TWIN_PACT,
+    SAY_KILL_PLAYER,
+    SAY_BERSERK,
+    SAY_DEATH,
+    WHISPER_TOUCH,
+    EMOTE_BERSERK,
 
-enum Misc
-{
-    EQUIP_MAIN_1            = 9423,
-    EQUIP_MAIN_2            = 37377,
-    POINT_INITIAL_MOVEMENT  = 1,
-    SPLINE_INITIAL_MOVEMENT = 1,
-    PHASE_EVENT             = 1,
-    PHASE_COMBAT            = 2
-};
+    TEXT_EMPOWERED_DARKNESS = 35850,
+    TEXT_EMPOWERED_LIGHT = 35851,
 
-enum Summons
-{
-    NPC_BULLET_CONTROLLER        = 34743,
+    SPELL_HITTIN_YA = 66073,
+    SPELL_UBER_SPELL_CONTROLLER = 66829,
+    SPELL_BULLET_SUMMON_TRIGGER = 66077,
+    SPELL_SPECIAL_DUMMY_COOLDOWN = 66061,
+    SPELL_VALKYR_QUICKNESS = 65949,
+    SPELL_BERSERK = 64238,
+    SPELL_BERSERK_SISTER = 68378,
 
-    NPC_BULLET_DARK              = 34628,
-    NPC_BULLET_LIGHT             = 34630
-};
+    SPELL_TWIN_EMPATHY_EYDIS = 66132,
+    SPELL_SURGE_OF_LIGHT = 65766,
+    SPELL_LIGHT_VORTEX = 66046,
+    SPELL_LIGHT_VORTEX_DAMAGE = 66048,
+    SPELL_SHIELD_OF_LIGHTS = 65858,
+    SPELL_TWIN_PACT_LIGHT = 65876,
+    SPELL_POWER_OF_THE_TWINS_FJOLA = 65916,
+    SPELL_TWIN_SPIKE_LIGHT = 66075,
+    SPELL_TOUCH_OF_LIGHT = 65950,
+    SPELL_INSTAKILL_DARK_VALKYR = 68400,
+    SPELL_AURA_STATE_RAID_ENCOUNTER = 68403,
+    SPELL_LIGHT_ESSENCE = 65686,
+    SPELL_EMPOWERED_LIGHT = 65748,
+    SPELL_LIGHT_BALL_PASSIVE = 65794,
+    SPELL_UNLEASHED_LIGHT = 65795,
 
-enum BossSpells
-{
-    SPELL_LIGHT_TWIN_SPIKE      = 66075,
-    SPELL_LIGHT_SURGE           = 65766,
-    SPELL_LIGHT_SHIELD          = 65858,
-    SPELL_LIGHT_TWIN_PACT       = 65876,
-    SPELL_LIGHT_VORTEX          = 66046,
-    SPELL_LIGHT_VORTEX_DAMAGE   = 66048,
-    SPELL_LIGHT_TOUCH           = 67297,
-    SPELL_LIGHT_ESSENCE         = 65686,
-    SPELL_EMPOWERED_LIGHT       = 65748,
-    SPELL_TWIN_EMPATHY_LIGHT    = 66133,
-    SPELL_UNLEASHED_LIGHT       = 65795,
+    SPELL_TWIN_EMPATHY_FJOLA = 66133,
+    SPELL_SURGE_OF_DARKNESS = 65768,
+    SPELL_DARK_VORTEX = 66058,
+    SPELL_DARK_VORTEX_DAMAGE = 66059,
+    SPELL_SHIELD_OF_DARKNESS = 65874,
+    SPELL_TWIN_PACT_DARK = 65875,
+    SPELL_POWER_OF_THE_TWINS_EYDIS = 65879,
+    SPELL_TWIN_SPIKE_DARK = 66069,
+    SPELL_TOUCH_OF_DARKNESS = 66001,
+    SPELL_INSTAKILL_LIGHT_VALKYR = 68401,
+    SPELL_AURA_STATE_VULNERABLE = 68402,
+    SPELL_DARK_ESSENCE = 65684,
+    SPELL_EMPOWERED_DARKNESS = 65724,
+    SPELL_DARK_BALL_PASSIVE = 65796,
+    SPELL_UNLEASHED_DARK = 65808,
 
-    SPELL_DARK_TWIN_SPIKE       = 66069,
-    SPELL_DARK_SURGE            = 65768,
-    SPELL_DARK_SHIELD           = 65874,
-    SPELL_DARK_TWIN_PACT        = 65875,
-    SPELL_DARK_VORTEX           = 66058,
-    SPELL_DARK_VORTEX_DAMAGE    = 66059,
-    SPELL_DARK_TOUCH            = 67282,
-    SPELL_DARK_ESSENCE          = 65684,
-    SPELL_EMPOWERED_DARK        = 65724,
-    SPELL_TWIN_EMPATHY_DARK     = 66132,
-    SPELL_UNLEASHED_DARK        = 65808,
+    SPELL_POWERING_UP = 67590,
+    SPELL_SURGE_OF_SPEED = 65828,
+    SPELL_BULLET_AGGRO = 68497,
 
-    SPELL_CONTROLLER_PERIODIC   = 66149,
-    SPELL_POWER_TWINS           = 65879,
-    SPELL_BERSERK               = 64238,
-    SPELL_POWERING_UP           = 67590,
-    SPELL_SURGE_OF_SPEED        = 65828,
+    SPLINE_CHAIN_INITIAL_MOVEMENT = 1,
 
-    SPELL_SUMMON_PERIODIC_LIGHT = 66152,
-    SPELL_SUMMON_PERIODIC_DARK  = 66153
-};
+    POINT_INITIAL_MOVEMENT = 1,
+    POINT_BULLET_STALKER,
 
-enum Events
-{
-    EVENT_TWIN_SPIKE      = 1,
-    EVENT_TOUCH           = 2,
-    EVENT_SPECIAL_ABILITY = 3,
-    EVENT_BERSERK         = 4,
-    EVENT_START_MOVE      = 5
-};
+    ACTION_SPECIAL_ABILITY = 1,
+    ACTION_VORTEX,
+    ACTION_PACT,
+    ACTION_POWER_OF_THE_TWINS,
+    ACTION_PACT_ENDED,
+    ACTION_POWER_ENDED,
 
-enum Stages
-{
+    GROUP_TWIN_SPIKE = 1,
+    GROUP_BULLETS,
+
+    STAGE_LIGHT_VORTEX = 0,
+    STAGE_LIGHT_PACT,
     STAGE_DARK_VORTEX,
     STAGE_DARK_PACT,
-    STAGE_LIGHT_VORTEX,
-    STAGE_LIGHT_PACT,
-    MAX_STAGES
+    STAGES_COUNT
 };
 
-#define SPELL_DARK_ESSENCE_HELPER RAID_MODE<uint32>(65684, 67176, 67177, 67178)
-#define SPELL_LIGHT_ESSENCE_HELPER RAID_MODE<uint32>(65686, 67222, 67223, 67224)
-
-#define SPELL_POWERING_UP_HELPER RAID_MODE<uint32>(67590, 67602, 67603, 67604)
-
-#define SPELL_UNLEASHED_DARK_HELPER RAID_MODE<uint32>(65808, 67172, 67173, 67174)
-#define SPELL_UNLEASHED_LIGHT_HELPER RAID_MODE<uint32>(65795, 67238, 67239, 67240)
-
-enum Actions
+static constexpr std::array<uint32, 4> PoweringUpSpells =
 {
-    ACTION_VORTEX,
-    ACTION_PACT
+    SPELL_LIGHT_VORTEX_DAMAGE,
+    SPELL_DARK_VORTEX_DAMAGE,
+    SPELL_UNLEASHED_LIGHT,
+    SPELL_UNLEASHED_DARK
 };
 
-#define ESSENCE_REMOVE 0
-#define ESSENCE_APPLY 1
-
-class OrbsDespawner : public BasicEvent
+static constexpr std::array<uint32, 4> DamagePerPoweringUpStack =
 {
-    public:
-        explicit OrbsDespawner(Creature* creature) : _creature(creature) { }
-
-        bool Execute(uint64 /*currTime*/, uint32 /*diff*/) override
-        {
-            Trinity::CreatureWorker<OrbsDespawner> worker(_creature, *this);
-            Cell::VisitGridObjects(_creature, worker, SIZE_OF_GRIDS);
-            return true;
-        }
-
-        void operator()(Creature* creature) const
-        {
-            switch (creature->GetEntry())
-            {
-                case NPC_BULLET_DARK:
-                case NPC_BULLET_LIGHT:
-                    creature->DespawnOrUnsummon();
-                    return;
-                default:
-                    return;
-            }
-        }
-
-    private:
-        Creature* _creature;
+    600,
+    800,
+    675,
+    1500
 };
 
-static uint32 GetSisterData(uint32 sisterEntry)
+struct TwinValkyrData
 {
-    return sisterEntry == NPC_FJOLA_LIGHTBANE ? DATA_FJOLA_LIGHTBANE : DATA_EYDIS_DARKBANE;
-}
+    uint32 SisterData;
+    uint32 EmpathySpell;
+    uint32 SurgeSpell;
+    uint32 VortexSpell;
+    uint32 ShieldSpell;
+    uint32 PactSpell;
+    uint32 PowerSpell;
+    uint32 SpikeSpell;
+    uint32 TouchSpell;
+    uint32 InstakillSpell;
+    uint32 AuraStateSpell;
+    uint8 VortexText;
+    Milliseconds MoveDelay;
+};
+
+static TwinValkyrData const FjolaData = { DATA_EYDIS_DARKBANE, SPELL_TWIN_EMPATHY_EYDIS, SPELL_SURGE_OF_LIGHT, SPELL_LIGHT_VORTEX, SPELL_SHIELD_OF_LIGHTS, SPELL_TWIN_PACT_LIGHT, SPELL_POWER_OF_THE_TWINS_FJOLA, SPELL_TWIN_SPIKE_LIGHT, SPELL_TOUCH_OF_LIGHT, SPELL_INSTAKILL_DARK_VALKYR, SPELL_AURA_STATE_RAID_ENCOUNTER, SAY_LIGHT_VORTEX, 3590ms };
+static TwinValkyrData const EydisData = { DATA_FJOLA_LIGHTBANE, SPELL_TWIN_EMPATHY_FJOLA, SPELL_SURGE_OF_DARKNESS, SPELL_DARK_VORTEX, SPELL_SHIELD_OF_DARKNESS, SPELL_TWIN_PACT_DARK, SPELL_POWER_OF_THE_TWINS_EYDIS, SPELL_TWIN_SPIKE_DARK, SPELL_TOUCH_OF_DARKNESS, SPELL_INSTAKILL_LIGHT_VALKYR, SPELL_AURA_STATE_VULNERABLE, SAY_DARK_VORTEX, 3240ms };
 
 struct boss_twin_baseAI : public BossAI
 {
-    boss_twin_baseAI(Creature* creature, uint32 bossId) : BossAI(creature, bossId)
-    {
-        AuraState = AURA_STATE_NONE;
-        Weapon = 0;
-        SisterNpcId = 0;
-        MyEmphatySpellId = 0;
-        OtherEssenceSpellId = 0;
-        SurgeSpellId = 0;
-        VortexSpellId = 0;
-        ShieldSpellId = 0;
-        TwinPactSpellId = 0;
-        SpikeSpellId = 0;
-        TouchSpellId = 0;
-        SetBoundary(instance->GetBossBoundary(DATA_TWIN_VALKIRIES));
-    }
+    boss_twin_baseAI(Creature* creature, TwinValkyrData const& data) : BossAI(creature, DATA_TWIN_VALKIRIES), _data(data) { }
 
-    void Reset() override
-    {
-        me->SetReactState(REACT_PASSIVE);
-        me->ModifyAuraState(AuraState, true);
-        summons.DespawnAll();
-    }
+    void Reset() override { }
 
     void JustAppeared() override
     {
-        events.Reset();
-        events.SetPhase(PHASE_EVENT);
-        events.ScheduleEvent(EVENT_START_MOVE, 4s);
-    }
-
-    void JustReachedHome() override
-    {
-        instance->SetBossState(DATA_TWIN_VALKIRIES, FAIL);
-        HandleRemoveAuras();
-        summons.DespawnAll();
-        me->DespawnOrUnsummon();
-    }
-
-    void MovementInform(uint32 type, uint32 pointId) override
-    {
-        if (type == SPLINE_CHAIN_MOTION_TYPE && pointId == POINT_INITIAL_MOVEMENT)
+        me->ApplySpellImmune(0, IMMUNITY_STATE, SPELL_AURA_HASTE_SPELLS, true);
+        me->ApplySpellImmune(0, IMMUNITY_STATE, SPELL_AURA_MOD_HEALING_PCT, true);
+        me->SetReactState(REACT_PASSIVE);
+        me->SetImmuneToAll(true);
+        DoCastSelf(SPELL_HITTIN_YA, true);
+        DoAddEvent(2s, new Trinity::Helpers::Events::GenericEvent(me, [this](WorldObject* /*owner*/)
         {
-            me->SetImmuneToPC(false);
+            DoCastSelf(_data.EmpathySpell);
+            return true;
+        }));
+        DoAddEvent(_data.MoveDelay, new Trinity::Helpers::Events::GenericEvent(me, [this](WorldObject* /*owner*/)
+        {
+            me->GetMotionMaster()->MoveAlongSplineChain(POINT_INITIAL_MOVEMENT, SPLINE_CHAIN_INITIAL_MOVEMENT, true);
+            return true;
+        }));
+        DoAddEvent(12100ms, new Trinity::Helpers::Events::GenericEvent(me, [this](WorldObject* /*owner*/)
+        {
+            me->SetImmuneToAll(false);
             me->SetReactState(REACT_AGGRESSIVE);
-            if (me->GetEntry() == NPC_FJOLA_LIGHTBANE) // avoid call twice
-                instance->DoCloseDoorOrButton(instance->GetGuidData(DATA_MAIN_GATE));
-        }
-    }
-
-    void KilledUnit(Unit* who) override
-    {
-        if (who->GetTypeId() == TYPEID_PLAYER)
-            Talk(SAY_KILL_PLAYER);
-    }
-
-    void HandleRemoveAuras()
-    {
-        instance->DoRemoveAurasDueToSpellOnPlayers(SPELL_LIGHT_ESSENCE_HELPER);
-        instance->DoRemoveAurasDueToSpellOnPlayers(SPELL_POWERING_UP_HELPER);
-        instance->DoRemoveAurasDueToSpellOnPlayers(SPELL_DARK_ESSENCE_HELPER);
-        instance->DoRemoveAurasDueToSpellOnPlayers(SPELL_POWERING_UP_HELPER);
-        me->m_Events.AddEventAtOffset(new OrbsDespawner(me), 100ms);
-    }
-
-    void JustDied(Unit* /*killer*/) override
-    {
-        Talk(SAY_DEATH);
-        if (Creature* pSister = GetSister())
-        {
-            if (!pSister->IsAlive())
-            {
-                me->SetDynamicFlag(UNIT_DYNFLAG_LOOTABLE);
-                pSister->SetDynamicFlag(UNIT_DYNFLAG_LOOTABLE);
-                events.Reset();
-                summons.DespawnAll();
-                HandleRemoveAuras();
-                instance->SetBossState(DATA_TWIN_VALKIRIES, DONE);
-            }
-            else
-            {
-                me->RemoveDynamicFlag(UNIT_DYNFLAG_LOOTABLE);
-                instance->SetBossState(DATA_TWIN_VALKIRIES, SPECIAL);
-            }
-        }
-        summons.DespawnAll();
-    }
-
-    // Called when sister pointer needed
-    Creature* GetSister()
-    {
-        return instance->GetCreature(GetSisterData(SisterNpcId));
+            return true;
+        }));
     }
 
     void JustEngagedWith(Unit* /*who*/) override
     {
-        DoZoneInCombat();
-        if (Creature* pSister = GetSister())
-        {
-            me->AddAura(MyEmphatySpellId, pSister);
-            DoZoneInCombat(pSister);
-        }
-        instance->SetBossState(DATA_TWIN_VALKIRIES, IN_PROGRESS);
-
-        Talk(SAY_AGGRO);
-        DoCast(me, SurgeSpellId);
         me->SetCombatPulseDelay(5);
-        me->setActive(true);
+        instance->SetBossState(DATA_TWIN_VALKIRIES, IN_PROGRESS);
+        DoCastSelf(_data.AuraStateSpell);
+        DoCastSelf(_data.EmpathySpell);
+        DoCastSelf(_data.SurgeSpell);
+        Talk(SAY_AGGRO);
+        DoZoneInCombat();
+        if (Creature* sister = GetSister())
+            DoZoneInCombat(sister);
+        ScheduleTasks();
+    }
 
-        events.ScheduleEvent(EVENT_TWIN_SPIKE, 20s);
-        events.ScheduleEvent(EVENT_BERSERK, IsHeroic() ? 6min : 8min);
+    void ScheduleTasks() override
+    {
+        ScheduleTwinSpike(12s, 15s);
         if (IsHeroic())
-            events.ScheduleEvent(EVENT_TOUCH, 10s, 15s);
+            ScheduleTouch(10s, 15s);
     }
 
     void DoAction(int32 action) override
@@ -290,388 +209,481 @@ struct boss_twin_baseAI : public BossAI
         {
             case ACTION_VORTEX:
                 Talk(EMOTE_VORTEX);
-                DoCastAOE(VortexSpellId);
+                Talk(_data.VortexText);
+                DoCastSelf(_data.VortexSpell);
+                if (Creature* sister = GetSister())
+                {
+                    sister->AI()->Talk(_data.VortexText);
+                    sister->CastSpell(sister, SPELL_SPECIAL_DUMMY_COOLDOWN);
+                }
                 break;
             case ACTION_PACT:
                 Talk(EMOTE_TWIN_PACT);
                 Talk(SAY_TWIN_PACT);
                 if (Creature* sister = GetSister())
-                    sister->CastSpell(sister, SPELL_POWER_TWINS, false);
-                DoCast(me, ShieldSpellId);
-                DoCast(me, TwinPactSpellId);
-                break;
-            default:
-                break;
-        }
-    }
-
-    void EnableDualWield(bool mode = true)
-    {
-        SetEquipmentSlots(false, Weapon, mode ? Weapon : int32(EQUIP_UNEQUIP), EQUIP_UNEQUIP);
-        me->SetCanDualWield(mode);
-    }
-
-    void ExecuteEvent(uint32 eventId) override
-    {
-        switch (eventId)
-        {
-            case EVENT_TWIN_SPIKE:
-                DoCastVictim(SpikeSpellId);
-                events.Repeat(20s);
-                break;
-            case EVENT_TOUCH:
-                if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0, 200.0f, true, true, OtherEssenceSpellId))
                 {
-                    CastSpellExtraArgs args;
-                    args.AddSpellMod(SPELLVALUE_MAX_TARGETS, 1); // @todo spellmgr correction instead?
-                    me->CastSpell(target, TouchSpellId, args);
+                    sister->AI()->Talk(SAY_TWIN_PACT);
+                    sister->AI()->DoAction(ACTION_POWER_OF_THE_TWINS);
                 }
-                events.Repeat(10s, 15s);
+                DoCastSelf(_data.ShieldSpell);
+                DoCastSelf(_data.PactSpell);
                 break;
-            case EVENT_BERSERK:
-                DoCast(me, SPELL_BERSERK);
-                Talk(SAY_BERSERK);
+            case ACTION_POWER_OF_THE_TWINS:
+                DoCastSelf(_data.PowerSpell);
                 break;
-            case EVENT_START_MOVE:
-                events.SetPhase(PHASE_COMBAT);
-                me->GetMotionMaster()->MoveAlongSplineChain(POINT_INITIAL_MOVEMENT, SPLINE_INITIAL_MOVEMENT, false);
+            case ACTION_PACT_ENDED:
+                me->RemoveAurasDueToSpell(sSpellMgr->GetSpellIdForDifficulty(_data.PowerSpell, me));
+                me->RemoveAurasDueToSpell(sSpellMgr->GetSpellIdForDifficulty(SPELL_VALKYR_QUICKNESS, me));
+                break;
+            case ACTION_POWER_ENDED:
+                ScheduleTwinSpike(11s, 16s);
                 break;
             default:
                 break;
         }
+    }
+
+    void OnSpellFailed(SpellInfo const* spellInfo) override
+    {
+        if (spellInfo->Id != sSpellMgr->GetSpellIdForDifficulty(_data.PactSpell, me))
+            return;
+
+        if (Creature* sister = GetSister())
+            sister->AI()->DoAction(ACTION_PACT_ENDED);
+    }
+
+    void EnterEvadeMode(EvadeReason /*why*/) override
+    {
+        instance->SetBossState(DATA_TWIN_VALKIRIES, FAIL);
+    }
+
+    void KilledUnit(Unit* victim) override
+    {
+        if (victim->GetTypeId() == TYPEID_PLAYER)
+            Talk(SAY_KILL_PLAYER);
+    }
+
+    void JustDied(Unit* /*killer*/) override
+    {
+        Creature* sister = GetSister();
+        if (!sister || !sister->IsAlive())
+        {
+            instance->SetBossState(DATA_TWIN_VALKIRIES, DONE);
+            return;
+        }
+
+        DoAddEvent(100ms, new Trinity::Helpers::Events::GenericEvent(me, [this](WorldObject* /*owner*/)
+        {
+            Creature* sister = GetSister();
+            if (sister && sister->IsAlive())
+                DoCastSelf(_data.InstakillSpell, true);
+            return true;
+        }));
     }
 
     void UpdateAI(uint32 diff) override
     {
-        if (!UpdateVictim() && !events.IsInPhase(PHASE_EVENT))
+        if (!UpdateVictim())
             return;
 
-        events.Update(diff);
-
-        if (me->HasUnitState(UNIT_STATE_CASTING))
-            return;
-
-        while (uint32 eventId = events.ExecuteEvent())
+        scheduler.Update(diff, [this]
         {
-            ExecuteEvent(eventId);
-            if (me->HasUnitState(UNIT_STATE_CASTING))
-                return;
-        }
-
-        DoMeleeAttackIfReady();
+            DoMeleeAttackIfReady();
+        });
     }
 
-    protected:
-        AuraStateType AuraState;
-        uint32 Weapon;
-        uint32 SisterNpcId;
-        uint32 MyEmphatySpellId;
-        uint32 OtherEssenceSpellId;
-        uint32 SurgeSpellId;
-        uint32 VortexSpellId;
-        uint32 ShieldSpellId;
-        uint32 TwinPactSpellId;
-        uint32 SpikeSpellId;
-        uint32 TouchSpellId;
+protected:
+    Creature* GetSister()
+    {
+        return instance->GetCreature(_data.SisterData);
+    }
+
+private:
+    void ScheduleTwinSpike(Seconds min, Seconds max)
+    {
+        scheduler.CancelGroup(GROUP_TWIN_SPIKE);
+        scheduler.Schedule(min, max, GROUP_TWIN_SPIKE, [this](TaskContext context)
+        {
+            if (DoCastVictim(_data.SpikeSpell) == SPELL_CAST_OK)
+                ScheduleTwinSpike(21s, 23s);
+            else
+                context.Repeat(1s);
+        });
+    }
+
+    void ScheduleTouch(Seconds min, Seconds max)
+    {
+        scheduler.Schedule(min, max, [this](TaskContext context)
+        {
+            if (DoCastSelf(_data.TouchSpell) == SPELL_CAST_OK)
+                ScheduleTouch(20s, 20s);
+            else
+                context.Repeat(1s);
+        });
+    }
+
+    TwinValkyrData const& _data;
 };
 
 struct boss_fjola : public boss_twin_baseAI
 {
-    boss_fjola(Creature* creature) : boss_twin_baseAI(creature, DATA_FJOLA_LIGHTBANE)
+    boss_fjola(Creature* creature) : boss_twin_baseAI(creature, FjolaData), _stages{ STAGE_LIGHT_VORTEX, STAGE_LIGHT_PACT, STAGE_DARK_VORTEX, STAGE_DARK_PACT }, _currentStage(STAGES_COUNT) { }
+
+    void JustAppeared() override
     {
-        GenerateStageSequence();
-    }
-
-    void Reset() override
-    {
-        SetEquipmentSlots(false, EQUIP_MAIN_1, EQUIP_UNEQUIP, EQUIP_NO_CHANGE);
-        Weapon = EQUIP_MAIN_1;
-        AuraState = AURA_STATE_UNKNOWN22;
-        SisterNpcId = NPC_EYDIS_DARKBANE;
-        MyEmphatySpellId = SPELL_TWIN_EMPATHY_DARK;
-        OtherEssenceSpellId = SPELL_DARK_ESSENCE_HELPER;
-        SurgeSpellId = SPELL_LIGHT_SURGE;
-        VortexSpellId = SPELL_LIGHT_VORTEX;
-        ShieldSpellId = SPELL_LIGHT_SHIELD;
-        TwinPactSpellId = SPELL_LIGHT_TWIN_PACT;
-        TouchSpellId = SPELL_LIGHT_TOUCH;
-        SpikeSpellId = SPELL_LIGHT_TWIN_SPIKE;
-
-        instance->DoStopTimedAchievement(ACHIEVEMENT_TIMED_TYPE_EVENT,  EVENT_START_TWINS_FIGHT);
-        boss_twin_baseAI::Reset();
-    }
-
-    void ExecuteEvent(uint32 eventId) override
-    {
-        if (eventId == EVENT_SPECIAL_ABILITY)
-        {
-            if (CurrentStage == MAX_STAGES)
-                GenerateStageSequence();
-
-            switch (Stage[CurrentStage])
-            {
-                case STAGE_DARK_VORTEX:
-                    if (Creature* sister = GetSister())
-                        sister->AI()->DoAction(ACTION_VORTEX);
-                    break;
-                case STAGE_DARK_PACT:
-                    if (Creature* sister = GetSister())
-                        sister->AI()->DoAction(ACTION_PACT);
-                    break;
-                case STAGE_LIGHT_VORTEX:
-                    DoAction(ACTION_VORTEX);
-                    break;
-                case STAGE_LIGHT_PACT:
-                    DoAction(ACTION_PACT);
-                    break;
-                default:
-                    break;
-            }
-            ++CurrentStage;
-            events.ScheduleEvent(EVENT_SPECIAL_ABILITY, 45s);
-        }
-        else
-            boss_twin_baseAI::ExecuteEvent(eventId);
+        boss_twin_baseAI::JustAppeared();
+        instance->DoStopTimedAchievement(ACHIEVEMENT_TIMED_TYPE_EVENT, EVENT_START_TWINS_FIGHT);
     }
 
     void JustEngagedWith(Unit* who) override
     {
-        instance->DoStartTimedAchievement(ACHIEVEMENT_TIMED_TYPE_EVENT,  EVENT_START_TWINS_FIGHT);
-        events.ScheduleEvent(EVENT_SPECIAL_ABILITY, 45s);
-        me->SummonCreature(NPC_BULLET_CONTROLLER, ToCCommonLoc[1].GetPositionX(), ToCCommonLoc[1].GetPositionY(), ToCCommonLoc[1].GetPositionZ(), 0.0f, TEMPSUMMON_MANUAL_DESPAWN);
+        instance->DoStartTimedAchievement(ACHIEVEMENT_TIMED_TYPE_EVENT, EVENT_START_TWINS_FIGHT);
         boss_twin_baseAI::JustEngagedWith(who);
+        DoCastSelf(SPELL_UBER_SPELL_CONTROLLER);
     }
 
-    void EnterEvadeMode(EvadeReason why) override
+    void ScheduleTasks() override
     {
-        instance->DoUseDoorOrButton(instance->GetGuidData(DATA_MAIN_GATE));
-        boss_twin_baseAI::EnterEvadeMode(why);
+        boss_twin_baseAI::ScheduleTasks();
+        ScheduleBullets(20s, 21s);
     }
 
-    void JustReachedHome() override
+    void DoAction(int32 action) override
     {
-        instance->DoUseDoorOrButton(instance->GetGuidData(DATA_MAIN_GATE));
-        boss_twin_baseAI::JustReachedHome();
-    }
-
-    void GenerateStageSequence()
-    {
-        CurrentStage = 0;
-
-        // Initialize and clean up.
-        for (int i = 0; i < MAX_STAGES; ++i)
-            Stage[i] = i;
-
-        // Allocate an unique random stage to each position in the array.
-        for (int i = 0; i < MAX_STAGES - 1; ++i)
+        switch (action)
         {
-            int random = i + urand(0, MAX_STAGES - i);
-            std::swap(Stage[i], Stage[random]);
+            case ACTION_SPECIAL_ABILITY:
+            {
+                if (_currentStage == STAGES_COUNT)
+                {
+                    Trinity::Containers::RandomShuffle(_stages);
+                    _currentStage = 0;
+                }
+
+                Creature* sister = GetSister();
+                switch (_stages[_currentStage++])
+                {
+                    case STAGE_LIGHT_VORTEX:
+                        DoAction(ACTION_VORTEX);
+                        break;
+                    case STAGE_LIGHT_PACT:
+                        DoAction(ACTION_PACT);
+                        break;
+                    case STAGE_DARK_VORTEX:
+                        if (sister)
+                            sister->AI()->DoAction(ACTION_VORTEX);
+                        break;
+                    case STAGE_DARK_PACT:
+                        if (sister)
+                            sister->AI()->DoAction(ACTION_PACT);
+                        break;
+                    default:
+                        break;
+                }
+                break;
+            }
+            case ACTION_POWER_ENDED:
+                boss_twin_baseAI::DoAction(action);
+                ScheduleBullets(20s, 21s);
+                break;
+            default:
+                boss_twin_baseAI::DoAction(action);
+                break;
         }
     }
-    private:
-        uint8 Stage[4];
-        uint8 CurrentStage;
+
+    void JustDied(Unit* killer) override
+    {
+        Talk(SAY_DEATH);
+        DoCastSelf(SPELL_CLEAR_VALKYR_ESSENCE, true);
+        DoCastSelf(SPELL_CLEAR_VALKYR_TOUCH, true);
+        boss_twin_baseAI::JustDied(killer);
+    }
+
+private:
+    void ScheduleBullets(Seconds min, Seconds max)
+    {
+        scheduler.CancelGroup(GROUP_BULLETS);
+        scheduler.Schedule(min, max, GROUP_BULLETS, [this](TaskContext context)
+        {
+            if (instance->GetData(DATA_ALIVE_BULLETS) > (Is25ManRaid() ? 20u : 15u))
+            {
+                context.Repeat(1s);
+                return;
+            }
+
+            DoCastSelf(SPELL_BULLET_SUMMON_TRIGGER);
+            ScheduleBullets(30s, 30s);
+        });
+    }
+
+    std::array<uint8, STAGES_COUNT> _stages;
+    uint8 _currentStage;
 };
 
 struct boss_eydis : public boss_twin_baseAI
 {
-    boss_eydis(Creature* creature) : boss_twin_baseAI(creature, DATA_EYDIS_DARKBANE) { }
+    boss_eydis(Creature* creature) : boss_twin_baseAI(creature, EydisData) { }
 
-    void Reset() override
+    void ScheduleTasks() override
     {
-        SetEquipmentSlots(false, EQUIP_MAIN_2, EQUIP_UNEQUIP, EQUIP_NO_CHANGE);
-        Weapon = EQUIP_MAIN_2;
-        AuraState = AURA_STATE_UNKNOWN19;
-        SisterNpcId = NPC_FJOLA_LIGHTBANE;
-        MyEmphatySpellId = SPELL_TWIN_EMPATHY_LIGHT;
-        OtherEssenceSpellId = SPELL_LIGHT_ESSENCE_HELPER;
-        SurgeSpellId = SPELL_DARK_SURGE;
-        VortexSpellId = SPELL_DARK_VORTEX;
-        ShieldSpellId = SPELL_DARK_SHIELD;
-        TwinPactSpellId = SPELL_DARK_TWIN_PACT;
-        TouchSpellId = SPELL_DARK_TOUCH;
-        SpikeSpellId = SPELL_DARK_TWIN_SPIKE;
-        boss_twin_baseAI::Reset();
-    }
-};
-
-struct npc_essence_of_twin : public ScriptedAI
-{
-    npc_essence_of_twin(Creature* creature) : ScriptedAI(creature) { }
-
-    uint32 GetData(uint32 data) const override
-    {
-        uint32 spellReturned = 0;
-        switch (me->GetEntry())
+        boss_twin_baseAI::ScheduleTasks();
+        scheduler.Schedule(IsHeroic() ? 6min : 8min, [this](TaskContext /*context*/)
         {
-            case NPC_LIGHT_ESSENCE:
-                spellReturned = (data == ESSENCE_REMOVE) ? SPELL_DARK_ESSENCE_HELPER : SPELL_LIGHT_ESSENCE_HELPER;
-                break;
-            case NPC_DARK_ESSENCE:
-                spellReturned = (data == ESSENCE_REMOVE) ? SPELL_LIGHT_ESSENCE_HELPER : SPELL_DARK_ESSENCE_HELPER;
-                break;
-            default:
-                break;
-        }
-
-        return spellReturned;
-    }
-
-    bool OnGossipHello(Player* player) override
-    {
-        player->RemoveAurasDueToSpell(GetData(ESSENCE_REMOVE));
-        player->CastSpell(player, GetData(ESSENCE_APPLY), true);
-        CloseGossipMenuFor(player);
-        return true;
+            Talk(EMOTE_BERSERK);
+            Talk(SAY_BERSERK);
+            if (Creature* sister = GetSister())
+                sister->AI()->Talk(SAY_BERSERK);
+            DoCastSelf(SPELL_BERSERK, true);
+            DoCastSelf(SPELL_BERSERK_SISTER, true);
+        });
     }
 };
 
 struct npc_unleashed_ballAI : public ScriptedAI
 {
-    npc_unleashed_ballAI(Creature* creature) : ScriptedAI(creature)
-    {
-        Initialize();
-    }
+    npc_unleashed_ballAI(Creature* creature, uint32 passiveSpell) : ScriptedAI(creature), _passiveSpell(passiveSpell) { }
 
-    void Initialize()
+    void JustAppeared() override
     {
-        RangeCheckTimer = 500;
-    }
-
-    void MoveToNextPoint()
-    {
-        float x0 = ToCCommonLoc[1].GetPositionX(), y0 = ToCCommonLoc[1].GetPositionY(), r = 47.0f;
-        float y = y0;
-        float x = frand(x0 - r, x0 + r);
-        float sq = std::pow(r, 2.f) - std::pow(x - x0, 2.f);
-        float rt = std::sqrt(std::fabs(sq));
-        if (urand(0, 1))
-            y = y0 + rt;
-        else
-            y = y0 - rt;
-        me->GetMotionMaster()->MovePoint(0, x, y, me->GetPositionZ());
-    }
-
-    void Reset() override
-    {
-        me->SetUnitFlag(UNIT_FLAG_NON_ATTACKABLE | UNIT_FLAG_UNINTERACTIBLE);
         me->SetReactState(REACT_PASSIVE);
-        me->SetDisableGravity(true);
-        me->SetCanFly(true);
-        SetCombatMovement(false);
-        MoveToNextPoint();
-        Initialize();
-    }
-
-    void MovementInform(uint32 uiType, uint32 uiId) override
-    {
-        if (uiType != POINT_MOTION_TYPE)
-            return;
-
-        switch (uiId)
+        DoCastSelf(_passiveSpell, true);
+        DoAddEvent(randtime(1700ms, 2300ms), new Trinity::Helpers::Events::GenericEvent(me, [this](WorldObject* /*owner*/)
         {
-            case 0:
-                if (urand(0, 3) == 0)
-                    MoveToNextPoint();
-                else
-                    me->DisappearAndDie();
-                break;
-            default:
-                break;
-        }
+            DoCastSelf(SPELL_BULLET_AGGRO, true);
+            return true;
+        }));
     }
 
-    protected:
-        uint32 RangeCheckTimer;
+    void MovementInform(uint32 type, uint32 pointId) override
+    {
+        if (type == POINT_MOTION_TYPE && pointId == POINT_BULLET_STALKER)
+            DoCastSelf(SPELL_BULLET_AGGRO, true);
+    }
+
+    void JustDied(Unit* /*killer*/) override
+    {
+        me->DespawnOrUnsummon(2s);
+    }
+
+    void EnterEvadeMode(EvadeReason /*why*/) override { }
+
+    void UpdateAI(uint32 /*diff*/) override { }
+
+private:
+    uint32 _passiveSpell;
 };
 
 struct npc_unleashed_dark : public npc_unleashed_ballAI
 {
-    npc_unleashed_dark(Creature* creature) : npc_unleashed_ballAI(creature) { }
-
-    void UpdateAI(uint32 diff) override
-    {
-        if (RangeCheckTimer < diff)
-        {
-            if (me->SelectNearestPlayer(3.0f))
-            {
-                DoCastAOE(SPELL_UNLEASHED_DARK_HELPER);
-                me->GetMotionMaster()->MoveIdle();
-                me->DespawnOrUnsummon(1s);
-            }
-            RangeCheckTimer = 500;
-        }
-        else
-            RangeCheckTimer -= diff;
-    }
+    npc_unleashed_dark(Creature* creature) : npc_unleashed_ballAI(creature, SPELL_DARK_BALL_PASSIVE) { }
 };
 
 struct npc_unleashed_light : public npc_unleashed_ballAI
 {
-    npc_unleashed_light(Creature* creature) : npc_unleashed_ballAI(creature) { }
-
-    void UpdateAI(uint32 diff) override
-    {
-        if (RangeCheckTimer < diff)
-        {
-            if (me->SelectNearestPlayer(3.0f))
-            {
-                DoCastAOE(SPELL_UNLEASHED_LIGHT_HELPER);
-                me->GetMotionMaster()->MoveIdle();
-                me->DespawnOrUnsummon(1s);
-            }
-            RangeCheckTimer = 500;
-        }
-        else
-            RangeCheckTimer -= diff;
-    }
+    npc_unleashed_light(Creature* creature) : npc_unleashed_ballAI(creature, SPELL_LIGHT_BALL_PASSIVE) { }
 };
 
-struct npc_bullet_controller : public ScriptedAI
+// 66829, 67315, 67316, 67317 - Uber Spell Controller
+class EG_spell_twin_valkyr_uber_spell_controller : public AuraScript
 {
-    npc_bullet_controller(Creature* creature) : ScriptedAI(creature)
+    PrepareAuraScript(EG_spell_twin_valkyr_uber_spell_controller);
+
+    void HandlePeriodic(AuraEffect const* /*aurEff*/)
     {
-        SetCombatMovement(false);
-    }
-
-    void Reset() override
-    {
-        DoCastAOE(SPELL_CONTROLLER_PERIODIC);
-    }
-
-    void UpdateAI(uint32 /*diff*/) override
-    {
-        UpdateVictim();
-    }
-};
-
-// 66149, 68396 - Bullet Controller Periodic
-class spell_bullet_controller : public AuraScript
-{
-    PrepareAuraScript(spell_bullet_controller);
-
-    bool Validate(SpellInfo const* /*spellInfo*/) override
-    {
-        return ValidateSpellInfo({ SPELL_SUMMON_PERIODIC_LIGHT, SPELL_SUMMON_PERIODIC_DARK });
-    }
-
-    void PeriodicTick(AuraEffect const* /*aurEff*/)
-    {
-        Unit* caster = GetCaster();
-        if (!caster)
-            return;
-
-        CastSpellExtraArgs args1(TRIGGERED_FULL_MASK), args2(TRIGGERED_FULL_MASK);
-        args1.AddSpellMod(SPELLVALUE_MAX_TARGETS, urand(1, 6));
-        args2.AddSpellMod(SPELLVALUE_MAX_TARGETS, urand(1, 6));
-        caster->CastSpell(GetTarget(), SPELL_SUMMON_PERIODIC_LIGHT, args1);
-        caster->CastSpell(GetTarget(), SPELL_SUMMON_PERIODIC_DARK, args2);
+        if (GetTarget()->IsAlive())
+            GetTarget()->GetAI()->DoAction(ACTION_SPECIAL_ABILITY);
     }
 
     void Register() override
     {
-        OnEffectPeriodic += AuraEffectPeriodicFn(spell_bullet_controller::PeriodicTick, EFFECT_0, SPELL_AURA_PERIODIC_DUMMY);
+        OnEffectPeriodic += AuraEffectPeriodicFn(EG_spell_twin_valkyr_uber_spell_controller::HandlePeriodic, EFFECT_0, SPELL_AURA_PERIODIC_DUMMY);
+    }
+};
+
+// 66140, 67158, 67159, 67160 - Light Bullet Summon Trigger
+// 66141, 67161, 67162, 67163 - Dark Bullet Summon Trigger
+class EG_spell_twin_valkyr_bullet_summon : public SpellScript
+{
+    PrepareSpellScript(EG_spell_twin_valkyr_bullet_summon);
+
+    void FilterTargets(std::list<WorldObject*>& targets)
+    {
+        Trinity::Containers::RandomResize(targets, GetCaster()->GetMap()->Is25ManRaid() ? 15 : 10);
+    }
+
+    void Register() override
+    {
+        OnObjectAreaTargetSelect += SpellObjectAreaTargetSelectFn(EG_spell_twin_valkyr_bullet_summon::FilterTargets, EFFECT_0, TARGET_UNIT_SRC_AREA_ENTRY);
+    }
+};
+
+// 66312 - Light Ball Passive
+// 66314 - Dark Ball Passive
+class EG_spell_twin_valkyr_ball_passive : public SpellScript
+{
+    PrepareSpellScript(EG_spell_twin_valkyr_ball_passive);
+
+public:
+    EG_spell_twin_valkyr_ball_passive(uint32 unleashedSpell) : SpellScript(), _unleashedSpell(unleashedSpell) { }
+
+private:
+    bool Validate(SpellInfo const* /*spellInfo*/) override
+    {
+        return ValidateSpellInfo({ _unleashedSpell });
+    }
+
+    void HandleDummy(SpellEffIndex /*effIndex*/)
+    {
+        if (GetCaster()->IsAlive())
+            GetCaster()->CastSpell(GetCaster(), _unleashedSpell, true);
+    }
+
+    void Register() override
+    {
+        OnEffectHitTarget += SpellEffectFn(EG_spell_twin_valkyr_ball_passive::HandleDummy, EFFECT_0, SPELL_EFFECT_DUMMY);
+    }
+
+    uint32 _unleashedSpell;
+};
+
+// 68497 - Bullet Aggro
+class EG_spell_twin_valkyr_bullet_aggro : public SpellScript
+{
+    PrepareSpellScript(EG_spell_twin_valkyr_bullet_aggro);
+
+    void FilterTargets(std::list<WorldObject*>& targets)
+    {
+        Unit const* caster = GetCaster();
+        targets.remove_if([caster](WorldObject const* target)
+        {
+            return target->IsWithinDist(caster, 3.0f);
+        });
+        Trinity::Containers::RandomResize(targets, 1);
+    }
+
+    void HandleDummy(SpellEffIndex /*effIndex*/)
+    {
+        GetCaster()->GetMotionMaster()->MovePoint(POINT_BULLET_STALKER, *GetHitUnit(), false);
+    }
+
+    void Register() override
+    {
+        OnObjectAreaTargetSelect += SpellObjectAreaTargetSelectFn(EG_spell_twin_valkyr_bullet_aggro::FilterTargets, EFFECT_0, TARGET_UNIT_SRC_AREA_ENTRY);
+        OnEffectHitTarget += SpellEffectFn(EG_spell_twin_valkyr_bullet_aggro::HandleDummy, EFFECT_0, SPELL_EFFECT_DUMMY);
+    }
+};
+
+// 65875, 67303, 67304, 67305 - Twin's Pact
+// 65876, 67306, 67307, 67308 - Twin's Pact
+class EG_spell_twin_valkyr_twins_pact : public SpellScript
+{
+    PrepareSpellScript(EG_spell_twin_valkyr_twins_pact);
+
+    void HandleScript(SpellEffIndex /*effIndex*/)
+    {
+        GetHitUnit()->GetAI()->DoAction(ACTION_PACT_ENDED);
+    }
+
+    void Register() override
+    {
+        OnEffectHitTarget += SpellEffectFn(EG_spell_twin_valkyr_twins_pact::HandleScript, EFFECT_2, SPELL_EFFECT_SCRIPT_EFFECT);
+    }
+};
+
+// 65950, 67296, 67297, 67298 - Touch of Light
+// 66001, 67281, 67282, 67283 - Touch of Darkness
+class EG_spell_twin_valkyr_touch : public SpellScript
+{
+    PrepareSpellScript(EG_spell_twin_valkyr_touch);
+
+public:
+    EG_spell_twin_valkyr_touch(uint32 oppositeEssence) : SpellScript(), _oppositeEssence(oppositeEssence), _target(nullptr) { }
+
+private:
+    bool Validate(SpellInfo const* /*spellInfo*/) override
+    {
+        return ValidateSpellInfo({ _oppositeEssence });
+    }
+
+    void FilterTargets(std::list<WorldObject*>& targets)
+    {
+        if (!_target)
+        {
+            uint32 const essence = sSpellMgr->GetSpellIdForDifficulty(_oppositeEssence, GetCaster());
+            targets.remove_if([essence](WorldObject const* target)
+            {
+                Player const* player = target->ToPlayer();
+                return !player || !player->HasAura(essence);
+            });
+            if (!targets.empty())
+                _target = Trinity::Containers::SelectRandomContainerElement(targets);
+        }
+
+        targets.clear();
+        if (_target)
+            targets.push_back(_target);
+    }
+
+    void HandleScript(SpellEffIndex /*effIndex*/)
+    {
+        if (Creature* caster = GetCaster()->ToCreature())
+            caster->AI()->Talk(WHISPER_TOUCH, GetHitUnit());
+    }
+
+    void Register() override
+    {
+        OnObjectAreaTargetSelect += SpellObjectAreaTargetSelectFn(EG_spell_twin_valkyr_touch::FilterTargets, EFFECT_0, TARGET_UNIT_SRC_AREA_ENEMY);
+        OnObjectAreaTargetSelect += SpellObjectAreaTargetSelectFn(EG_spell_twin_valkyr_touch::FilterTargets, EFFECT_2, TARGET_UNIT_SRC_AREA_ENEMY);
+        OnEffectHitTarget += SpellEffectFn(EG_spell_twin_valkyr_touch::HandleScript, EFFECT_2, SPELL_EFFECT_SCRIPT_EFFECT);
+    }
+
+    uint32 _oppositeEssence;
+    WorldObject* _target;
+};
+
+// 67547 - Clear Val'kyr Essence
+class EG_spell_twin_valkyr_clear_essence : public SpellScript
+{
+    PrepareSpellScript(EG_spell_twin_valkyr_clear_essence);
+
+    bool Validate(SpellInfo const* /*spellInfo*/) override
+    {
+        return ValidateSpellInfo({ SPELL_LIGHT_ESSENCE, SPELL_DARK_ESSENCE, SPELL_POWERING_UP });
+    }
+
+    void HandleScript(SpellEffIndex /*effIndex*/)
+    {
+        GetHitUnit()->RemoveAurasDueToSpell(sSpellMgr->GetSpellIdForDifficulty(SPELL_LIGHT_ESSENCE, GetHitUnit()));
+        GetHitUnit()->RemoveAurasDueToSpell(sSpellMgr->GetSpellIdForDifficulty(SPELL_DARK_ESSENCE, GetHitUnit()));
+        GetHitUnit()->RemoveAurasDueToSpell(sSpellMgr->GetSpellIdForDifficulty(SPELL_POWERING_UP, GetHitUnit()));
+    }
+
+    void Register() override
+    {
+        OnEffectHitTarget += SpellEffectFn(EG_spell_twin_valkyr_clear_essence::HandleScript, EFFECT_0, SPELL_EFFECT_SCRIPT_EFFECT);
+    }
+};
+
+// 68084 - Clear Val'kyr Touch of Light/Dark
+class EG_spell_twin_valkyr_clear_touch : public SpellScript
+{
+    PrepareSpellScript(EG_spell_twin_valkyr_clear_touch);
+
+    bool Validate(SpellInfo const* /*spellInfo*/) override
+    {
+        return ValidateSpellInfo({ SPELL_TOUCH_OF_LIGHT, SPELL_TOUCH_OF_DARKNESS });
+    }
+
+    void HandleScript(SpellEffIndex /*effIndex*/)
+    {
+        GetHitUnit()->RemoveAurasDueToSpell(sSpellMgr->GetSpellIdForDifficulty(SPELL_TOUCH_OF_LIGHT, GetHitUnit()));
+        GetHitUnit()->RemoveAurasDueToSpell(sSpellMgr->GetSpellIdForDifficulty(SPELL_TOUCH_OF_DARKNESS, GetHitUnit()));
+    }
+
+    void Register() override
+    {
+        OnEffectHitTarget += SpellEffectFn(EG_spell_twin_valkyr_clear_touch::HandleScript, EFFECT_0, SPELL_EFFECT_SCRIPT_EFFECT);
     }
 };
 
@@ -680,40 +692,29 @@ class spell_powering_up : public SpellScript
 {
     PrepareSpellScript(spell_powering_up);
 
-    uint32 spellId = 0;
-    uint32 poweringUp = 0;
-
-    bool Load() override
+    bool Validate(SpellInfo const* /*spellInfo*/) override
     {
-        spellId = sSpellMgr->GetSpellIdForDifficulty(SPELL_SURGE_OF_SPEED, GetCaster());
-        if (!sSpellMgr->GetSpellInfo(spellId))
-            return false;
-
-        poweringUp = sSpellMgr->GetSpellIdForDifficulty(SPELL_POWERING_UP, GetCaster());
-        if (!sSpellMgr->GetSpellInfo(poweringUp))
-            return false;
-
-        return true;
+        return ValidateSpellInfo({ SPELL_EMPOWERED_DARKNESS, SPELL_EMPOWERED_LIGHT });
     }
 
     void HandleScriptEffect(SpellEffIndex /*effIndex*/)
     {
-        if (Unit* target = GetHitUnit())
+        Player* target = GetHitPlayer();
+        if (!target || target->GetAuraCount(GetSpellInfo()->Id) < GetSpellInfo()->StackAmount)
+            return;
+
+        if (target->HasAura(sSpellMgr->GetSpellIdForDifficulty(SPELL_DARK_ESSENCE, target)))
         {
-            if (Aura* pAura = target->GetAura(poweringUp))
-            {
-                if (pAura->GetStackAmount() >= 100)
-                {
-                    if (target->GetDummyAuraEffect(SPELLFAMILY_GENERIC, 2206, EFFECT_1))
-                        target->CastSpell(target, SPELL_EMPOWERED_DARK, true);
-
-                    if (target->GetDummyAuraEffect(SPELLFAMILY_GENERIC, 2845, EFFECT_1))
-                        target->CastSpell(target, SPELL_EMPOWERED_LIGHT, true);
-
-                    target->RemoveAurasDueToSpell(poweringUp);
-                }
-            }
+            target->CastSpell(target, SPELL_EMPOWERED_DARKNESS, true);
+            target->Whisper(TEXT_EMPOWERED_DARKNESS, target, true);
         }
+        else
+        {
+            target->CastSpell(target, SPELL_EMPOWERED_LIGHT, true);
+            target->Whisper(TEXT_EMPOWERED_LIGHT, target, true);
+        }
+
+        target->RemoveAurasDueToSpell(GetSpellInfo()->Id);
     }
 
     void Register() override
@@ -770,88 +771,45 @@ class spell_valkyr_essences : public AuraScript
 {
     PrepareAuraScript(spell_valkyr_essences);
 
-public:
-    spell_valkyr_essences()
+    bool Validate(SpellInfo const* /*spellInfo*/) override
     {
-        spellId = 0;
+        return ValidateSpellInfo({ SPELL_POWERING_UP, SPELL_SURGE_OF_SPEED, SPELL_LIGHT_VORTEX_DAMAGE, SPELL_DARK_VORTEX_DAMAGE, SPELL_UNLEASHED_LIGHT, SPELL_UNLEASHED_DARK });
     }
 
-private:
-    uint32 spellId;
-
-    bool Load() override
+    void HandleAbsorb(AuraEffect* /*aurEff*/, DamageInfo& damageInfo, uint32& absorbAmount)
     {
-        spellId = sSpellMgr->GetSpellIdForDifficulty(SPELL_SURGE_OF_SPEED, GetCaster());
-        if (!sSpellMgr->GetSpellInfo(spellId))
-            return false;
-        return true;
-    }
+        SpellInfo const* spellInfo = damageInfo.GetSpellInfo();
+        if (!spellInfo)
+            return;
 
-    void Absorb(AuraEffect* /*aurEff*/, DamageInfo & dmgInfo, uint32 & /*absorbAmount*/)
-    {
-        if (Unit* owner = GetUnitOwner())
+        Unit* target = GetTarget();
+        bool const powering = std::any_of(PoweringUpSpells.begin(), PoweringUpSpells.end(), [spellInfo, target](uint32 spellId)
         {
-            if (dmgInfo.GetSpellInfo())
-            {
-                if (uint32 poweringUp = sSpellMgr->GetSpellIdForDifficulty(SPELL_POWERING_UP, owner))
-                {
-                    if (urand(0, 99) < 5)
-                        GetTarget()->CastSpell(GetTarget(), spellId, true);
+            return spellInfo->Id == sSpellMgr->GetSpellIdForDifficulty(spellId, target);
+        });
+        if (!powering)
+            return;
 
-                    // Twin Vortex part
-                    uint32 lightVortex = sSpellMgr->GetSpellIdForDifficulty(SPELL_LIGHT_VORTEX_DAMAGE, owner);
-                    uint32 darkVortex = sSpellMgr->GetSpellIdForDifficulty(SPELL_DARK_VORTEX_DAMAGE, owner);
-                    int32 stacksCount = dmgInfo.GetSpellInfo()->GetEffect(EFFECT_0).CalcValue() / 1000 - 1;
+        if (roll_chance_i(30))
+            target->CastSpell(target, SPELL_SURGE_OF_SPEED, true);
 
-                    if (lightVortex && darkVortex && stacksCount)
-                    {
-                        if (dmgInfo.GetSpellInfo()->Id == darkVortex || dmgInfo.GetSpellInfo()->Id == lightVortex)
-                        {
-                            if (Aura* aura = owner->GetAura(poweringUp))
-                            {
-                                aura->ModStackAmount(stacksCount);
-                                owner->CastSpell(owner, poweringUp, true);
-                            }
-                            else
-                            {
-                                owner->CastSpell(owner, poweringUp, true);
-                                if (Aura* newAura = owner->GetAura(poweringUp))
-                                    newAura->ModStackAmount(stacksCount);
-                            }
-                        }
-                    }
+        int32 const stacks = absorbAmount / DamagePerPoweringUpStack[target->GetMap()->GetSpawnMode()];
+        if (stacks < 1)
+            return;
 
-                    // Picking floating balls
-                    uint32 unleashedDark = sSpellMgr->GetSpellIdForDifficulty(SPELL_UNLEASHED_DARK, owner);
-                    uint32 unleashedLight = sSpellMgr->GetSpellIdForDifficulty(SPELL_UNLEASHED_LIGHT, owner);
-
-                    if (unleashedDark && unleashedLight)
-                    {
-                        if (dmgInfo.GetSpellInfo()->Id == unleashedDark || dmgInfo.GetSpellInfo()->Id == unleashedLight)
-                        {
-                            // need to do the things in this order, else players might have 100 charges of Powering Up without anything happening
-                            if (Aura* aura = owner->GetAura(poweringUp))
-                            {
-                                // 2 lines together add the correct amount of buff stacks
-                                aura->ModStackAmount(stacksCount);
-                                owner->CastSpell(owner, poweringUp, true);
-                            }
-                            else
-                            {
-                                owner->CastSpell(owner, poweringUp, true);
-                                if (Aura* newAura = owner->GetAura(poweringUp))
-                                    newAura->ModStackAmount(stacksCount);
-                            }
-                        }
-                    }
-                }
-            }
-        }
+        uint32 const poweringUp = sSpellMgr->GetSpellIdForDifficulty(SPELL_POWERING_UP, target);
+        Aura* aura = target->GetAura(poweringUp);
+        if (aura)
+            aura->ModStackAmount(stacks - 1);
+        target->CastSpell(target, SPELL_POWERING_UP, true);
+        if (!aura)
+            if (Aura* newAura = target->GetAura(poweringUp))
+                newAura->ModStackAmount(stacks - 1);
     }
 
     void Register() override
     {
-        OnEffectAbsorb += AuraEffectAbsorbFn(spell_valkyr_essences::Absorb, EFFECT_0);
+        AfterEffectAbsorb += AuraEffectAbsorbFn(spell_valkyr_essences::HandleAbsorb, EFFECT_0);
     }
 };
 
@@ -863,31 +821,28 @@ class spell_power_of_the_twins : public AuraScript
 
     bool Load() override
     {
-        return GetCaster()->GetTypeId() == TYPEID_UNIT;
+        return GetUnitOwner()->GetTypeId() == TYPEID_UNIT;
     }
 
-    void HandleEffectApply(AuraEffect const* /*aurEff*/, AuraEffectHandleModes /*mode*/)
+    void HandleApply(AuraEffect const* /*aurEff*/, AuraEffectHandleModes /*mode*/)
     {
-        if (InstanceScript* instance = GetCaster()->GetInstanceScript())
-        {
-            if (Creature* valk = instance->GetCreature(GetSisterData(GetCaster()->GetEntry())))
-                ENSURE_AI(boss_twin_baseAI, valk->AI())->EnableDualWield(true);
-        }
+        Creature* target = GetTarget()->ToCreature();
+        target->SetVirtualItem(1, target->GetVirtualItemId(0));
+        target->SetCanDualWield(true);
     }
 
-    void HandleEffectRemove(AuraEffect const* /*aurEff*/, AuraEffectHandleModes /*mode*/)
+    void HandleRemove(AuraEffect const* /*aurEff*/, AuraEffectHandleModes /*mode*/)
     {
-        if (InstanceScript* instance = GetCaster()->GetInstanceScript())
-        {
-            if (Creature* valk = instance->GetCreature(GetSisterData(GetCaster()->GetEntry())))
-                ENSURE_AI(boss_twin_baseAI, valk->AI())->EnableDualWield(false);
-        }
+        Creature* target = GetTarget()->ToCreature();
+        target->SetVirtualItem(1, 0);
+        target->SetCanDualWield(false);
+        target->AI()->DoAction(ACTION_POWER_ENDED);
     }
 
     void Register() override
     {
-        AfterEffectApply += AuraEffectApplyFn(spell_power_of_the_twins::HandleEffectApply, EFFECT_0, SPELL_AURA_MOD_DAMAGE_PERCENT_DONE, AURA_EFFECT_HANDLE_REAL);
-        AfterEffectRemove += AuraEffectRemoveFn(spell_power_of_the_twins::HandleEffectRemove, EFFECT_0, SPELL_AURA_MOD_DAMAGE_PERCENT_DONE, AURA_EFFECT_HANDLE_REAL_OR_REAPPLY_MASK);
+        AfterEffectApply += AuraEffectApplyFn(spell_power_of_the_twins::HandleApply, EFFECT_0, SPELL_AURA_MOD_DAMAGE_PERCENT_DONE, AURA_EFFECT_HANDLE_REAL);
+        AfterEffectRemove += AuraEffectRemoveFn(spell_power_of_the_twins::HandleRemove, EFFECT_0, SPELL_AURA_MOD_DAMAGE_PERCENT_DONE, AURA_EFFECT_HANDLE_REAL);
     }
 };
 
@@ -897,10 +852,17 @@ void AddSC_boss_twin_valkyr()
     RegisterTrialOfTheCrusaderCreatureAI(boss_eydis);
     RegisterTrialOfTheCrusaderCreatureAI(npc_unleashed_light);
     RegisterTrialOfTheCrusaderCreatureAI(npc_unleashed_dark);
-    RegisterTrialOfTheCrusaderCreatureAI(npc_essence_of_twin);
-    RegisterTrialOfTheCrusaderCreatureAI(npc_bullet_controller);
 
-    RegisterSpellScript(spell_bullet_controller);
+    RegisterSpellScript(EG_spell_twin_valkyr_uber_spell_controller);
+    RegisterSpellScript(EG_spell_twin_valkyr_bullet_summon);
+    RegisterSpellScriptWithArgs(EG_spell_twin_valkyr_ball_passive, "EG_spell_twin_valkyr_light_ball_passive", SPELL_UNLEASHED_LIGHT);
+    RegisterSpellScriptWithArgs(EG_spell_twin_valkyr_ball_passive, "EG_spell_twin_valkyr_dark_ball_passive", SPELL_UNLEASHED_DARK);
+    RegisterSpellScript(EG_spell_twin_valkyr_bullet_aggro);
+    RegisterSpellScript(EG_spell_twin_valkyr_twins_pact);
+    RegisterSpellScriptWithArgs(EG_spell_twin_valkyr_touch, "EG_spell_twin_valkyr_touch_of_light", SPELL_DARK_ESSENCE);
+    RegisterSpellScriptWithArgs(EG_spell_twin_valkyr_touch, "EG_spell_twin_valkyr_touch_of_darkness", SPELL_LIGHT_ESSENCE);
+    RegisterSpellScript(EG_spell_twin_valkyr_clear_essence);
+    RegisterSpellScript(EG_spell_twin_valkyr_clear_touch);
     RegisterSpellScript(spell_powering_up);
     RegisterSpellScript(spell_twin_valkyr_dark_essence);
     RegisterSpellScript(spell_twin_valkyr_light_essence);

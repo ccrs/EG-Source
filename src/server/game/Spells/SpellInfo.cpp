@@ -2025,7 +2025,10 @@ void SpellInfo::_LoadAuraState()
         {
             case 71465: // Divine Surge
             case 50241: // Evasive Charges
+            case 68403: // EG
                 return AURA_STATE_UNKNOWN22;
+            case 68402: // EG
+                return AURA_STATE_UNKNOWN19;
             case 9991:  // Touch of Zanzil
             case 35325: // Glowing Blood
             case 35328: // Lambent Blood
@@ -2763,6 +2766,7 @@ void SpellInfo::_LoadImmunityInfo()
                 {
                     case 42292: // PvP trinket
                     case 59752: // Every Man for Himself
+                    case 65547: // EG
                         mechanicImmunityMask |= IMMUNE_TO_MOVEMENT_IMPAIRMENT_AND_LOSS_CONTROL_MASK;
                         immuneInfo.AuraTypeImmune.insert(SPELL_AURA_USE_NORMAL_MOVEMENT_SPEED);
                         removeEffectsWithMechanic = true;
