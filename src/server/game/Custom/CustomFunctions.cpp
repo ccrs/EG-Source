@@ -683,6 +683,27 @@ void Group::InitializeStoredMember(MemberSlot const& member, Player* player)
     }
 }
 
+uint32 LootItem::GetItemIdForPlayer(Player const* player) const
+{
+    ItemTemplate const* itemTemplate = FactionConvertible ? sObjectMgr->GetItemTemplate(itemid) : nullptr;
+    if (!itemTemplate)
+        return itemid;
+
+    if (itemTemplate->HasFlag(ITEM_FLAG2_FACTION_ALLIANCE) && player->GetTeam() != ALLIANCE)
+    {
+        if (uint32 const* hordeItemId = Trinity::Containers::MapGetValuePtr(sObjectMgr->FactionChangeItems, itemid))
+            return *hordeItemId;
+    }
+    else if (itemTemplate->HasFlag(ITEM_FLAG2_FACTION_HORDE) && player->GetTeam() != HORDE)
+    {
+        for (auto const& [allianceItemId, hordeItemId] : sObjectMgr->FactionChangeItems)
+            if (hordeItemId == itemid)
+                return allianceItemId;
+    }
+
+    return itemid;
+}
+
 void Map::UpdateTransportsVisibility(Player* player, uint32 oldPhaseMask)
 {
     UpdateData data;

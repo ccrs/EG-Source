@@ -998,11 +998,12 @@ void Group::SendLooter(Creature* creature, Player* groupLooter)
 bool CanRollOnItem(const LootItem& item, Player const* player)
 {
     // Players can't roll on unique items if they already reached the maximum quantity of that item
-    ItemTemplate const* proto = sObjectMgr->GetItemTemplate(item.itemid);
+    uint32 const itemId = item.GetItemIdForPlayer(player); // EG
+    ItemTemplate const* proto = sObjectMgr->GetItemTemplate(itemId); // EG
     if (!proto)
         return false;
 
-    uint32 itemCount = player->GetItemCount(item.itemid, true);
+    uint32 itemCount = player->GetItemCount(itemId, true); // EG
     if (proto->GetMaxCount() > 0 && static_cast<int32>(itemCount) >= proto->GetMaxCount())
         return false;
 
@@ -1474,19 +1475,20 @@ void Group::CountTheRoll(Rolls::iterator rollI, Map* allowedMap)
 
                     ItemPosCountVec dest;
                     LootItem* item = &(roll->itemSlot >= roll->getLoot()->items.size() ? roll->getLoot()->quest_items[roll->itemSlot - roll->getLoot()->items.size()] : roll->getLoot()->items[roll->itemSlot]);
-                    InventoryResult msg = player->CanStoreNewItem(NULL_BAG, NULL_SLOT, dest, roll->itemid, item->count);
+                    uint32 const itemId = item->GetItemIdForPlayer(player); // EG
+                    InventoryResult msg = player->CanStoreNewItem(NULL_BAG, NULL_SLOT, dest, itemId, item->count); // EG
                     if (msg == EQUIP_ERR_OK)
                     {
                         item->is_looted = true;
                         roll->getLoot()->NotifyItemRemoved(roll->itemSlot);
                         roll->getLoot()->unlootedCount--;
-                        player->StoreNewItem(dest, roll->itemid, true, item->randomPropertyId, item->GetAllowedLooters());
+                        player->StoreNewItem(dest, itemId, true, item->randomPropertyId, item->GetAllowedLooters()); // EG
                     }
                     else
                     {
                         item->is_blocked = false;
                         item->rollWinnerGUID = player->GetGUID();
-                        player->SendEquipError(msg, nullptr, nullptr, roll->itemid);
+                        player->SendEquipError(msg, nullptr, nullptr, itemId); // EG
                     }
                 }
             }
@@ -1541,19 +1543,20 @@ void Group::CountTheRoll(Rolls::iterator rollI, Map* allowedMap)
                     if (rollvote == GREED)
                     {
                         ItemPosCountVec dest;
-                        InventoryResult msg = player->CanStoreNewItem(NULL_BAG, NULL_SLOT, dest, roll->itemid, item->count);
+                        uint32 const itemId = item->GetItemIdForPlayer(player); // EG
+                        InventoryResult msg = player->CanStoreNewItem(NULL_BAG, NULL_SLOT, dest, itemId, item->count); // EG
                         if (msg == EQUIP_ERR_OK)
                         {
                             item->is_looted = true;
                             roll->getLoot()->NotifyItemRemoved(roll->itemSlot);
                             roll->getLoot()->unlootedCount--;
-                            player->StoreNewItem(dest, roll->itemid, true, item->randomPropertyId, item->GetAllowedLooters());
+                            player->StoreNewItem(dest, itemId, true, item->randomPropertyId, item->GetAllowedLooters()); // EG
                         }
                         else
                         {
                             item->is_blocked = false;
                             item->rollWinnerGUID = player->GetGUID();
-                            player->SendEquipError(msg, nullptr, nullptr, roll->itemid);
+                            player->SendEquipError(msg, nullptr, nullptr, itemId); // EG
                         }
                     }
                     else if (rollvote == DISENCHANT)

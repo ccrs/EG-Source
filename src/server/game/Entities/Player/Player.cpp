@@ -24874,11 +24874,12 @@ void Player::StoreLootItem(uint8 lootSlot, Loot* loot, Optional<uint8> lootViewS
         return;
     }
 
+    uint32 const itemId = item->GetItemIdForPlayer(this); // EG
     ItemPosCountVec dest;
-    InventoryResult msg = CanStoreNewItem(NULL_BAG, NULL_SLOT, dest, item->itemid, item->count);
+    InventoryResult msg = CanStoreNewItem(NULL_BAG, NULL_SLOT, dest, itemId, item->count); // EG
     if (msg == EQUIP_ERR_OK)
     {
-        Item* newitem = StoreNewItem(dest, item->itemid, true, item->randomPropertyId, item->GetAllowedLooters());
+        Item* newitem = StoreNewItem(dest, itemId, true, item->randomPropertyId, item->GetAllowedLooters()); // EG
 
         if (!lootViewSlot.has_value())
             lootViewSlot = GetLootViewSlot(loot, lootSlot);
@@ -24921,16 +24922,16 @@ void Player::StoreLootItem(uint8 lootSlot, Loot* loot, Optional<uint8> lootViewS
 
         if (newitem)
             SendNewItem(newitem, uint32(item->count), false, false, true);
-        UpdateAchievementCriteria(ACHIEVEMENT_CRITERIA_TYPE_LOOT_ITEM, item->itemid, item->count);
+        UpdateAchievementCriteria(ACHIEVEMENT_CRITERIA_TYPE_LOOT_ITEM, itemId, item->count); // EG
         UpdateAchievementCriteria(ACHIEVEMENT_CRITERIA_TYPE_LOOT_TYPE, GetLootTypeForClient(loot->loot_type), item->count);
-        UpdateAchievementCriteria(ACHIEVEMENT_CRITERIA_TYPE_LOOT_EPIC_ITEM, item->itemid, item->count);
+        UpdateAchievementCriteria(ACHIEVEMENT_CRITERIA_TYPE_LOOT_EPIC_ITEM, itemId, item->count); // EG
 
         // LootItem is being removed (looted) from the container, delete it from the DB.
         if (loot->containerID > 0)
             sLootItemStorage->RemoveStoredLootItemForContainer(loot->containerID, item->itemid, item->count, item->itemIndex);
     }
     else
-        SendEquipError(msg, nullptr, nullptr, item->itemid);
+        SendEquipError(msg, nullptr, nullptr, itemId); // EG
 }
 
 uint32 Player::CalculateTalentsPoints() const

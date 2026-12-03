@@ -53,6 +53,7 @@ LootItem::LootItem(LootStoreItem const& li)
     is_blocked = false;
     is_underthreshold = false;
     is_counted = false;
+    FactionConvertible = false; // EG
     rollWinnerGUID = ObjectGuid::Empty;
 }
 
@@ -73,7 +74,7 @@ bool LootItem::AllowedForPlayer(Player const* player, bool isGivenByMasterLooter
     if (!sConditionMgr->IsObjectMeetToConditions(const_cast<Player*>(player), conditions))
         return false;
 
-    ItemTemplate const* pProto = sObjectMgr->GetItemTemplate(itemid);
+    ItemTemplate const* pProto = sObjectMgr->GetItemTemplate(GetItemIdForPlayer(player)); // EG
     if (!pProto)
         return false;
 
@@ -138,7 +139,7 @@ void LootItem::AddAllowedLooter(Player const* player)
 // --------- Loot ---------
 //
 
-Loot::Loot(uint32 _gold /*= 0*/) : gold(_gold), unlootedCount(0), roundRobinPlayer(), loot_type(LOOT_NONE), maxDuplicates(1), isInstanceLoot(false), containerID(0)
+Loot::Loot(uint32 _gold /*= 0*/) : gold(_gold), unlootedCount(0), roundRobinPlayer(), loot_type(LOOT_NONE), maxDuplicates(1), isInstanceLoot(false), FactionConvertible(false), containerID(0) // EG
 {
 }
 
@@ -189,6 +190,7 @@ void Loot::AddItem(LootStoreItem const& item)
         LootItem generatedLoot(item);
         generatedLoot.count = std::min(count, proto->GetMaxStackSize());
         generatedLoot.itemIndex = lootItems.size();
+        generatedLoot.FactionConvertible = FactionConvertible; // EG
         lootItems.push_back(generatedLoot);
         count -= proto->GetMaxStackSize();
 
