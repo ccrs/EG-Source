@@ -31,7 +31,6 @@
 enum OnyxiasLairInstanceMisc
 {
     SPELL_ERUPTION = 17731,
-    SPELL_SUMMON_ONYXIA_WHELP = 17646,
 
     GO_WHELP_SPAWNER = 176510,
 

@@ -34,7 +34,9 @@ enum OnyxiasLairMisc
     DATA_LAVA_FISSURE_ERUPTION,
 
     NPC_ONYXIA = 10184,
-    NPC_WHELP = 11262
+    NPC_WHELP = 11262,
+
+    SPELL_SUMMON_ONYXIA_WHELP = 17646
 };
 
 template <class AI, class T>

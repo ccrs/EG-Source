@@ -48,7 +48,6 @@ enum OnyxiaMisc
     SPELL_DEEP_BREATH_TIMER = 68800,
     SPELL_SUMMON_LAIR_GUARD = 68968,
     SPELL_SUMMON_ONYXIAN_WHELP = 20172,
-    SPELL_SUMMON_ONYXIA_WHELP = 17646,
     SPELL_HEATED_GROUND = 22191,
     SPELL_BREATH_NORTH_TO_SOUTH = 17086,
     SPELL_BREATH_SOUTH_TO_NORTH = 18351,
@@ -137,8 +136,6 @@ struct boss_onyxia : public BossAI
         _rookeryWhelpGuids.fill(ObjectGuid::Empty);
         _phase = PHASE_START;
         _airPoint = 0;
-        _fireballsCast = 0;
-        _fireballsBeforeMoving = 0;
         _firstAirStop = true;
         _landingPending = false;
         _whelpsRespawn = false;
@@ -282,11 +279,9 @@ struct boss_onyxia : public BossAI
                 }
                 else if (id < AirPoints.size())
                 {
-                    _fireballsCast = 0;
-                    _fireballsBeforeMoving = urand(3, 5);
-                    scheduler.Schedule(_firstAirStop ? 3250ms : 1400ms, GROUP_AIR, [this](TaskContext context)
+                    scheduler.Schedule(_firstAirStop ? 3250ms : 1400ms, GROUP_AIR, [this, fireballsBeforeMoving = urand(3, 5)](TaskContext context)
                     {
-                        if (_landingPending && _fireballsCast)
+                        if (_landingPending && context.GetRepeatCounter())
                         {
                             _phase = PHASE_END;
                             scheduler.CancelGroup(GROUP_AIR);
@@ -301,16 +296,17 @@ struct boss_onyxia : public BossAI
                             return;
                         }
 
-                        if (_fireballsCast >= _fireballsBeforeMoving)
+                        if (context.GetRepeatCounter() >= fireballsBeforeMoving)
                         {
                             MoveToAirPoint((_airPoint + (urand(0, 1) ? 1 : AirPoints.size() - 1)) % AirPoints.size(), 8.0f);
                             return;
                         }
 
-                        if (_fireballsCast >= 2 && me->HasAura(SPELL_DEEP_BREATH_TIMER))
+                        if (context.GetRepeatCounter() >= 2 && me->HasAura(SPELL_DEEP_BREATH_TIMER))
                         {
                             me->RemoveAurasDueToSpell(SPELL_DEEP_BREATH_TIMER);
                             Talk(EMOTE_BREATH);
+                            me->SetFacingTo(AirPoints[_airPoint].Destination.GetOrientation());
                             DoCastSelf(AirPoints[_airPoint].BreathSpell);
                             context.Schedule(8250ms, GROUP_AIR, [this](TaskContext /*context*/)
                             {
@@ -321,7 +317,6 @@ struct boss_onyxia : public BossAI
 
                         if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0, 200.0f, true))
                             DoCast(target, SPELL_FIREBALL);
-                        ++_fireballsCast;
                         context.Repeat(3600ms);
                     });
                     _firstAirStop = false;
@@ -439,8 +434,6 @@ private:
     std::array<ObjectGuid, 10> _rookeryWhelpGuids;
     uint8 _phase;
     uint8 _airPoint;
-    uint8 _fireballsCast;
-    uint8 _fireballsBeforeMoving;
     bool _firstAirStop;
     bool _landingPending;
     bool _whelpsRespawn;
