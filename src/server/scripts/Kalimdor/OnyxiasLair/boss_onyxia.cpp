@@ -16,15 +16,14 @@
  */
 
 #include "onyxias_lair.h"
-#include "CellImpl.h"
 #include "GameObject.h"
-#include "GridNotifiersImpl.h"
 #include "InstanceScript.h"
 #include "MotionMaster.h"
 #include "ObjectAccessor.h"
 #include "ScriptedCreature.h"
 #include "ScriptMgr.h"
 #include "SpellInfo.h"
+#include "SpellScript.h"
 #include "TaskScheduler.h"
 #include "TemporarySummon.h"
 #include <array>
@@ -260,12 +259,6 @@ struct boss_onyxia : public BossAI
                     scheduler.Schedule(5s, GROUP_GROUND, [this](TaskContext context)
                     {
                         DoCastSelf(SPELL_BELLOWING_ROAR);
-                        GameObject* floor = nullptr;
-                        Trinity::GameObjectInRangeCheck check(me->GetPositionX(), me->GetPositionY(), me->GetPositionZ(), 15.0f);
-                        Trinity::GameObjectLastSearcher<Trinity::GameObjectInRangeCheck> searcher(me, floor, check);
-                        Cell::VisitGridObjects(me, searcher, 30.0f);
-                        if (floor)
-                            instance->SetGuidData(DATA_FLOOR_ERUPTION_GUID, floor->GetGUID());
                         context.Repeat(30s);
                     });
                 }
@@ -358,7 +351,27 @@ private:
     bool _isMoving;
 };
 
+// 18431 - Bellowing Roar
+// 17731, 69294 - Eruption
+class EG_spell_onyxia_disturb_lava_fissure : public SpellScript
+{
+    PrepareSpellScript(EG_spell_onyxia_disturb_lava_fissure);
+
+    void HandleDisturb(SpellEffIndex effIndex)
+    {
+        PreventHitDefaultEffect(effIndex);
+        if (InstanceScript* instance = GetHitGObj()->GetInstanceScript())
+            instance->SetGuidData(DATA_LAVA_FISSURE, GetHitGObj()->GetGUID());
+    }
+
+    void Register() override
+    {
+        OnEffectHitTarget += SpellEffectFn(EG_spell_onyxia_disturb_lava_fissure::HandleDisturb, EFFECT_1, SPELL_EFFECT_ACTIVATE_OBJECT);
+    }
+};
+
 void AddSC_boss_onyxia()
 {
     RegisterOnyxiasLairCreatureAI(boss_onyxia);
+    RegisterSpellScript(EG_spell_onyxia_disturb_lava_fissure);
 }

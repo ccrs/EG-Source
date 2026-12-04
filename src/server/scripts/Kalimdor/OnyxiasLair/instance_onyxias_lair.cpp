@@ -17,16 +17,14 @@
 
 #include "onyxias_lair.h"
 #include "AreaBoundary.h"
-#include "CellImpl.h"
 #include "GameObject.h"
-#include "GridNotifiersImpl.h"
+#include "GameTime.h"
 #include "InstanceScript.h"
 #include "Map.h"
 #include "ScriptMgr.h"
 #include "TaskScheduler.h"
 #include "TemporarySummon.h"
 #include <map>
-#include <queue>
 
 enum OnyxiasLairInstanceMisc
 {
@@ -37,9 +35,7 @@ enum OnyxiasLairInstanceMisc
     CRITERIA_MANY_WHELPS_10_PLAYER = 12565,
     CRITERIA_MANY_WHELPS_25_PLAYER = 12568,
     CRITERIA_DEEP_BREATH_10_PLAYER = 12566,
-    CRITERIA_DEEP_BREATH_25_PLAYER = 12569,
-
-    GROUP_ERUPTION = 1
+    CRITERIA_DEEP_BREATH_25_PLAYER = 12569
 };
 
 static BossBoundaryData const OnyxiasLairBoundaries =
@@ -74,7 +70,7 @@ class instance_onyxias_lair : public InstanceMapScript
 
                 if (IsLavaFissure(go))
                 {
-                    _lavaFissures.emplace(go->GetGUID(), 0);
+                    _lavaFissureReadyTimes.emplace(go->GetGUID(), 0);
                     return;
                 }
 
@@ -84,6 +80,7 @@ class instance_onyxias_lair : public InstanceMapScript
                 if (Creature* whelp = go->SummonCreature(NPC_WHELP, go->GetPosition(), TEMPSUMMON_CORPSE_DESPAWN))
                 {
                     whelp->AI()->DoZoneInCombat();
+                    _hatchedWhelps.insert(whelp->GetGUID());
                     ++_manyWhelpsCounter;
                 }
             }
@@ -93,7 +90,7 @@ class instance_onyxias_lair : public InstanceMapScript
                 InstanceScript::OnGameObjectRemove(go);
 
                 if (IsLavaFissure(go))
-                    _lavaFissures.erase(go->GetGUID());
+                    _lavaFissureReadyTimes.erase(go->GetGUID());
             }
 
             bool SetBossState(uint32 type, EncounterState state) override
@@ -101,8 +98,23 @@ class instance_onyxias_lair : public InstanceMapScript
                 if (!InstanceScript::SetBossState(type, state))
                     return false;
 
-                if (type == DATA_ONYXIA && state == IN_PROGRESS)
-                    SetBossState(DATA_SHE_DEEP_BREATH_MORE, IN_PROGRESS);
+                if (type != DATA_ONYXIA)
+                    return true;
+
+                switch (state)
+                {
+                    case IN_PROGRESS:
+                        _sheDeepBreathMore = true;
+                        break;
+                    case NOT_STARTED:
+                        for (ObjectGuid const& whelpGuid : _hatchedWhelps)
+                            if (Creature* whelp = instance->GetCreature(whelpGuid))
+                                whelp->DespawnOrUnsummon();
+                        _hatchedWhelps.clear();
+                        break;
+                    default:
+                        break;
+                }
                 return true;
             }
 
@@ -122,9 +134,7 @@ class instance_onyxias_lair : public InstanceMapScript
                         });
                         break;
                     case DATA_SHE_DEEP_BREATH_MORE:
-                        if (data == IN_PROGRESS)
-                            _sheDeepBreathMore = true;
-                        else if (data == FAIL)
+                        if (data == FAIL)
                             _sheDeepBreathMore = false;
                         break;
                     default:
@@ -134,56 +144,27 @@ class instance_onyxias_lair : public InstanceMapScript
 
             void SetGuidData(uint32 type, ObjectGuid data) override
             {
-                if (type != DATA_FLOOR_ERUPTION_GUID)
+                if (type != DATA_LAVA_FISSURE)
                     return;
 
-                _eruptingFissures = _lavaFissures;
-                _eruptionQueue.push(data);
-                _scheduler.CancelGroup(GROUP_ERUPTION);
-                _scheduler.Schedule(2500ms, GROUP_ERUPTION, [this](TaskContext context)
+                std::map<ObjectGuid, uint32>::iterator itr = _lavaFissureReadyTimes.find(data);
+                if (itr == _lavaFissureReadyTimes.end() || itr->second > GameTime::GetGameTimeMS())
+                    return;
+
+                GameObject const* hitFissure = instance->GetGameObject(data);
+                if (!hitFissure)
+                    return;
+
+                itr->second = GameTime::GetGameTimeMS() + hitFissure->GetGOInfo()->trap.cooldown * IN_MILLISECONDS;
+                _scheduler.Async([this, data]
                 {
-                    ObjectGuid fissureGuid = _eruptionQueue.front();
-                    std::map<ObjectGuid, uint32>::iterator itr = _eruptingFissures.find(fissureGuid);
-                    if (itr != _eruptingFissures.end())
-                    {
-                        uint32 const depth = itr->second;
-                        do
-                        {
-                            if (GameObject* fissure = instance->GetGameObject(fissureGuid))
-                            {
-                                fissure->SendCustomAnim(fissure->GetGoAnimProgress());
-                                fissure->CastSpell(fissure, SPELL_ERUPTION, CastSpellExtraArgs().SetOriginalCaster(GetObjectGuid(DATA_ONYXIA)));
+                    GameObject* fissure = instance->GetGameObject(data);
+                    Creature* onyxia = GetCreature(DATA_ONYXIA);
+                    if (!fissure || !onyxia)
+                        return;
 
-                                std::list<GameObject*> nearbyObjects;
-                                Trinity::GameObjectInRangeCheck check(fissure->GetPositionX(), fissure->GetPositionY(), fissure->GetPositionZ(), 15.0f);
-                                Trinity::GameObjectListSearcher<Trinity::GameObjectInRangeCheck> searcher(fissure, nearbyObjects, check);
-                                Cell::VisitGridObjects(fissure, searcher, SIZE_OF_GRIDS);
-                                for (GameObject* nearbyObject : nearbyObjects)
-                                {
-                                    if (!IsLavaFissure(nearbyObject))
-                                        continue;
-
-                                    std::map<ObjectGuid, uint32>::iterator nearbyItr = _eruptingFissures.find(nearbyObject->GetGUID());
-                                    if (nearbyItr == _eruptingFissures.end() || nearbyItr->second)
-                                        continue;
-
-                                    nearbyItr->second = depth + 1;
-                                    _eruptionQueue.push(nearbyObject->GetGUID());
-                                }
-                            }
-
-                            _eruptingFissures.erase(fissureGuid);
-                            _eruptionQueue.pop();
-                            if (_eruptionQueue.empty())
-                                break;
-
-                            fissureGuid = _eruptionQueue.front();
-                            itr = _eruptingFissures.find(fissureGuid);
-                        } while (itr != _eruptingFissures.end() && itr->second == depth);
-                    }
-
-                    if (!_eruptionQueue.empty())
-                        context.Repeat(1s);
+                    fissure->SendCustomAnim(fissure->GetGoAnimProgress());
+                    fissure->Use(onyxia);
                 });
             }
 
@@ -214,9 +195,8 @@ class instance_onyxias_lair : public InstanceMapScript
             }
 
             TaskScheduler _scheduler;
-            std::map<ObjectGuid, uint32> _lavaFissures;
-            std::map<ObjectGuid, uint32> _eruptingFissures;
-            std::queue<ObjectGuid> _eruptionQueue;
+            std::map<ObjectGuid, uint32> _lavaFissureReadyTimes;
+            GuidSet _hatchedWhelps;
             uint32 _manyWhelpsCounter;
             bool _manyWhelpsHandleIt;
             bool _sheDeepBreathMore;
