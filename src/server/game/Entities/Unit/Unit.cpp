@@ -3910,7 +3910,6 @@ void Unit::RemoveAurasDueToSpellBySteal(uint32 spellId, ObjectGuid casterGUID, W
             int32 baseDamage[MAX_SPELL_EFFECTS];
             uint8 effMask = 0;
             uint8 recalculateMask = 0;
-            Unit* caster = aura->GetCaster();
             for (uint8 i = 0; i < MAX_SPELL_EFFECTS; ++i)
             {
                 if (aura->GetEffect(i))
@@ -3944,25 +3943,15 @@ void Unit::RemoveAurasDueToSpellBySteal(uint32 spellId, ObjectGuid casterGUID, W
                 }
                 else
                 {
-                    // single target state must be removed before aura creation to preserve existing single target aura
-                    if (aura->IsSingleTarget())
-                        aura->UnregisterSingleTarget();
-
                     AuraCreateInfo createInfo(aura->GetSpellInfo(), effMask, unitStealer);
                     createInfo
                         .SetCasterGUID(aura->GetCasterGUID())
+                        .SetCaster(unitStealer) // EG
+                        .SetTrackSingleTarget(false) // EG
                         .SetBaseAmount(baseDamage);
 
                     if (Aura* newAura = Aura::TryRefreshStackOrCreate(createInfo))
                     {
-                        // created aura must not be single target aura,, so stealer won't loose it on recast
-                        if (newAura->IsSingleTarget())
-                        {
-                            newAura->UnregisterSingleTarget();
-                            // bring back single target aura status to the old aura
-                            aura->SetIsSingleTarget(true);
-                            caster->GetSingleCastAuras().push_back(aura);
-                        }
                         // FIXME: using aura->GetMaxDuration() maybe not blizzlike but it fixes stealing of spells like Innervate
                         newAura->SetLoadedState(aura->GetMaxDuration(), int32(dur), stealCharge ? 1 : aura->GetCharges(), 1, recalculateMask, aura->GetCritChance(), aura->CanApplyResilience(), &damage[0]);
                         newAura->ApplyForTargets();
