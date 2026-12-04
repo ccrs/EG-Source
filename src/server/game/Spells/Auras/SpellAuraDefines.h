@@ -454,6 +454,7 @@ struct TC_GAME_API AuraCreateInfo
     AuraCreateInfo& SetCastItemGUID(ObjectGuid const& guid) { CastItemGUID = guid; return *this; }
     AuraCreateInfo& SetPeriodicReset(bool reset) { ResetPeriodicTimer = reset; return *this; }
     AuraCreateInfo& SetOwnerEffectMask(uint8 effMask) { _targetEffectMask = effMask; return *this; }
+    AuraCreateInfo& SetTrackSingleTarget(bool track) { TrackSingleTarget = track; return *this; } // EG
 
     SpellInfo const* GetSpellInfo() const { return _spellInfo; }
     uint8 GetAuraEffectMask() const { return _auraEffectMask; }
@@ -464,6 +465,7 @@ struct TC_GAME_API AuraCreateInfo
     ObjectGuid CastItemGUID;
     bool* IsRefresh = nullptr;
     bool ResetPeriodicTimer = true;
+    bool TrackSingleTarget = true; // EG
 
     private:
         SpellInfo const* _spellInfo = nullptr;

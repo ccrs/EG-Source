@@ -2579,7 +2579,7 @@ UnitAura::UnitAura(AuraCreateInfo const& createInfo)
     m_AuraDRGroup = DIMINISHING_NONE;
     LoadScripts();
     _InitEffects(createInfo._auraEffectMask, createInfo.Caster, createInfo.BaseAmount);
-    GetUnitOwner()->_AddAura(this, createInfo.Caster);
+    GetUnitOwner()->_AddAura(this, createInfo.TrackSingleTarget ? createInfo.Caster : nullptr); // EG
 }
 
 void UnitAura::_ApplyForTarget(Unit* target, Unit* caster, AuraApplication* aurApp)

@@ -331,7 +331,7 @@ class TC_GAME_API Aura
         ApplicationMap m_applications;
 
         bool m_isRemoved;
-        bool m_isSingleTarget;                              // true if it's a single target spell and registered at caster - can change at spell steal for example
+        bool m_isSingleTarget;                              // true if it's a single target spell and registered at caster
         bool m_isUsingCharges;
 
         ChargeDropEvent* m_dropEvent;
