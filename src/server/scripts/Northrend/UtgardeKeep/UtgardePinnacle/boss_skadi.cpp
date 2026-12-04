@@ -16,7 +16,6 @@
  */
 
 #include "utgarde_pinnacle.h"
-#include "CommonHelpers.h"
 #include "GridNotifiers.h"
 #include "InstanceScript.h"
 #include "MotionMaster.h"
@@ -186,13 +185,13 @@ struct boss_skadi : public BossAI
                 if (firstWaveSummoned)
                 {
                     summon->SetReactState(REACT_PASSIVE);
-                    DoAddEvent(2s, new Trinity::Helpers::Events::GenericEvent(summon, [](WorldObject* owner)
+                    DoAddEvent(2s, [](WorldObject* owner)
                     {
                         Creature* summon = owner->ToCreature();
                         summon->SetReactState(REACT_AGGRESSIVE);
                         summon->GetMotionMaster()->MovePoint(POINT_1, SecondaryWavesInitialPoint);
                         return true;
-                    }), summon);
+                    }, summon);
                 }
                 break;
             default:

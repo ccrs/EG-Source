@@ -253,7 +253,7 @@ struct boss_volazj : public BossAI
                     summon->GetAI()->SetData(DATA_TWISTED_VISAGE_PLAYER_SPEC, Trinity::Helpers::Entity::GetPlayerSpecialization(player));
                     // set phase
                     summon->SetPhaseMask((1 << (4 + _insanityHandled)), true);
-                    DoAddEvent(1s, new Trinity::Helpers::Events::GenericEvent(summon, [targetGUID = insanityTarget->GetGUID()](WorldObject* owner)
+                    DoAddEvent(1s, [targetGUID = insanityTarget->GetGUID()](WorldObject* owner)
                     {
                         Creature* summon = owner->ToCreature();
                         summon->SetReactState(REACT_AGGRESSIVE);
@@ -261,7 +261,7 @@ struct boss_volazj : public BossAI
                             if (Unit* target = ObjectAccessor::GetUnit(*owner, targetGUID))
                                 summon->EngageWithTarget(target);
                         return true;
-                    }), summon);
+                    }, summon);
                 }
             }
             ++_insanityHandled;

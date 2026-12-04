@@ -17,7 +17,6 @@
 
 #include "ScriptMgr.h"
 #include "AreaBoundary.h"
-#include "CommonHelpers.h"
 #include "Containers.h"
 #include "GameObject.h"
 #include "GameTime.h"
@@ -2966,11 +2965,11 @@ struct EG_npc_undercity_thrall_alliance_run : public ScriptedAI
     void JustAppeared() override
     {
         ScriptedAI::JustAppeared();
-        DoAddEvent(14700ms, new Trinity::Helpers::Events::GenericEvent(me, [](WorldObject* owner)
+        DoAddEvent(14700ms, [](WorldObject* owner)
         {
             owner->CastSpell(owner, SPELL_WARCHIEFS_BLESSING_THRONE);
             return true;
-        }));
+        });
     }
 
     void JustEngagedWith(Unit* /*who*/) override
@@ -3671,11 +3670,11 @@ struct EG_npc_undercity_putress : public ScriptedAI
         me->SetImmuneToAll(true);
         me->SetReactState(REACT_PASSIVE);
         me->CastSpell(me, SPELL_PUTRESS_CASTING_STATE);
-        DoAddEvent(2s, new Trinity::Helpers::Events::GenericEvent(me, [](WorldObject* owner)
+        DoAddEvent(2s, [](WorldObject* owner)
         {
             owner->CastSpell(owner, SPELL_PUTRESS_TESLA_AURA);
             return true;
-        }));
+        });
     }
 
     void DoAction(int32 action) override

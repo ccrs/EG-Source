@@ -1226,7 +1226,7 @@ struct EG_npc_storm_tempered_keeper : public ScriptedAI
             {
                 summon->GetMotionMaster()->MoveChase(othKeeper, 0.f, false);
                 othKeeper->AI()->SetGUID(summon->GetGUID(), DATA_SPHERE_GUID);
-                DoAddEvent(2s, new Trinity::Helpers::Events::GenericEvent(summon, [targetGUID = _otherKeeper](WorldObject* owner)
+                DoAddEvent(2s, [targetGUID = _otherKeeper](WorldObject* owner)
                 {
                     Creature* sphere = owner->ToCreature();
                     if (!sphere->IsAlive())
@@ -1237,7 +1237,7 @@ struct EG_npc_storm_tempered_keeper : public ScriptedAI
 
                     sphere->DespawnOrUnsummon();
                     return true;
-                }), summon);
+                }, summon);
             }
             else
                 summon->DespawnOrUnsummon();

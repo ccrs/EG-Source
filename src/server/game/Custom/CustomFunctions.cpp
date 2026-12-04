@@ -1435,6 +1435,13 @@ void Player::FlushNonArenaBattlegroundQueues()
     }
 }
 
+void ScriptedAI::DoAddEvent(Milliseconds timer, std::function<bool(WorldObject*)>&& func, WorldObject* who/* = nullptr*/)
+{
+    if (!who)
+        who = me;
+    DoAddEvent(timer, new Trinity::Helpers::Events::GenericEvent(who, std::move(func)), who);
+}
+
 void Spell::SendForcedSpellCooldown()
 {
     Unit* unitCaster = m_caster->ToUnit();

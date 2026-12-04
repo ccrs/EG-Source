@@ -107,11 +107,11 @@ struct boss_lich_king_toc : public ScriptedAI
     void JustAppeared() override
     {
         me->SetReactState(REACT_PASSIVE);
-        DoAddEvent(1s, new Trinity::Helpers::Events::GenericEvent(me, [this](WorldObject* /*owner*/)
+        DoAddEvent(1s, [this](WorldObject* /*owner*/)
         {
             me->GetMotionMaster()->MoveAlongSplineChain(POINT_INITIAL_MOVEMENT, SPLINE_CHAIN_INITIAL_MOVEMENT, true);
             return true;
-        }));
+        });
     }
 };
 
@@ -154,11 +154,11 @@ struct npc_fizzlebang_toc : public ScriptedAI
     {
         me->SetReactState(REACT_PASSIVE);
         me->SetCorpseDelay(16, true);
-        DoAddEvent(1s, new Trinity::Helpers::Events::GenericEvent(me, [this](WorldObject* /*owner*/)
+        DoAddEvent(1s, [this](WorldObject* /*owner*/)
         {
             me->GetMotionMaster()->MoveAlongSplineChain(POINT_INITIAL_MOVEMENT, SPLINE_CHAIN_INITIAL_MOVEMENT, true);
             return true;
-        }));
+        });
     }
 };
 

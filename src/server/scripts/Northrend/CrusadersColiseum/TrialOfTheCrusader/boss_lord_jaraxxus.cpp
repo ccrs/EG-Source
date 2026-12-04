@@ -87,11 +87,11 @@ struct boss_jaraxxus : public BossAI
             return;
         }
 
-        DoAddEvent(1s, new Trinity::Helpers::Events::GenericEvent(me, [this](WorldObject* /*owner*/)
+        DoAddEvent(1s, [this](WorldObject* /*owner*/)
         {
             me->GetMotionMaster()->MoveAlongSplineChain(POINT_SUMMONED, SPLINE_CHAIN_INITIAL_MOVEMENT, true);
             return true;
-        }));
+        });
     }
 
     void JustSummoned(Creature* summon) override
@@ -198,26 +198,26 @@ struct boss_jaraxxus : public BossAI
         if (Creature* wilfred = instance->GetCreature(DATA_FIZZLEBANG))
             me->SetFacingToObject(wilfred);
 
-        DoAddEvent(10500ms, new Trinity::Helpers::Events::GenericEvent(me, [this](WorldObject* /*owner*/)
+        DoAddEvent(10500ms, [this](WorldObject* /*owner*/)
         {
             Talk(SAY_INTRO);
             return true;
-        }));
-        DoAddEvent(17500ms, new Trinity::Helpers::Events::GenericEvent(me, [this](WorldObject* /*owner*/)
+        });
+        DoAddEvent(17500ms, [this](WorldObject* /*owner*/)
         {
             DoCastSelf(SPELL_FEL_LIGHTNING_INTRO);
             return true;
-        }));
-        DoAddEvent(20500ms, new Trinity::Helpers::Events::GenericEvent(me, [this](WorldObject* /*owner*/)
+        });
+        DoAddEvent(20500ms, [this](WorldObject* /*owner*/)
         {
             me->SetFacingTo(4.729842f);
             return true;
-        }));
-        DoAddEvent(27500ms, new Trinity::Helpers::Events::GenericEvent(me, [this](WorldObject* /*owner*/)
+        });
+        DoAddEvent(27500ms, [this](WorldObject* /*owner*/)
         {
             StartCombat();
             return true;
-        }));
+        });
     }
 
     void KilledUnit(Unit* who) override
@@ -440,13 +440,13 @@ struct npc_mistress_of_pain : public npc_jaraxxus_addAI
         if (!apply)
             return;
 
-        DoAddEvent(1s, new Trinity::Helpers::Events::GenericEvent(me, [this, guid = passenger->GetGUID()](WorldObject* /*owner*/)
+        DoAddEvent(1s, [this, guid = passenger->GetGUID()](WorldObject* /*owner*/)
         {
             Unit* target = ObjectAccessor::GetUnit(*me, guid);
             if (target && target->GetVehicleBase() == me)
                 DoCast(target, SPELL_SPINNING_SPIKE_EJECT, true);
             return true;
-        }));
+        });
     }
 };
 

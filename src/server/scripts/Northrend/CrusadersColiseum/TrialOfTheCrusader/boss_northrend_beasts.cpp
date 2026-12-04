@@ -196,14 +196,14 @@ struct boss_northrend_beastsAI : public BossAI
 protected:
     void EngageAfter(Milliseconds delay)
     {
-        DoAddEvent(delay, new Trinity::Helpers::Events::GenericEvent(me, [this](WorldObject* /*owner*/)
+        DoAddEvent(delay, [this](WorldObject* /*owner*/)
         {
             instance->SetData(DATA_BEAST_ENGAGED, 0);
             me->SetImmuneToPC(false);
             me->SetReactState(REACT_AGGRESSIVE);
             DoZoneInCombat();
             return true;
-        }));
+        });
     }
 
     void NotifyStalker(int32 action)
@@ -745,7 +745,7 @@ struct boss_jormungarAI : public boss_northrend_beastsAI
             return;
 
         _enraged = true;
-        DoAddEvent(2s, new Trinity::Helpers::Events::GenericEvent(me, [this](WorldObject* /*owner*/)
+        DoAddEvent(2s, [this](WorldObject* /*owner*/)
         {
             if (!me->IsAlive())
                 return true;
@@ -755,7 +755,7 @@ struct boss_jormungarAI : public boss_northrend_beastsAI
             DoCastSelf(SPELL_ENRAGE, true);
             Talk(EMOTE_JORMUNGAR_ENRAGE);
             return true;
-        }));
+        });
     }
 
     void JustDied(Unit* /*killer*/) override
@@ -796,13 +796,13 @@ struct boss_dreadscale : public boss_jormungarAI
     {
         if (type == SPLINE_CHAIN_MOTION_TYPE && pointId == POINT_INITIAL_MOVEMENT)
         {
-            DoAddEvent(3s, new Trinity::Helpers::Events::GenericEvent(me, [this](WorldObject* /*owner*/)
+            DoAddEvent(3s, [this](WorldObject* /*owner*/)
             {
                 if (Creature* controller = instance->GetCreature(DATA_BEASTS_CONTROLLER))
                     me->SetFacingToObject(controller);
                 instance->SetData(DATA_SUMMON_ACIDMAW, 0);
                 return true;
-            }));
+            });
             EngageAfter(3s);
         }
         else

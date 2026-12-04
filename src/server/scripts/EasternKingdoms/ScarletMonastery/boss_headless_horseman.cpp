@@ -651,7 +651,7 @@ struct npc_pulsing_pumpkin : public ScriptedAI
 
     void JustAppeared() override
     {
-        DoAddEvent(100ms, new Trinity::Helpers::Events::GenericEvent(me, [](WorldObject* owner)
+        DoAddEvent(100ms, [](WorldObject* owner)
         {
             Creature* pumpkin = owner->ToCreature();
             if (!pumpkin->IsAlive() || pumpkin->GetEntry() != NPC_PULSING_PUMPKIN)
@@ -660,7 +660,7 @@ struct npc_pulsing_pumpkin : public ScriptedAI
             if (pumpkin->IsAIEnabled())
                 pumpkin->AI()->DoAction(ACTION_PUMPKIN_KEEP_SPROUTING);
             return false;
-        }));
+        });
     }
 
     void Reset() override
@@ -697,13 +697,13 @@ struct npc_pulsing_pumpkin : public ScriptedAI
                     break;
 
                 _sprouted = true;
-                DoAddEvent(1s, new Trinity::Helpers::Events::GenericEvent(me, [](WorldObject* owner)
+                DoAddEvent(1s, [](WorldObject* owner)
                 {
                     Creature* pumpkin = owner->ToCreature();
                     if (pumpkin->IsAlive() && pumpkin->GetEntry() == NPC_PULSING_PUMPKIN && pumpkin->IsAIEnabled())
                         pumpkin->AI()->DoAction(ACTION_PUMPKIN_TRANSFORM);
                     return true;
-                }));
+                });
                 break;
             case ACTION_PUMPKIN_TRANSFORM:
                 me->RemoveAurasDueToSpell(SPELL_PUMPKIN_LIFE_CYCLE);

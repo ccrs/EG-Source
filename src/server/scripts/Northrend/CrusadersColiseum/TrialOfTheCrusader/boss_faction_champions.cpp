@@ -518,18 +518,18 @@ struct npc_toc_championAI : public npc_toc_combatantAI
             DoCast(jumpTarget, SPELL_LEAP, true);
         }
 
-        DoAddEvent(3s, new Trinity::Helpers::Events::GenericEvent(me, [this](WorldObject* /*owner*/)
+        DoAddEvent(3s, [this](WorldObject* /*owner*/)
         {
             me->SetFacingTo(me->GetHomePosition().GetOrientation());
             PrepareForCombat();
             return true;
-        }));
-        DoAddEvent(5s, new Trinity::Helpers::Events::GenericEvent(me, [this](WorldObject* /*owner*/)
+        });
+        DoAddEvent(5s, [this](WorldObject* /*owner*/)
         {
             me->SetImmuneToPC(false);
             me->SetReactState(REACT_DEFENSIVE);
             return true;
-        }));
+        });
     }
 
 protected:
@@ -589,11 +589,11 @@ struct npc_toc_champion_petAI : public npc_toc_combatantAI
         npc_toc_combatantAI::JustAppeared();
         me->SetReactState(REACT_DEFENSIVE);
         me->SetImmuneToPC(true);
-        DoAddEvent(2s, new Trinity::Helpers::Events::GenericEvent(me, [this](WorldObject* /*owner*/)
+        DoAddEvent(2s, [this](WorldObject* /*owner*/)
         {
             me->SetImmuneToPC(false);
             return true;
-        }));
+        });
     }
 
     void EnterEvadeMode(EvadeReason /*why*/) override { }

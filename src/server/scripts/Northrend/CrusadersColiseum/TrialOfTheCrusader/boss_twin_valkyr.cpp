@@ -164,22 +164,22 @@ struct boss_twin_baseAI : public BossAI
         me->SetReactState(REACT_PASSIVE);
         me->SetImmuneToAll(true);
         DoCastSelf(SPELL_HITTIN_YA, true);
-        DoAddEvent(2s, new Trinity::Helpers::Events::GenericEvent(me, [this](WorldObject* /*owner*/)
+        DoAddEvent(2s, [this](WorldObject* /*owner*/)
         {
             DoCastSelf(_data.EmpathySpell);
             return true;
-        }));
-        DoAddEvent(_data.MoveDelay, new Trinity::Helpers::Events::GenericEvent(me, [this](WorldObject* /*owner*/)
+        });
+        DoAddEvent(_data.MoveDelay, [this](WorldObject* /*owner*/)
         {
             me->GetMotionMaster()->MoveAlongSplineChain(POINT_INITIAL_MOVEMENT, SPLINE_CHAIN_INITIAL_MOVEMENT, true);
             return true;
-        }));
-        DoAddEvent(12100ms, new Trinity::Helpers::Events::GenericEvent(me, [this](WorldObject* /*owner*/)
+        });
+        DoAddEvent(12100ms, [this](WorldObject* /*owner*/)
         {
             me->SetImmuneToAll(false);
             me->SetReactState(REACT_AGGRESSIVE);
             return true;
-        }));
+        });
     }
 
     void JustEngagedWith(Unit* /*who*/) override
@@ -272,13 +272,13 @@ struct boss_twin_baseAI : public BossAI
             return;
         }
 
-        DoAddEvent(100ms, new Trinity::Helpers::Events::GenericEvent(me, [this](WorldObject* /*owner*/)
+        DoAddEvent(100ms, [this](WorldObject* /*owner*/)
         {
             Creature* sister = GetSister();
             if (sister && sister->IsAlive())
                 DoCastSelf(_data.InstakillSpell, true);
             return true;
-        }));
+        });
     }
 
     void UpdateAI(uint32 diff) override
@@ -448,11 +448,11 @@ struct npc_unleashed_ballAI : public ScriptedAI
     {
         me->SetReactState(REACT_PASSIVE);
         DoCastSelf(_passiveSpell, true);
-        DoAddEvent(randtime(1700ms, 2300ms), new Trinity::Helpers::Events::GenericEvent(me, [this](WorldObject* /*owner*/)
+        DoAddEvent(randtime(1700ms, 2300ms), [this](WorldObject* /*owner*/)
         {
             DoCastSelf(SPELL_BULLET_AGGRO, true);
             return true;
-        }));
+        });
     }
 
     void MovementInform(uint32 type, uint32 pointId) override

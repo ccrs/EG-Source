@@ -250,6 +250,7 @@ struct TC_GAME_API ScriptedAI : public CreatureAI
         void SetAggressiveStateAfter(Milliseconds timer, Creature* who = nullptr, bool startCombat = true, Creature* summoner = nullptr, StartCombatArgs const& combatArgs = { });
 
         void DoAddEvent(Milliseconds timer, BasicEvent* event, WorldObject* who = nullptr);
+        void DoAddEvent(Milliseconds timer, std::function<bool(WorldObject*)>&& func, WorldObject* who = nullptr); // EG
 
         template <class T>
         inline T const& DUNGEON_MODE(T const& normal5, T const& heroic10) const

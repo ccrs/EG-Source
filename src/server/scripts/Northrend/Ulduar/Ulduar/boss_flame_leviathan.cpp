@@ -656,12 +656,12 @@ struct boss_flame_leviathan : public BossAI
         {
             case POINT_ENGAGE:
                 me->RemoveUnitFlag(UNIT_FLAG_NON_ATTACKABLE | UNIT_FLAG_UNINTERACTIBLE);
-                me->m_Events.AddEvent(new Trinity::Helpers::Events::GenericEvent(me, [](WorldObject* obj) -> bool
+                DoAddEvent(2s, [](WorldObject* obj) -> bool
                 {
                     if (Creature* c = obj->ToCreature())
                         c->SetReactState(REACT_AGGRESSIVE);
                     return true;
-                }), me->m_Events.CalculateTime(2s));
+                });
                 break;
             default:
                 break;

@@ -144,12 +144,12 @@ struct boss_anubarak_trial : public BossAI
         me->RemoveUnitFlag(UNIT_FLAG_UNINTERACTIBLE);
         DoCastSelf(SPELL_EMERGE, true);
         Talk(SAY_INTRO, ObjectAccessor::GetPlayer(*me, guid));
-        DoAddEvent(6500ms, new Trinity::Helpers::Events::GenericEvent(me, [this](WorldObject* /*owner*/)
+        DoAddEvent(6500ms, [this](WorldObject* /*owner*/)
         {
             me->SetImmuneToAll(false);
             me->SetReactState(REACT_AGGRESSIVE);
             return true;
-        }));
+        });
     }
 
     void JustSummoned(Creature* summon) override
@@ -520,13 +520,13 @@ struct npc_frost_sphere : public ScriptedAI
     void JustDied(Unit* /*killer*/) override
     {
         me->SetUnitFlag(UNIT_FLAG_UNINTERACTIBLE);
-        DoAddEvent(me->GetDeathFallTime() + 100ms, new Trinity::Helpers::Events::GenericEvent(me, [this](WorldObject* /*owner*/)
+        DoAddEvent(me->GetDeathFallTime() + 100ms, [this](WorldObject* /*owner*/)
         {
             DoCastSelf(SPELL_PERMAFROST_PERIODIC, true);
             DoCastSelf(SPELL_PERMAFROST, true);
             DoCastSelf(SPELL_PERMAFROST_MODEL, true);
             return true;
-        }));
+        });
     }
 
     void UpdateAI(uint32 /*diff*/) override { }

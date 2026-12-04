@@ -1252,7 +1252,7 @@ struct boss_vx_001 : public BossAI
                                 mkii->SetReactState(REACT_PASSIVE);
                                 mkii->GetMotionMaster()->Clear(MOTION_PRIORITY_NORMAL);
                                 mkii->SetTarget(ObjectGuid::Empty);
-                                DoAddEvent(14s, new Trinity::Helpers::Events::GenericEvent(mkii, [](WorldObject* owner)
+                                DoAddEvent(14s, [](WorldObject* owner)
                                 {
                                     Creature* mkii = owner->ToCreature();
                                     if (mkii->IsAlive() && mkii->GetStandState() != UNIT_STAND_STATE_DEAD)
@@ -1262,7 +1262,7 @@ struct boss_vx_001 : public BossAI
                                             mkii->AI()->AttackStart(mkii->GetVictim());
                                     }
                                     return true;
-                                }));
+                                }, mkii);
                             }
                     }
                     events.RescheduleEvent(EVENT_SPINNING_UP, 55s, 65s);
@@ -1323,12 +1323,12 @@ struct boss_aerial_command_unit : public BossAI
                 me->CombatStop(true);
                 me->GetMotionMaster()->Clear(MOTION_PRIORITY_NORMAL);
                 me->SetDisableGravity(true);
-                DoAddEvent(1s, new Trinity::Helpers::Events::GenericEvent(me, [](WorldObject* owner)
+                DoAddEvent(1s, [](WorldObject* owner)
                 {
                     Creature* ownerCre = owner->ToCreature();
                     ownerCre->GetMotionMaster()->MovePoint(WP_AERIAL_P4_POS, MimironVehicleRelocation[WP_AERIAL_P4_POS], true, ACUSummonPos.GetOrientation());
                     return true;
-                }));
+                });
             }
             else if (events.IsInPhase(PHASE_VOL7RON))
             {

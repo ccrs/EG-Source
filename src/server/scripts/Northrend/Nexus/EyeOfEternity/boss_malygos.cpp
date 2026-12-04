@@ -22,7 +22,6 @@ Script Data End */
 #include "eye_of_eternity.h"
 #include "ChaseMovementGenerator.h"
 #include "CombatAI.h"
-#include "CommonHelpers.h"
 #include "Containers.h"
 #include "CreatureTextMgr.h"
 #include "GameObject.h"
@@ -1148,11 +1147,11 @@ struct npc_power_spark : public ScriptedAI
             return;
         }
 
-        DoAddEvent(fallTime, new Trinity::Helpers::Events::GenericEvent(me, [](WorldObject* spark) -> bool
+        DoAddEvent(fallTime, [](WorldObject* spark) -> bool
         {
             SpawnSurgeOfPower(spark->ToUnit());
             return true;
-        }));
+        });
     }
 
     static void SpawnSurgeOfPower(Unit* spark)
