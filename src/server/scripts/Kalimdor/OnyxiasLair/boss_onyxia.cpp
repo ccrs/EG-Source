@@ -15,114 +15,91 @@
  * with this program. If not, see <http://www.gnu.org/licenses/>.
  */
 
-/* ScriptData
-SDName: Boss_Onyxia
-SD%Complete: 95
-SDComment: <Known bugs>
-               Ground visual for Deep Breath effect;
-               Not summoning whelps on phase 3 (lacks info)
-           </Known bugs>
-SDCategory: Onyxia's Lair
-EndScriptData */
-
-#include "ScriptMgr.h"
+#include "onyxias_lair.h"
 #include "CellImpl.h"
+#include "GameObject.h"
 #include "GridNotifiersImpl.h"
 #include "InstanceScript.h"
 #include "MotionMaster.h"
 #include "ObjectAccessor.h"
-#include "onyxias_lair.h"
 #include "ScriptedCreature.h"
+#include "ScriptMgr.h"
+#include "SpellInfo.h"
+#include "TaskScheduler.h"
 #include "TemporarySummon.h"
+#include <array>
 
-enum Yells
+enum OnyxiaMisc
 {
-    // Say
-    SAY_AGGRO                   = 0,
-    SAY_KILL                    = 1,
-    SAY_PHASE_2_TRANS           = 2,
-    SAY_PHASE_3_TRANS           = 3,
-    // Emote
-    EMOTE_BREATH                = 4
+    SAY_AGGRO = 0,
+    SAY_KILL,
+    SAY_PHASE_2_TRANS,
+    SAY_PHASE_3_TRANS,
+    EMOTE_BREATH,
+
+    SPELL_WING_BUFFET = 18500,
+    SPELL_FLAME_BREATH = 18435,
+    SPELL_CLEAVE = 68868,
+    SPELL_TAIL_SWEEP = 68867,
+    SPELL_FIREBALL = 18392,
+    SPELL_BELLOWING_ROAR = 18431,
+    SPELL_BREATH_NORTH_TO_SOUTH = 17086,
+    SPELL_BREATH_SOUTH_TO_NORTH = 18351,
+    SPELL_BREATH_EAST_TO_WEST = 18576,
+    SPELL_BREATH_WEST_TO_EAST = 18609,
+    SPELL_BREATH_SE_TO_NW = 18564,
+    SPELL_BREATH_NW_TO_SE = 18584,
+    SPELL_BREATH_SW_TO_NE = 18596,
+    SPELL_BREATH_NE_TO_SW = 18617,
+
+    SPELL_VISUAL_DEEP_BREATH = 4919,
+    SPELL_VISUAL_DEEP_BREATH_CHAIN = 4880,
+
+    NPC_LAIRGUARD = 36561,
+
+    ACHIEV_TIMED_START_EVENT = 6601,
+
+    POINT_LIFTOFF = 8,
+    POINT_TAKEOFF,
+    POINT_LAND,
+    POINT_TURN_AROUND,
+
+    GROUP_GROUND = 1,
+    GROUP_AIR
 };
 
-enum Spells
+struct OnyxiaAirPoint
 {
-    // Phase 1 spells
-    SPELL_WING_BUFFET           = 18500,
-    SPELL_FLAME_BREATH          = 18435,
-    SPELL_CLEAVE                = 68868,
-    SPELL_TAIL_SWEEP            = 68867,
-
-    // Phase 2 spells
-    SPELL_DEEP_BREATH           = 23461,
-    SPELL_FIREBALL              = 18392,
-
-    //Not much choise about these. We have to make own defintion on the direction/start-end point
-    SPELL_BREATH_NORTH_TO_SOUTH = 17086,                    // 20x in "array"
-    SPELL_BREATH_SOUTH_TO_NORTH = 18351,                    // 11x in "array"
-
-    SPELL_BREATH_EAST_TO_WEST   = 18576,                    // 7x in "array"
-    SPELL_BREATH_WEST_TO_EAST   = 18609,                    // 7x in "array"
-
-    SPELL_BREATH_SE_TO_NW       = 18564,                    // 12x in "array"
-    SPELL_BREATH_NW_TO_SE       = 18584,                    // 12x in "array"
-    SPELL_BREATH_SW_TO_NE       = 18596,                    // 12x in "array"
-    SPELL_BREATH_NE_TO_SW       = 18617,                    // 12x in "array"
-
-    //SPELL_BREATH                = 21131,                  // 8x in "array", different initial cast than the other arrays
-
-    // Phase 3 spells
-    SPELL_BELLOWING_ROAR         = 18431
+    Position Destination;
+    uint32 BreathSpell;
 };
 
-enum Events
+static std::array<OnyxiaAirPoint, 8> const AirPoints =
 {
-    EVENT_BELLOWING_ROAR = 1,
-    EVENT_FLAME_BREATH   = 2,
-    EVENT_TAIL_SWEEP     = 3,
-    EVENT_CLEAVE         = 4,
-    EVENT_WING_BUFFET    = 5,
-    EVENT_DEEP_BREATH    = 6,
-    EVENT_MOVEMENT       = 7,
-    EVENT_FIREBALL       = 8,
-    EVENT_LAIR_GUARD     = 9,
-    EVENT_WHELP_SPAWN    = 10
+    {
+        { { -33.5561f, -182.682f, -56.9457f }, SPELL_BREATH_WEST_TO_EAST },
+        { { -31.4963f, -250.123f, -55.1278f }, SPELL_BREATH_EAST_TO_WEST },
+        { { 6.8951f, -180.246f, -55.896f }, SPELL_BREATH_NW_TO_SE },
+        { { 10.2191f, -247.912f, -55.896f }, SPELL_BREATH_NE_TO_SW },
+        { { -63.5156f, -240.096f, -55.477f }, SPELL_BREATH_SE_TO_NW },
+        { { -58.2509f, -189.020f, -55.790f }, SPELL_BREATH_SW_TO_NE },
+        { { -65.8444f, -213.809f, -55.2985f }, SPELL_BREATH_SOUTH_TO_NORTH },
+        { { 22.8763f, -217.152f, -55.0548f }, SPELL_BREATH_NORTH_TO_SOUTH }
+    }
 };
 
-struct OnyxMove
+static std::array<Position, 2> const WhelpSpawnPositions =
 {
-    uint8 LocId;
-    uint8 LocIdEnd;
-    uint32 SpellId;
-    float fX, fY, fZ;
+    {
+        { -30.127f, -254.463f, -89.440f },
+        { -30.817f, -177.106f, -89.258f }
+    }
 };
 
-static OnyxMove MoveData[8]=
-{
-    {0, 1, SPELL_BREATH_WEST_TO_EAST,   -33.5561f, -182.682f, -56.9457f}, //west
-    {1, 0, SPELL_BREATH_EAST_TO_WEST,   -31.4963f, -250.123f, -55.1278f}, //east
-    {2, 4, SPELL_BREATH_NW_TO_SE,         6.8951f, -180.246f, -55.896f}, //north-west
-    {3, 5, SPELL_BREATH_NE_TO_SW,        10.2191f, -247.912f, -55.896f}, //north-east
-    {4, 2, SPELL_BREATH_SE_TO_NW,       -63.5156f, -240.096f, -55.477f}, //south-east
-    {5, 3, SPELL_BREATH_SW_TO_NE,       -58.2509f, -189.020f, -55.790f}, //south-west
-    {6, 7, SPELL_BREATH_SOUTH_TO_NORTH, -65.8444f, -213.809f, -55.2985f}, //south
-    {7, 6, SPELL_BREATH_NORTH_TO_SOUTH,  22.8763f, -217.152f, -55.0548f}, //north
-};
-
-Position const MiddleRoomLocation = {-23.6155f, -215.357f, -55.7344f, 0.0f};
-
-Position const Phase2Location = {-80.924f, -214.299f, -82.942f, 0.0f};
-Position const Phase2Floating = { -80.924f, -214.299f, -57.942f, 0.0f };
-
-Position const SpawnLocations[3]=
-{
-    //Whelps
-    {-30.127f, -254.463f, -89.440f, 0.0f},
-    {-30.817f, -177.106f, -89.258f, 0.0f},
-    //Lair Guard
-    {-145.950f, -212.831f, -68.659f, 0.0f}
-};
+static Position const MiddleRoomPosition(-23.6155f, -215.357f, -55.7344f);
+static Position const Phase2Position(-80.924f, -214.299f, -82.942f);
+static Position const Phase2FloatingPosition(-80.924f, -214.299f, -57.942f);
+static Position const LairGuardSpawnPosition(-145.950f, -212.831f, -68.659f);
 
 struct boss_onyxia : public BossAI
 {
@@ -133,24 +110,20 @@ struct boss_onyxia : public BossAI
 
     void Initialize()
     {
-        Phase = PHASE_START;
-        MovePoint = urand(0, 5);
-        PointData = GetMoveData();
-        SummonWhelpCount = 0;
-        tankGUID.Clear();
-        IsMoving = false;
+        _tankGuid.Clear();
+        _phase = PHASE_START;
+        _airPoint = urand(0, 5);
+        _whelpCount = 0;
+        _isMoving = false;
     }
 
     void Reset() override
     {
         Initialize();
-
-        if (!IsCombatMovementAllowed())
-            SetCombatMovement(true);
-
+        SetCombatMovement(true);
         _Reset();
         me->SetReactState(REACT_AGGRESSIVE);
-        instance->SetData(DATA_ONYXIA_PHASE, Phase);
+        instance->SetData(DATA_ONYXIA_PHASE, _phase);
         instance->DoStopTimedAchievement(ACHIEVEMENT_TIMED_TYPE_EVENT, ACHIEV_TIMED_START_EVENT);
     }
 
@@ -158,30 +131,32 @@ struct boss_onyxia : public BossAI
     {
         BossAI::JustEngagedWith(who);
         Talk(SAY_AGGRO);
-        events.ScheduleEvent(EVENT_FLAME_BREATH, 10s, 20s);
-        events.ScheduleEvent(EVENT_TAIL_SWEEP, 15s, 20s);
-        events.ScheduleEvent(EVENT_CLEAVE, 2s, 5s);
-        events.ScheduleEvent(EVENT_WING_BUFFET, 10s, 20s);
         instance->DoStartTimedAchievement(ACHIEVEMENT_TIMED_TYPE_EVENT, ACHIEV_TIMED_START_EVENT);
     }
 
-    void JustSummoned(Creature* summoned) override
+    void ScheduleTasks() override
     {
-        DoZoneInCombat(summoned);
-        if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0))
-            summoned->AI()->AttackStart(target);
+        ScheduleGroundAbilities(10s, 20s);
+    }
 
-        switch (summoned->GetEntry())
+    void JustSummoned(Creature* summon) override
+    {
+        BossAI::JustSummoned(summon);
+
+        if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0))
+            summon->AI()->AttackStart(target);
+
+        switch (summon->GetEntry())
         {
             case NPC_WHELP:
-                ++SummonWhelpCount;
+                ++_whelpCount;
                 break;
             case NPC_LAIRGUARD:
-                summoned->setActive(true);
-                summoned->SetFarVisible(true);
+                summon->SetFarVisible(true);
+                break;
+            default:
                 break;
         }
-        summons.Summon(summoned);
     }
 
     void KilledUnit(Unit* /*victim*/) override
@@ -189,140 +164,123 @@ struct boss_onyxia : public BossAI
         Talk(SAY_KILL);
     }
 
-    void SpellHit(WorldObject* /*caster*/, SpellInfo const* spellInfo) override
-    {
-        if (spellInfo->Id == SPELL_BREATH_EAST_TO_WEST ||
-            spellInfo->Id == SPELL_BREATH_WEST_TO_EAST ||
-            spellInfo->Id == SPELL_BREATH_SE_TO_NW ||
-            spellInfo->Id == SPELL_BREATH_NW_TO_SE ||
-            spellInfo->Id == SPELL_BREATH_SW_TO_NE ||
-            spellInfo->Id == SPELL_BREATH_NE_TO_SW)
-        {
-            PointData = GetMoveData();
-            MovePoint = PointData->LocIdEnd;
-
-            me->SetSpeedRate(MOVE_FLIGHT, 1.5f);
-            me->GetMotionMaster()->MovePoint(8, MiddleRoomLocation);
-        }
-    }
-
     void MovementInform(uint32 type, uint32 id) override
     {
-        if (type == POINT_MOTION_TYPE)
+        switch (type)
         {
-            switch (id)
-            {
-                case 0:
-                case 1:
-                case 2:
-                case 3:
-                case 4:
-                case 5:
-                case 6:
-                case 7:
-                    me->SetFacingTo(me->GetAbsoluteAngle(MiddleRoomLocation), true);
-                    IsMoving = false;
+            case POINT_MOTION_TYPE:
+                if (id < AirPoints.size())
+                    _isMoving = false;
+                else if (id == POINT_LIFTOFF)
+                    me->SetFacingTo(me->GetOrientation() + float(M_PI), true, POINT_TURN_AROUND);
+                break;
+            case FACE_MOTION_TYPE:
+                if (id != POINT_TURN_AROUND)
                     break;
-                case 8:
-                    PointData = GetMoveData();
-                    if (PointData)
+
+                me->SetCanFly(true);
+                me->SetDisableGravity(true);
+                me->GetMotionMaster()->MoveTakeoff(POINT_TAKEOFF, Phase2FloatingPosition);
+                Talk(SAY_PHASE_2_TRANS);
+                instance->SetData(DATA_ONYXIA_PHASE, _phase);
+                scheduler.Schedule(5s, GROUP_AIR, [this](TaskContext context)
+                {
+                    for (Position const& position : WhelpSpawnPositions)
+                        me->SummonCreature(NPC_WHELP, position, TEMPSUMMON_CORPSE_DESPAWN);
+
+                    if (_whelpCount < RAID_MODE(20, 40))
                     {
-                        me->SetSpeedRate(MOVE_FLIGHT, 1.0f);
-                        me->GetMotionMaster()->MovePoint(PointData->LocId, PointData->fX, PointData->fY, PointData->fZ);
+                        context.Repeat(500ms);
+                        return;
                     }
-                    break;
-                case 9:
+
+                    _whelpCount = 0;
+                    context.Repeat(90s);
+                })
+                .Schedule(15s, GROUP_AIR, [this](TaskContext context)
+                {
+                    me->SummonCreature(NPC_LAIRGUARD, LairGuardSpawnPosition, TEMPSUMMON_CORPSE_DESPAWN);
+                    context.Repeat(30s);
+                })
+                .Schedule(75s, GROUP_AIR, [this](TaskContext context)
+                {
+                    if (_isMoving)
+                    {
+                        context.Repeat(1s);
+                        return;
+                    }
+
+                    if (me->IsNonMeleeSpellCast(false))
+                        me->InterruptNonMeleeSpells(false);
+
+                    Talk(EMOTE_BREATH);
+                    DoCastSelf(AirPoints[_airPoint].BreathSpell);
+                    context.Repeat(75s);
+                })
+                .Schedule(10s, GROUP_AIR, [this](TaskContext context)
+                {
+                    if (_isMoving)
+                    {
+                        context.Repeat(500ms);
+                        return;
+                    }
+
+                    _airPoint = (_airPoint + urand(1, AirPoints.size() - 1)) % AirPoints.size();
+                    MoveToAirPoint();
+                    _isMoving = true;
+                    context.Repeat(25s);
+                })
+                .Schedule(18s, GROUP_AIR, [this](TaskContext context)
+                {
+                    if (_isMoving)
+                    {
+                        context.Repeat(1s);
+                        return;
+                    }
+
+                    if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0, 0.0f, true))
+                        DoCast(target, SPELL_FIREBALL);
+                    context.Repeat(8s);
+                });
+                break;
+            case EFFECT_MOTION_TYPE:
+                if (id == POINT_TAKEOFF)
+                    MoveToAirPoint();
+                else if (id == POINT_LAND)
+                {
                     me->SetCanFly(false);
                     me->SetDisableGravity(false);
                     me->SetReactState(REACT_AGGRESSIVE);
-                    // tank selection based on phase one. If tank is not there i take nearest one
-                    if (Unit* tank = ObjectAccessor::GetUnit(*me, tankGUID))
+                    if (Unit* tank = ObjectAccessor::GetUnit(*me, _tankGuid))
                         me->GetMotionMaster()->MoveChase(tank);
-                    else if (Unit* newtarget = SelectTarget(SelectTargetMethod::MinDistance, 0))
-                        me->GetMotionMaster()->MoveChase(newtarget);
-                    events.ScheduleEvent(EVENT_BELLOWING_ROAR, 5s);
-                    events.ScheduleEvent(EVENT_FLAME_BREATH, 10s, 20s);
-                    events.ScheduleEvent(EVENT_TAIL_SWEEP, 15s, 20s);
-                    events.ScheduleEvent(EVENT_CLEAVE, 2s, 5s);
-                    events.ScheduleEvent(EVENT_WING_BUFFET, 15s, 30s);
-                    break;
-                case 10:
-                    me->SetFacingTo(me->GetOrientation() + float(M_PI), true, 12);
-                    break;
-                default:
-                    break;
-            }
-        }
-        else if (type == EFFECT_MOTION_TYPE)
-        {
-            if (id == 11)
-            {
-                if (PointData)
-                    me->GetMotionMaster()->MovePoint(PointData->LocId, PointData->fX, PointData->fY, PointData->fZ);
-            }
-        }
-        else if (type == FACE_MOTION_TYPE)
-        {
-            if (id == 12)
-            {
-                me->SetCanFly(true);
-                me->SetDisableGravity(true);
-                me->GetMotionMaster()->MoveTakeoff(11, Phase2Floating);
-                me->SetSpeedRate(MOVE_FLIGHT, 1.0f);
-                Talk(SAY_PHASE_2_TRANS);
-                instance->SetData(DATA_ONYXIA_PHASE, Phase);
-                events.ScheduleEvent(EVENT_WHELP_SPAWN, 5s);
-                events.ScheduleEvent(EVENT_LAIR_GUARD, 15s);
-                events.ScheduleEvent(EVENT_DEEP_BREATH, 75s);
-                events.ScheduleEvent(EVENT_MOVEMENT, 10s);
-                events.ScheduleEvent(EVENT_FIREBALL, 18s);
-            }
+                    else if (Unit* target = SelectTarget(SelectTargetMethod::MinDistance, 0))
+                        me->GetMotionMaster()->MoveChase(target);
+
+                    ScheduleGroundAbilities(15s, 30s);
+                    scheduler.Schedule(5s, GROUP_GROUND, [this](TaskContext context)
+                    {
+                        DoCastSelf(SPELL_BELLOWING_ROAR);
+                        GameObject* floor = nullptr;
+                        Trinity::GameObjectInRangeCheck check(me->GetPositionX(), me->GetPositionY(), me->GetPositionZ(), 15.0f);
+                        Trinity::GameObjectLastSearcher<Trinity::GameObjectInRangeCheck> searcher(me, floor, check);
+                        Cell::VisitGridObjects(me, searcher, 30.0f);
+                        if (floor)
+                            instance->SetGuidData(DATA_FLOOR_ERUPTION_GUID, floor->GetGUID());
+                        context.Repeat(30s);
+                    });
+                }
+                break;
+            default:
+                break;
         }
     }
 
     void SpellHitTarget(WorldObject* target, SpellInfo const* spellInfo) override
     {
-        //Workaround - Couldn't find a way to group this spells (All Eruption)
-        if (((spellInfo->Id >= 17086 && spellInfo->Id <= 17095) ||
-            (spellInfo->Id == 17097) ||
-            (spellInfo->Id >= 18351 && spellInfo->Id <= 18361) ||
-            (spellInfo->Id >= 18564 && spellInfo->Id <= 18576) ||
-            (spellInfo->Id >= 18578 && spellInfo->Id <= 18607) ||
-            (spellInfo->Id == 18609) ||
-            (spellInfo->Id >= 18611 && spellInfo->Id <= 18628) ||
-            (spellInfo->Id >= 21132 && spellInfo->Id <= 21133) ||
-            (spellInfo->Id >= 21135 && spellInfo->Id <= 21139) ||
-            (spellInfo->Id >= 22191 && spellInfo->Id <= 22202) ||
-            (spellInfo->Id >= 22267 && spellInfo->Id <= 22268)) &&
-            (target->GetTypeId() == TYPEID_PLAYER))
-        {
-            instance->SetData(DATA_SHE_DEEP_BREATH_MORE, FAIL);
-        }
-    }
+        if (target->GetTypeId() != TYPEID_PLAYER || (spellInfo->SpellVisual[0] != SPELL_VISUAL_DEEP_BREATH && spellInfo->SpellVisual[0] != SPELL_VISUAL_DEEP_BREATH_CHAIN))
+            return;
 
-    OnyxMove* GetMoveData()
-    {
-        uint8 MaxCount = sizeof(MoveData) / sizeof(OnyxMove);
-
-        for (uint8 i = 0; i < MaxCount; ++i)
-        {
-            if (MoveData[i].LocId == MovePoint)
-                return &MoveData[i];
-        }
-
-        return nullptr;
-    }
-
-    void SetNextRandomPoint()
-    {
-        uint8 MaxCount = sizeof(MoveData) / sizeof(OnyxMove);
-
-        uint8 iTemp = urand(0, MaxCount - 1);
-
-        if (iTemp >= MovePoint)
-            ++iTemp;
-
-        MovePoint = iTemp;
+        instance->SetData(DATA_SHE_DEEP_BREATH_MORE, FAIL);
     }
 
     void UpdateAI(uint32 diff) override
@@ -330,168 +288,74 @@ struct boss_onyxia : public BossAI
         if (!UpdateVictim())
             return;
 
-        //Common to PHASE_START && PHASE_END
-        if (Phase == PHASE_START || Phase == PHASE_END)
+        if (_phase == PHASE_START && HealthBelowPct(65))
         {
-            //Specific to PHASE_START || PHASE_END
-            if (Phase == PHASE_START)
-            {
-                if (HealthBelowPct(65))
-                {
-                    if (Unit* target = me->GetVictim())
-                        tankGUID = target->GetGUID();
-                    SetCombatMovement(false);
-                    Phase = PHASE_BREATH;
-                    me->SetReactState(REACT_PASSIVE);
-                    me->AttackStop();
-                    me->GetMotionMaster()->MovePoint(10, Phase2Location);
-                    return;
-                }
-            }
-
-            events.Update(diff);
-
-            if (me->HasUnitState(UNIT_STATE_CASTING))
-                return;
-
-            while (uint32 eventId = events.ExecuteEvent())
-            {
-                switch (eventId)
-                {
-                    case EVENT_BELLOWING_ROAR: // Phase PHASE_END
-                    {
-                        DoCastVictim(SPELL_BELLOWING_ROAR);
-                        // Eruption
-                        GameObject* Floor = nullptr;
-                        Trinity::GameObjectInRangeCheck check(me->GetPositionX(), me->GetPositionY(), me->GetPositionZ(), 15);
-                        Trinity::GameObjectLastSearcher<Trinity::GameObjectInRangeCheck> searcher(me, Floor, check);
-                        Cell::VisitGridObjects(me, searcher, 30.0f);
-                        if (Floor)
-                            instance->SetGuidData(DATA_FLOOR_ERUPTION_GUID, Floor->GetGUID());
-                        events.ScheduleEvent(EVENT_BELLOWING_ROAR, 30s);
-                        break;
-                    }
-                    case EVENT_FLAME_BREATH:   // Phase PHASE_START and PHASE_END
-                        DoCastVictim(SPELL_FLAME_BREATH);
-                        events.ScheduleEvent(EVENT_FLAME_BREATH, 10s, 20s);
-                        break;
-                    case EVENT_TAIL_SWEEP:     // Phase PHASE_START and PHASE_END
-                        DoCastAOE(SPELL_TAIL_SWEEP);
-                        events.ScheduleEvent(EVENT_TAIL_SWEEP, 15s, 20s);
-                        break;
-                    case EVENT_CLEAVE:         // Phase PHASE_START and PHASE_END
-                        DoCastVictim(SPELL_CLEAVE);
-                        events.ScheduleEvent(EVENT_CLEAVE, 2s, 5s);
-                        break;
-                    case EVENT_WING_BUFFET:    // Phase PHASE_START and PHASE_END
-                        DoCastVictim(SPELL_WING_BUFFET);
-                        events.ScheduleEvent(EVENT_WING_BUFFET, 15s, 30s);
-                        break;
-                    default:
-                        break;
-                }
-
-                if (me->HasUnitState(UNIT_STATE_CASTING))
-                    return;
-            }
-            DoMeleeAttackIfReady();
+            if (Unit* victim = me->GetVictim())
+                _tankGuid = victim->GetGUID();
+            _phase = PHASE_BREATH;
+            SetCombatMovement(false);
+            me->SetReactState(REACT_PASSIVE);
+            me->AttackStop();
+            scheduler.CancelGroup(GROUP_GROUND);
+            me->GetMotionMaster()->MovePoint(POINT_LIFTOFF, Phase2Position);
+            return;
         }
-        else
+
+        if (_phase == PHASE_BREATH && HealthBelowPct(40))
         {
-            if (HealthBelowPct(40))
-            {
-                Phase = PHASE_END;
-                instance->SetData(DATA_ONYXIA_PHASE, PHASE_END);
-                Talk(SAY_PHASE_3_TRANS);
-                SetCombatMovement(true);
-                IsMoving = false;
-                Position const pos = me->GetHomePosition();
-                me->GetMotionMaster()->MovePoint(9, pos.GetPositionX(), pos.GetPositionY(), pos.GetPositionZ() + 12.0f);
-                events.ScheduleEvent(EVENT_BELLOWING_ROAR, 30s);
-                return;
-            }
-
-            events.Update(diff);
-
-            if (me->HasUnitState(UNIT_STATE_CASTING))
-                return;
-
-            while (uint32 eventId = events.ExecuteEvent())
-            {
-                switch (eventId)
-                {
-                    case EVENT_DEEP_BREATH:      // Phase PHASE_BREATH
-                        if (!IsMoving)
-                        {
-                            if (me->IsNonMeleeSpellCast(false))
-                                me->InterruptNonMeleeSpells(false);
-
-                            Talk(EMOTE_BREATH);
-                            if (PointData) /// @todo: In what cases is this null? What should we do?
-                                DoCast(me, PointData->SpellId);
-                            events.ScheduleEvent(EVENT_DEEP_BREATH, 75s);
-                        }
-                        else
-                            events.ScheduleEvent(EVENT_DEEP_BREATH, 1s);
-                        break;
-                    case EVENT_MOVEMENT:         // Phase PHASE_BREATH
-                        if (!IsMoving && !me->HasUnitState(UNIT_STATE_CASTING))
-                        {
-                            SetNextRandomPoint();
-                            PointData = GetMoveData();
-
-                            if (!PointData)
-                                return;
-
-                            me->GetMotionMaster()->MovePoint(PointData->LocId, PointData->fX, PointData->fY, PointData->fZ);
-                            IsMoving = true;
-                            events.ScheduleEvent(EVENT_MOVEMENT, 25s);
-                        }
-                        else
-                            events.ScheduleEvent(EVENT_MOVEMENT, 500ms);
-                        break;
-                    case EVENT_FIREBALL:         // Phase PHASE_BREATH
-                        if (!IsMoving)
-                        {
-                            if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0, 0.0f, true))
-                                DoCast(target, SPELL_FIREBALL);
-                            events.ScheduleEvent(EVENT_FIREBALL, 8s);
-                        }
-                        else
-                            events.ScheduleEvent(EVENT_FIREBALL, 1s);
-                        break;
-                    case EVENT_LAIR_GUARD:       // Phase PHASE_BREATH
-                        me->SummonCreature(NPC_LAIRGUARD, SpawnLocations[2], TEMPSUMMON_CORPSE_DESPAWN);
-                        events.ScheduleEvent(EVENT_LAIR_GUARD, 30s);
-                        break;
-                    case EVENT_WHELP_SPAWN:      // Phase PHASE_BREATH
-                        me->SummonCreature(NPC_WHELP, SpawnLocations[0], TEMPSUMMON_CORPSE_DESPAWN);
-                        me->SummonCreature(NPC_WHELP, SpawnLocations[1], TEMPSUMMON_CORPSE_DESPAWN);
-                        if (SummonWhelpCount >= RAID_MODE(20, 40))
-                        {
-                            SummonWhelpCount = 0;
-                            events.ScheduleEvent(EVENT_WHELP_SPAWN, 90s);
-                        }
-                        else
-                            events.ScheduleEvent(EVENT_WHELP_SPAWN, 500ms);
-                        break;
-                    default:
-                        break;
-                }
-
-                if (me->HasUnitState(UNIT_STATE_CASTING))
-                    return;
-            }
+            _phase = PHASE_END;
+            instance->SetData(DATA_ONYXIA_PHASE, _phase);
+            Talk(SAY_PHASE_3_TRANS);
+            SetCombatMovement(true);
+            _isMoving = false;
+            scheduler.CancelGroup(GROUP_AIR);
+            me->GetMotionMaster()->MoveLand(POINT_LAND, me->GetHomePosition());
+            return;
         }
+
+        scheduler.Update(diff, [this]
+        {
+            if (_phase != PHASE_BREATH)
+                DoMeleeAttackIfReady();
+        });
     }
 
-    private:
-        OnyxMove* PointData;
-        uint8 Phase;
-        uint8 MovePoint;
-        uint8 SummonWhelpCount;
-        ObjectGuid tankGUID;
-        bool IsMoving;
+private:
+    void ScheduleGroundAbilities(Seconds wingBuffetMin, Seconds wingBuffetMax)
+    {
+        scheduler.Schedule(10s, 20s, GROUP_GROUND, [this](TaskContext context)
+        {
+            DoCastVictim(SPELL_FLAME_BREATH);
+            context.Repeat(10s, 20s);
+        })
+        .Schedule(15s, 20s, GROUP_GROUND, [this](TaskContext context)
+        {
+            DoCastAOE(SPELL_TAIL_SWEEP);
+            context.Repeat(15s, 20s);
+        })
+        .Schedule(2s, 5s, GROUP_GROUND, [this](TaskContext context)
+        {
+            DoCastVictim(SPELL_CLEAVE);
+            context.Repeat(2s, 5s);
+        })
+        .Schedule(wingBuffetMin, wingBuffetMax, GROUP_GROUND, [this](TaskContext context)
+        {
+            DoCastVictim(SPELL_WING_BUFFET);
+            context.Repeat(15s, 30s);
+        });
+    }
+
+    void MoveToAirPoint()
+    {
+        Position const& destination = AirPoints[_airPoint].Destination;
+        me->GetMotionMaster()->MovePoint(_airPoint, { .Destination = destination, .FinalOrientation = destination.GetAbsoluteAngle(MiddleRoomPosition) });
+    }
+
+    ObjectGuid _tankGuid;
+    uint8 _phase;
+    uint8 _airPoint;
+    uint8 _whelpCount;
+    bool _isMoving;
 };
 
 void AddSC_boss_onyxia()
