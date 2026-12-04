@@ -35,26 +35,8 @@ class at_nethekurse_exit : public AreaTriggerScript
         bool OnTrigger(Player* player, AreaTriggerEntry const*) override
         {
             if (InstanceScript* is = player->GetInstanceScript())
-            {
                 if (is->instance->IsHeroic())
-                {
-                    Creature* executioner = nullptr;
-
-                    is->instance->LoadGrid(Executioner.GetPositionX(), Executioner.GetPositionY());
-                    if (Creature* kargath = ObjectAccessor::GetCreature(*player, is->GetGuidData(NPC_KARGATH_BLADEFIST)))
-                    {
-                        if (is->GetGuidData(NPC_SHATTERED_EXECUTIONER).IsEmpty())
-                        {
-                            executioner = kargath->SummonCreature(NPC_SHATTERED_EXECUTIONER, Executioner);
-                            kargath->AI()->DoAction(ACTION_EXECUTIONER_TAUNT);
-                        }
-                    }
-
-                    if (executioner)
-                        for (uint8 i = 0; i < VictimCount; ++i)
-                            executioner->SummonCreature(executionerVictims[i](is->GetData(DATA_TEAM_IN_INSTANCE)), executionerVictims[i].GetPos());
-                }
-            }
+                    is->SetData(DATA_SHATTERED_EXECUTIONER, IN_PROGRESS);
 
             return false;
         }

@@ -23,6 +23,7 @@ SDCategory: Hellfire Citadel, Shattered Halls
 EndScriptData */
 
 #include "ScriptMgr.h"
+#include "GameTime.h"
 #include "InstanceScript.h"
 #include "Map.h"
 #include "Player.h"
@@ -69,6 +70,8 @@ class instance_shattered_halls : public InstanceMapScript
                 executionTimer = 0;
                 executed = 0;
                 _team = 0;
+                _executionerState = NOT_STARTED;
+                _restoreExecutioner = false;
             }
 
             void OnPlayerEnter(Player* player) override
@@ -80,7 +83,7 @@ class instance_shattered_halls : public InstanceMapScript
 
                 player->CastSpell(player, SPELL_REMOVE_KARGATH_EXECUTIONER, true);
 
-                if (!executionTimer || executionerGUID.IsEmpty())
+                if (!executionTimer)
                     return;
 
                 switch (executed)
@@ -124,10 +127,7 @@ class instance_shattered_halls : public InstanceMapScript
                             creature->UpdateEntry(NPC_DRISELLA);
                         break;
                     case NPC_SHATTERED_EXECUTIONER:
-                        executionTimer = 55 * MINUTE * IN_MILLISECONDS;
-                        DoCastSpellOnPlayers(SPELL_KARGATH_EXECUTIONER_1);
                         executionerGUID = creature->GetGUID();
-                        SaveToDB();
                         break;
                     case NPC_CAPTAIN_ALINA:
                     case NPC_CAPTAIN_BONESHATTER:
@@ -144,10 +144,54 @@ class instance_shattered_halls : public InstanceMapScript
                 }
             }
 
+            void OnCreatureRemove(Creature* creature) override
+            {
+                InstanceScript::OnCreatureRemove(creature);
+
+                if (creature->GetEntry() == NPC_SHATTERED_EXECUTIONER && _executionerState == IN_PROGRESS)
+                    _restoreExecutioner = true;
+            }
+
             void OnUnitDeath(Unit* unit) override
             {
-                if (unit->GetEntry() == NPC_BLOOD_GUARD_PORUNG)
-                    SetBossState(DATA_PORUNG, DONE);
+                switch (unit->GetEntry())
+                {
+                    case NPC_BLOOD_GUARD_PORUNG:
+                        SetBossState(DATA_PORUNG, DONE);
+                        break;
+                    case NPC_SHATTERED_EXECUTIONER:
+                        _executionerState = DONE;
+                        executionTimer = 0;
+                        DoCastSpellOnPlayers(SPELL_REMOVE_KARGATH_EXECUTIONER);
+                        SaveToDB();
+                        break;
+                    default:
+                        break;
+                }
+            }
+
+            void SetData(uint32 type, uint32 data) override
+            {
+                if (type != DATA_SHATTERED_EXECUTIONER || data != IN_PROGRESS || _executionerState != NOT_STARTED)
+                    return;
+
+                _executionerState = IN_PROGRESS;
+                executionTimer = 55 * MINUTE * IN_MILLISECONDS;
+                DoCastSpellOnPlayers(SPELL_KARGATH_EXECUTIONER_1);
+                instance->LoadGrid(Executioner.GetPositionX(), Executioner.GetPositionY());
+                SummonExecutioner();
+
+                if (Creature* kargath = instance->GetCreature(kargathGUID))
+                    kargath->AI()->DoAction(ACTION_EXECUTIONER_TAUNT);
+
+                SaveToDB();
+            }
+
+            void SummonExecutioner()
+            {
+                if (TempSummon* executioner = instance->SummonCreature(NPC_SHATTERED_EXECUTIONER, Executioner))
+                    for (uint8 i = executed; i < VictimCount; ++i)
+                        executioner->SummonCreature(executionerVictims[i](_team), executionerVictims[i].GetPos());
             }
 
             bool SetBossState(uint32 type, EncounterState state) override
@@ -157,14 +201,6 @@ class instance_shattered_halls : public InstanceMapScript
 
                 switch (type)
                 {
-                    case DATA_SHATTERED_EXECUTIONER:
-                        if (state == DONE)
-                        {
-                            DoCastSpellOnPlayers(SPELL_REMOVE_KARGATH_EXECUTIONER);
-                            executionTimer = 0;
-                            SaveToDB();
-                        }
-                        break;
                     case DATA_KARGATH:
                         if (Creature* executioner = instance->GetCreature(executionerGUID))
                             executioner->AI()->Reset(); // trigger removal of IMMUNE_TO_PC flag
@@ -198,7 +234,8 @@ class instance_shattered_halls : public InstanceMapScript
                     return;
 
                 data << uint32(executed) << ' '
-                    << executionTimer << ' ';
+                    << uint32(executionTimer ? GameTime::GetGameTime() + executionTimer / IN_MILLISECONDS : 0) << ' '
+                    << uint32(_executionerState) << ' ';
             }
 
             void ReadSaveDataMore(std::istringstream& data) override
@@ -209,30 +246,29 @@ class instance_shattered_halls : public InstanceMapScript
                 uint32 readbuff;
                 data >> readbuff;
                 executed = uint8(readbuff);
+                uint32 executionEnd;
+                data >> executionEnd;
                 data >> readbuff;
+                _executionerState = EncounterState(readbuff);
+
+                time_t const now = GameTime::GetGameTime();
+                if (_executionerState != IN_PROGRESS)
+                    executionTimer = 0;
+                else if (time_t(executionEnd) > now)
+                    executionTimer = uint32(executionEnd - now) * IN_MILLISECONDS;
+                else if (executionEnd)
+                    executionTimer = 1;
+
+                if (_executionerState == NOT_STARTED)
+                    executed = 0;
 
                 if (executed > VictimCount)
                 {
                     executed = VictimCount;
                     executionTimer = 0;
-                    return;
                 }
 
-                if (!readbuff)
-                    return;
-
-                Creature* executioner = nullptr;
-
-                instance->LoadGrid(Executioner.GetPositionX(), Executioner.GetPositionY());
-                if (Creature* kargath = instance->GetCreature(kargathGUID))
-                    if (executionerGUID.IsEmpty())
-                        executioner = kargath->SummonCreature(NPC_SHATTERED_EXECUTIONER, Executioner);
-
-                if (executioner)
-                    for (uint8 i = executed; i < VictimCount; ++i)
-                        executioner->SummonCreature(executionerVictims[i](GetData(DATA_TEAM_IN_INSTANCE)), executionerVictims[i].GetPos());
-
-                executionTimer = readbuff;
+                _restoreExecutioner = _executionerState == IN_PROGRESS;
             }
 
             uint32 GetData(uint32 type) const override
@@ -250,6 +286,12 @@ class instance_shattered_halls : public InstanceMapScript
 
             void Update(uint32 diff) override
             {
+                if (_restoreExecutioner && instance->IsGridLoaded(Executioner))
+                {
+                    _restoreExecutioner = false;
+                    SummonExecutioner();
+                }
+
                 if (!executionTimer)
                     return;
 
@@ -288,6 +330,8 @@ class instance_shattered_halls : public InstanceMapScript
             uint8 executed;
             uint32 executionTimer;
             uint32 _team;
+            EncounterState _executionerState;
+            bool _restoreExecutioner;
         };
 };
 
