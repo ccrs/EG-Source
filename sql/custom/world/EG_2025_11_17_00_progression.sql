@@ -2,28 +2,46 @@
 DELETE FROM `disables` WHERE (`sourceType` = 2) AND (`entry` IN (249,603,624,631,632,649,650,658,668,724));
 DELETE FROM `disables` WHERE (`sourceType` = 8) AND (`entry` IN (249,603,624,631,632,649,650,658,668,724));
 INSERT INTO `disables` (`sourceType`, `entry`, `flags`, `params_0`, `params_1`, `comment`) VALUES
-(2, 249, 3, '', '', "Onyxia\'s Lair"),
 (2, 631, 15, '', '', 'Icecrown Citadel'),
 (2, 632, 3, '', '', 'The Forge of Souls'),
-(2, 649, 15, '', '', 'Trial of the Crusader'),
 (2, 658, 3, '', '', 'Pit of Saron'),
 (2, 668, 3, '', '', 'Halls of Reflection'),
 (2, 724, 15, '', '', 'Ruby Sanctum'),
-(8, 249, 3, '', '', "Onyxia\'s Lair"),
 (8, 631, 15, '', '', 'Icecrown Citadel'),
 (8, 632, 3, '', '', 'The Forge of Souls'),
-(8, 649, 15, '', '', 'Trial of the Crusader'),
 (8, 658, 3, '', '', 'Pit of Saron'),
 (8, 668, 3, '', '', 'Halls of Reflection'),
 (8, 724, 15, '', '', 'Ruby Sanctum');
 
--- Koralon (Trial of the Crusader phase) and Toravon (Icecrown Citadel phase)
-DELETE FROM `instance_spawn_groups` WHERE `instanceMapId` = 624 AND `spawnGroupId` IN (30,31);
+-- Toravon (Icecrown Citadel phase)
+DELETE FROM `instance_spawn_groups` WHERE `instanceMapId` = 624 AND `spawnGroupId` = 31;
+
+-- Koralon (Trial of the Crusader phase)
+DELETE FROM `instance_spawn_groups` WHERE `instanceMapId` = 624 AND `spawnGroupId` = 30;
+INSERT INTO `instance_spawn_groups` (`instanceMapId`, `bossStateId`, `bossStates`, `spawnGroupId`, `flags`) VALUES
+(624, 2, 23, 30, 1);
 
 DELETE FROM `disables` WHERE (`sourceType` = 1) AND (`entry` IN (24585,24586,24587,24588,24589,24590));
 INSERT INTO `disables` (`sourceType`, `entry`, `flags`, `params_0`, `params_1`, `comment`) VALUES
-(1, 24589, 0, '', '', 'Lord Jaraxxus Must Die!'),
 (1, 24590, 0, '', '', 'Lord Marrowgar Must Die!');
+
+-- Only the weeklies of open raids are in the pool, a disabled weekly picked by the pool leaves the week without one
+DELETE FROM `quest_pool_members` WHERE `questId` IN (24579,24580,24581,24582,24583,24584,24585,24586,24587,24588,24589,24590);
+DELETE FROM `quest_pool_template` WHERE `poolId` = 5678;
+INSERT INTO `quest_pool_template` (`poolId`, `numActive`, `description`) VALUES
+(5678, 1, 'Raiding weeklies');
+INSERT INTO `quest_pool_members` (`questId`, `poolId`, `poolIndex`, `description`) VALUES
+(24584, 5678, 0, 'Malygos Must Die!'),
+(24585, 5678, 1, 'Flame Leviathan Must Die!'),
+(24586, 5678, 2, 'Razorscale Must Die!'),
+(24587, 5678, 3, 'Ignis the Furnace Master Must Die!'),
+(24588, 5678, 4, 'XT-002 Deconstructor Must Die!'),
+(24589, 5678, 5, 'Lord Jaraxxus Must Die!'),
+(24579, 5678, 6, 'Sartharion Must Die!'),
+(24580, 5678, 7, 'Anub Rekhan Must Die!'),
+(24581, 5678, 8, 'Noth the Plaguebringer Must Die!'),
+(24582, 5678, 9, 'Instructor Razuvious Must Die!'),
+(24583, 5678, 10, 'Patchwerk Must Die!');
 
 -- 24579	Sartharion Must Die!
 -- 24580	Anub'Rekhan Must Die!
@@ -35,27 +53,28 @@ INSERT INTO `disables` (`sourceType`, `entry`, `flags`, `params_0`, `params_1`, 
 -- 24586	Razorscale Must Die!
 -- 24587	Ignis the Furnace Master Must Die!
 -- 24588	XT-002 Deconstructor Must Die!
-UPDATE `quest_template` SET `RewardItem1` = 45624, `RewardItem2` = 40753 WHERE `ID` IN (24579,24580,24581,24582,24583,24584,24585,24586,24587,24588);
+-- 24589	Lord Jaraxxus Must Die!
+UPDATE `quest_template` SET `RewardItem1` = 47241, `RewardItem2` = 45624 WHERE `ID` IN (24579,24580,24581,24582,24583,24584,24585,24586,24587,24588,24589);
 
 -- Daily
-UPDATE `quest_template` SET `RewardItem1` = 45624 WHERE (`ID` = 24788);
-UPDATE `quest_template` SET `RewardItem1` = 40753 WHERE (`ID` = 24789);
-UPDATE `quest_template` SET `RewardItem1` = 40753 WHERE (`ID` = 24790);
+UPDATE `quest_template` SET `RewardItem1` = 47241 WHERE (`ID` = 24788);
+UPDATE `quest_template` SET `RewardItem1` = 45624 WHERE (`ID` = 24789);
+UPDATE `quest_template` SET `RewardItem1` = 45624 WHERE (`ID` = 24790);
 
 -- Proof of Demise:
-UPDATE `quest_template` SET `RewardItem1` = 40753 WHERE (`ID` = 14199);
-UPDATE `quest_template` SET `RewardItem1` = 40753 WHERE (`ID` = 13256);
-UPDATE `quest_template` SET `RewardItem1` = 40753 WHERE (`ID` = 13255);
-UPDATE `quest_template` SET `RewardItem1` = 40753 WHERE (`ID` = 13254);
-UPDATE `quest_template` SET `RewardItem1` = 40753 WHERE (`ID` = 13253);
-UPDATE `quest_template` SET `RewardItem1` = 40753 WHERE (`ID` = 13252);
-UPDATE `quest_template` SET `RewardItem1` = 40753 WHERE (`ID` = 13251);
-UPDATE `quest_template` SET `RewardItem1` = 40753 WHERE (`ID` = 13250);
-UPDATE `quest_template` SET `RewardItem1` = 40753 WHERE (`ID` = 13249);
-UPDATE `quest_template` SET `RewardItem1` = 40753 WHERE (`ID` = 13248);
-UPDATE `quest_template` SET `RewardItem1` = 40753 WHERE (`ID` = 13247);
-UPDATE `quest_template` SET `RewardItem1` = 40753 WHERE (`ID` = 13246);
-UPDATE `quest_template` SET `RewardItem1` = 40753 WHERE (`ID` = 13245);
+UPDATE `quest_template` SET `RewardItem1` = 47241 WHERE (`ID` = 14199);
+UPDATE `quest_template` SET `RewardItem1` = 47241 WHERE (`ID` = 13256);
+UPDATE `quest_template` SET `RewardItem1` = 47241 WHERE (`ID` = 13255);
+UPDATE `quest_template` SET `RewardItem1` = 47241 WHERE (`ID` = 13254);
+UPDATE `quest_template` SET `RewardItem1` = 47241 WHERE (`ID` = 13253);
+UPDATE `quest_template` SET `RewardItem1` = 47241 WHERE (`ID` = 13252);
+UPDATE `quest_template` SET `RewardItem1` = 47241 WHERE (`ID` = 13251);
+UPDATE `quest_template` SET `RewardItem1` = 47241 WHERE (`ID` = 13250);
+UPDATE `quest_template` SET `RewardItem1` = 47241 WHERE (`ID` = 13249);
+UPDATE `quest_template` SET `RewardItem1` = 47241 WHERE (`ID` = 13248);
+UPDATE `quest_template` SET `RewardItem1` = 47241 WHERE (`ID` = 13247);
+UPDATE `quest_template` SET `RewardItem1` = 47241 WHERE (`ID` = 13246);
+UPDATE `quest_template` SET `RewardItem1` = 47241 WHERE (`ID` = 13245);
 
 -- Only one Proof of Demise daily is offered per day
 DELETE FROM `quest_pool_members` WHERE `questId` IN (13245,13246,13247,13248,13249,13250,13251,13252,13253,13254,13255,13256,14199);
@@ -134,13 +153,13 @@ INSERT INTO `creature_questender` (`id`, `quest`) VALUES
 (20735, 24590);
 
 -- Timear Foresees
-UPDATE `quest_template` SET `RewardItem1` = 40753 WHERE (`ID` = 13244);
-UPDATE `quest_template` SET `RewardItem1` = 40753 WHERE (`ID` = 13243);
-UPDATE `quest_template` SET `RewardItem1` = 40753 WHERE (`ID` = 13241);
-UPDATE `quest_template` SET `RewardItem1` = 40753 WHERE (`ID` = 13240);
+UPDATE `quest_template` SET `RewardItem1` = 45624 WHERE (`ID` = 13244);
+UPDATE `quest_template` SET `RewardItem1` = 45624 WHERE (`ID` = 13243);
+UPDATE `quest_template` SET `RewardItem1` = 45624 WHERE (`ID` = 13241);
+UPDATE `quest_template` SET `RewardItem1` = 45624 WHERE (`ID` = 13240);
 
 -- Normal encounters
-UPDATE `creature_loot_template` SET `item` = 40753 WHERE `item` = 47241 AND `entry` IN (
+UPDATE `creature_loot_template` SET `item` = 45624 WHERE `item` IN (40753, 47241) AND `entry` IN (
 15956, -- Anub'Rekhan
 31125, -- Archavon the Stone Watcher
 29932, -- Eck the Ferocious
@@ -163,7 +182,7 @@ UPDATE `creature_loot_template` SET `item` = 40753 WHERE `item` = 47241 AND `ent
 30449); -- Vesperon
 
 -- Heroic encounters
-UPDATE `creature_loot_template` SET `item` = 40753 WHERE `item` = 47241 AND `entry` IN (
+UPDATE `creature_loot_template` SET `item` = 45624 WHERE `item` IN (40753, 47241) AND `entry` IN (
 31463, -- Amanitar (1)
 30529, -- Anomalus (1)
 31610, -- Anub'arak (1)
@@ -199,7 +218,6 @@ UPDATE `creature_loot_template` SET `item` = 40753 WHERE `item` = 47241 AND `ent
 30540, -- Keristrasza (1)
 31349, -- King Dred (1)
 30788, -- King Ymiron (1)
-35360, -- Koralon the Flame Watcher (1)
 31612, -- Krik'thir the Gatewatcher (1)
 31381, -- Krystallus (1)
 31509, -- Lavanthor (1)
@@ -226,7 +244,6 @@ UPDATE `creature_loot_template` SET `item` = 40753 WHERE `item` = 47241 AND `ent
 31370, -- Slad'ran (1)
 30810, -- Svala Sorrowgrave (1)
 29448, -- Thaddius (1)
-35490, -- The Black Knight (1)
 31360, -- The Prophet Tharon'ja (1)
 31362, -- Trollgore (1)
 31559, -- Varos Cloudstrider (1)
@@ -234,23 +251,29 @@ UPDATE `creature_loot_template` SET `item` = 40753 WHERE `item` = 47241 AND `ent
 31536, -- Volkhan (1)
 31511, -- Xevozz (1)
 31512); -- Zuramat the Obliterator (1)
-UPDATE `item_loot_template` SET `item` = 40753 WHERE `item` = 47241 AND `entry` IN (
+UPDATE `item_loot_template` SET `item` = 45624 WHERE `item` IN (40753, 47241) AND `entry` IN (
 43346, -- Large Satchel of Spoils
 43347); -- Satchel of Spoils
-UPDATE `gameobject_loot_template` SET `item` = 40753 WHERE `item` = 47241 AND `entry` IN (
+UPDATE `gameobject_loot_template` SET `item` = 45624 WHERE `item` IN (40753, 47241) AND `entry` IN (
 26094, -- Alexstrasza's Gift
 26097, -- Alexstrasza's Gift
 24524, -- Cache of Eregos
-27414, -- Champion's Cache (1)
-27417, -- Confessor's Cache (1)
-27416, -- Eadric's Cache (1)
 25192, -- Four Horsemen Chest
 25193, -- Four Horsemen Chest
 24589, -- Dark Runed Chest
 26260); -- Tribunal Chest
-UPDATE `item_loot_template` SET `item` = 45624 WHERE `item` = 49426 AND `entry` IN (
+UPDATE `item_loot_template` SET `item` = 47241 WHERE `item` IN (45624, 49426) AND `entry` IN (
 54535, -- Keg-Shaped Treasure Chest
 54536); -- Satchel of Chilled Goods
+
+-- Trial of the Crusader phase encounters
+UPDATE `creature_loot_template` SET `item` = 47241 WHERE `item` = 40753 AND `entry` IN (
+35360, -- Koralon the Flame Watcher (1)
+35490); -- The Black Knight (1)
+UPDATE `gameobject_loot_template` SET `item` = 47241 WHERE `item` = 40753 AND `entry` IN (
+27414, -- Champion's Cache (1)
+27417, -- Confessor's Cache (1)
+27416); -- Eadric's Cache (1)
 
 -- Ulduar encounters
 UPDATE `creature_loot_template` SET `item` = 45624 WHERE `item` = 47241 AND `entry` IN (
@@ -369,8 +392,57 @@ INSERT INTO `npc_vendor` (`entry`, `slot`, `item`, `maxcount`, `incrtime`, `Exte
 (32172, 0, 47730, 0, 0, 2685, 0),
 (32172, 0, 47731, 0, 0, 2685, 0),
 (32172, 0, 47732, 0, 0, 2685, 0),
-(32172, 0, 47733, 0, 0, 2685, 0);
+(32172, 0, 47733, 0, 0, 2685, 0),
+(32172, 0, 48954, 0, 0, 2702, 0),
+(32172, 0, 48955, 0, 0, 2703, 0),
+(32172, 0, 48956, 0, 0, 2704, 0),
+(32172, 0, 48957, 0, 0, 2705, 0);
 
--- Wintergrasp quartermasters: only Naxxramas and Ulduar phase goods, the Trial of the Crusader (226/232) and Icecrown Citadel (245/251) goods are removed
+-- Wintergrasp quartermasters: Trial of the Crusader phase goods (226/232)
 DELETE FROM `npc_vendor` WHERE `entry` IN (32294, 32296) AND `item` IN (48974, 48975, 48976, 48977, 48978, 48979, 48980, 48981, 48982, 48983, 48987, 48988, 48990, 48991, 48992, 48993, 48994, 48997, 48998, 48999, 49000);
+INSERT INTO `npc_vendor` (`entry`, `slot`, `item`, `maxcount`, `incrtime`, `ExtendedCost`, `VerifiedBuild`) VALUES
+(32294, 0, 48974, 0, 0, 2577, 0),
+(32294, 0, 48975, 0, 0, 2577, 0),
+(32294, 0, 48976, 0, 0, 2577, 0),
+(32294, 0, 48977, 0, 0, 2577, 0),
+(32294, 0, 48978, 0, 0, 2577, 0),
+(32294, 0, 48979, 0, 0, 2577, 0),
+(32294, 0, 48980, 0, 0, 2577, 0),
+(32294, 0, 48981, 0, 0, 2577, 0),
+(32294, 0, 48982, 0, 0, 2577, 0),
+(32294, 0, 48983, 0, 0, 2579, 0),
+(32294, 0, 48987, 0, 0, 2579, 0),
+(32294, 0, 48988, 0, 0, 2579, 0),
+(32294, 0, 48990, 0, 0, 2579, 0),
+(32294, 0, 48991, 0, 0, 2579, 0),
+(32294, 0, 48992, 0, 0, 2579, 0),
+(32294, 0, 48993, 0, 0, 2579, 0),
+(32294, 0, 48994, 0, 0, 2579, 0),
+(32294, 0, 48997, 0, 0, 2579, 0),
+(32294, 0, 48998, 0, 0, 2579, 0),
+(32294, 0, 48999, 0, 0, 2577, 0),
+(32294, 0, 49000, 0, 0, 2577, 0),
+(32296, 0, 48974, 0, 0, 2577, 0),
+(32296, 0, 48975, 0, 0, 2577, 0),
+(32296, 0, 48976, 0, 0, 2577, 0),
+(32296, 0, 48977, 0, 0, 2577, 0),
+(32296, 0, 48978, 0, 0, 2577, 0),
+(32296, 0, 48979, 0, 0, 2577, 0),
+(32296, 0, 48980, 0, 0, 2577, 0),
+(32296, 0, 48981, 0, 0, 2577, 0),
+(32296, 0, 48982, 0, 0, 2577, 0),
+(32296, 0, 48983, 0, 0, 2579, 0),
+(32296, 0, 48987, 0, 0, 2579, 0),
+(32296, 0, 48988, 0, 0, 2579, 0),
+(32296, 0, 48990, 0, 0, 2579, 0),
+(32296, 0, 48991, 0, 0, 2579, 0),
+(32296, 0, 48992, 0, 0, 2579, 0),
+(32296, 0, 48993, 0, 0, 2579, 0),
+(32296, 0, 48994, 0, 0, 2579, 0),
+(32296, 0, 48997, 0, 0, 2579, 0),
+(32296, 0, 48998, 0, 0, 2579, 0),
+(32296, 0, 48999, 0, 0, 2577, 0),
+(32296, 0, 49000, 0, 0, 2577, 0);
+
+-- Wintergrasp quartermasters: Icecrown Citadel phase goods (245/251)
 DELETE FROM `npc_vendor` WHERE `entry` IN (39172, 39173);
