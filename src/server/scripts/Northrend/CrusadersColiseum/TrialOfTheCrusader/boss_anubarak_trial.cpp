@@ -22,7 +22,6 @@
 #include "InstanceScript.h"
 #include "Map.h"
 #include "MotionMaster.h"
-#include "MoveSpline.h"
 #include "ObjectAccessor.h"
 #include "Player.h"
 #include "ScriptedCreature.h"
@@ -521,7 +520,7 @@ struct npc_frost_sphere : public ScriptedAI
     void JustDied(Unit* /*killer*/) override
     {
         me->SetUnitFlag(UNIT_FLAG_UNINTERACTIBLE);
-        DoAddEvent(Milliseconds(me->movespline->Finalized() ? 100 : me->movespline->Duration() + 100), new Trinity::Helpers::Events::GenericEvent(me, [this](WorldObject* /*owner*/)
+        DoAddEvent(me->GetDeathFallTime() + 100ms, new Trinity::Helpers::Events::GenericEvent(me, [this](WorldObject* /*owner*/)
         {
             DoCastSelf(SPELL_PERMAFROST_PERIODIC, true);
             DoCastSelf(SPELL_PERMAFROST, true);

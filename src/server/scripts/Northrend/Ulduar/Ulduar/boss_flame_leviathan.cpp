@@ -27,7 +27,6 @@
 #include "GridNotifiersImpl.h"
 #include "InstanceScript.h"
 #include "MotionMaster.h"
-#include "MovementTypedefs.h"
 #include "ObjectAccessor.h"
 #include "PassiveAI.h"
 #include "ScriptedEscortAI.h"
@@ -901,18 +900,16 @@ struct npc_mechanolift : public PassiveAI
     {
         DoCastAOE(SPELL_LIQUID_PYRITE_DRIP, true);
 
-        float groundZ = me->GetFloorZ();
-        float heightDiff = me->GetPositionZ() - groundZ;
-        Position landing(me->GetPositionX(), me->GetPositionY(), groundZ, me->GetOrientation());
+        Position landing(me->GetPositionX(), me->GetPositionY(), me->GetFloorZ(), me->GetOrientation());
         ObjectGuid containerGuid = _containerGuid;
+        Milliseconds const fallTime = me->GetDeathFallTime();
 
-        if (heightDiff <= 0.5f)
+        if (fallTime == 0ms)
         {
             FireDrop(me, containerGuid, landing);
             return;
         }
 
-        Milliseconds fallTime = std::chrono::round<Milliseconds>(std::chrono::duration<float>(Movement::computeFallTime(heightDiff, false)));
         me->m_Events.AddEventAtOffset(new Trinity::Helpers::Events::GenericEvent(me, [containerGuid, landing](WorldObject* o)
         {
             if (Unit* mecha = o->ToUnit())

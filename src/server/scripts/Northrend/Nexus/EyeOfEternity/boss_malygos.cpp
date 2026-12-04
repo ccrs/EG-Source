@@ -31,7 +31,6 @@ Script Data End */
 #include "InstanceScript.h"
 #include "Map.h"
 #include "MotionMaster.h"
-#include "MovementTypedefs.h"
 #include "ObjectAccessor.h"
 #include "Player.h"
 #include "ScriptedCreature.h"
@@ -1142,15 +1141,14 @@ struct npc_power_spark : public ScriptedAI
 
     void JustDied(Unit* /*killer*/) override
     {
-        float heightDiff = me->GetPositionZ() - me->GetFloorZ();
-        if (heightDiff <= 0.5f)
+        Milliseconds const fallTime = me->GetDeathFallTime();
+        if (fallTime == 0ms)
         {
             SpawnSurgeOfPower(me);
             return;
         }
 
-        Milliseconds duration = std::chrono::round<Milliseconds>(std::chrono::duration<float>(Movement::computeFallTime(heightDiff, false)));
-        DoAddEvent(duration, new Trinity::Helpers::Events::GenericEvent(me, [](WorldObject* spark) -> bool
+        DoAddEvent(fallTime, new Trinity::Helpers::Events::GenericEvent(me, [](WorldObject* spark) -> bool
         {
             SpawnSurgeOfPower(spark->ToUnit());
             return true;

@@ -1560,6 +1560,14 @@ void Unit::ExitVehicleHandling(Vehicle* vehicle, Position const& pos, UnitVehicl
     }
 }
 
+Milliseconds Unit::GetDeathFallTime() const
+{
+    if (IsAlive() || movespline->Finalized() || !movespline->isFalling())
+        return 0ms;
+
+    return Milliseconds(movespline->Duration() - movespline->timePassed());
+}
+
 void Unit::HandleCharmLinkedAuras(Unit const* charmer, bool apply)
 {
     std::vector<std::pair<AuraApplication*, AuraEffect*>> linkedEffects;
