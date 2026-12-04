@@ -29,6 +29,7 @@
 enum OnyxiasLairInstanceMisc
 {
     SPELL_ERUPTION = 17731,
+    SPELL_SUMMON_ONYXIA_WHELP = 17646,
 
     GO_WHELP_SPAWNER = 176510,
 
@@ -64,6 +65,21 @@ class instance_onyxias_lair : public InstanceMapScript
                 LoadObjectData(OnyxiasLairCreatures, nullptr);
             }
 
+            void OnCreatureCreate(Creature* creature) override
+            {
+                InstanceScript::OnCreatureCreate(creature);
+
+                if (creature->GetEntry() != NPC_WHELP || !creature->IsSummon() || !creature->ToTempSummon()->GetSummonerGUID().IsGameObject())
+                    return;
+
+                _hatchedWhelps.insert(creature->GetGUID());
+                _scheduler.Async([this, whelpGuid = creature->GetGUID()]
+                {
+                    if (Creature* whelp = instance->GetCreature(whelpGuid))
+                        whelp->AI()->DoZoneInCombat();
+                });
+            }
+
             void OnGameObjectCreate(GameObject* go) override
             {
                 InstanceScript::OnGameObjectCreate(go);
@@ -77,12 +93,12 @@ class instance_onyxias_lair : public InstanceMapScript
                 if (go->GetEntry() != GO_WHELP_SPAWNER)
                     return;
 
-                if (Creature* whelp = go->SummonCreature(NPC_WHELP, go->GetPosition(), TEMPSUMMON_CORPSE_DESPAWN))
+                ++_manyWhelpsCounter;
+                _scheduler.Async([this, spawnerGuid = go->GetGUID()]
                 {
-                    whelp->AI()->DoZoneInCombat();
-                    _hatchedWhelps.insert(whelp->GetGUID());
-                    ++_manyWhelpsCounter;
-                }
+                    if (GameObject* spawner = instance->GetGameObject(spawnerGuid))
+                        spawner->CastSpell(nullptr, SPELL_SUMMON_ONYXIA_WHELP);
+                });
             }
 
             void OnGameObjectRemove(GameObject* go) override

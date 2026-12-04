@@ -42,6 +42,7 @@ enum OnyxiaMisc
     SPELL_TAIL_SWEEP = 68867,
     SPELL_FIREBALL = 18392,
     SPELL_BELLOWING_ROAR = 18431,
+    SPELL_SUMMON_LAIR_GUARD = 68968,
     SPELL_BREATH_NORTH_TO_SOUTH = 17086,
     SPELL_BREATH_SOUTH_TO_NORTH = 18351,
     SPELL_BREATH_EAST_TO_WEST = 18576,
@@ -55,6 +56,7 @@ enum OnyxiaMisc
     SPELL_VISUAL_DEEP_BREATH_CHAIN = 4880,
 
     NPC_LAIRGUARD = 36561,
+    NPC_WORLD_TRIGGER = 22515,
 
     ACHIEV_TIMED_START_EVENT = 6601,
 
@@ -98,7 +100,7 @@ static std::array<Position, 2> const WhelpSpawnPositions =
 static Position const MiddleRoomPosition(-23.6155f, -215.357f, -55.7344f);
 static Position const Phase2Position(-80.924f, -214.299f, -82.942f);
 static Position const Phase2FloatingPosition(-80.924f, -214.299f, -57.942f);
-static Position const LairGuardSpawnPosition(-145.950f, -212.831f, -68.659f);
+static Position const LairGuardTriggerPosition(-145.950f, -212.831f, -68.659f);
 
 struct boss_onyxia : public BossAI
 {
@@ -110,6 +112,7 @@ struct boss_onyxia : public BossAI
     void Initialize()
     {
         _tankGuid.Clear();
+        _lairGuardTriggerGuid.Clear();
         _phase = PHASE_START;
         _airPoint = urand(0, 5);
         _whelpCount = 0;
@@ -140,6 +143,12 @@ struct boss_onyxia : public BossAI
 
     void JustSummoned(Creature* summon) override
     {
+        if (summon->GetEntry() == NPC_WORLD_TRIGGER)
+        {
+            summons.Summon(summon);
+            return;
+        }
+
         BossAI::JustSummoned(summon);
 
         if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0))
@@ -182,6 +191,8 @@ struct boss_onyxia : public BossAI
                 me->GetMotionMaster()->MoveTakeoff(POINT_TAKEOFF, Phase2FloatingPosition);
                 Talk(SAY_PHASE_2_TRANS);
                 instance->SetData(DATA_ONYXIA_PHASE, _phase);
+                if (Creature* trigger = me->SummonCreature(NPC_WORLD_TRIGGER, LairGuardTriggerPosition, TEMPSUMMON_MANUAL_DESPAWN))
+                    _lairGuardTriggerGuid = trigger->GetGUID();
                 scheduler.Schedule(5s, GROUP_AIR, [this](TaskContext context)
                 {
                     for (Position const& position : WhelpSpawnPositions)
@@ -198,7 +209,8 @@ struct boss_onyxia : public BossAI
                 })
                 .Schedule(15s, GROUP_AIR, [this](TaskContext context)
                 {
-                    me->SummonCreature(NPC_LAIRGUARD, LairGuardSpawnPosition, TEMPSUMMON_CORPSE_DESPAWN);
+                    if (Creature* trigger = ObjectAccessor::GetCreature(*me, _lairGuardTriggerGuid))
+                        trigger->CastSpell(trigger, SPELL_SUMMON_LAIR_GUARD, CastSpellExtraArgs(true).SetOriginalCaster(me->GetGUID()));
                     context.Repeat(30s);
                 })
                 .Schedule(75s, GROUP_AIR, [this](TaskContext context)
@@ -345,6 +357,7 @@ private:
     }
 
     ObjectGuid _tankGuid;
+    ObjectGuid _lairGuardTriggerGuid;
     uint8 _phase;
     uint8 _airPoint;
     uint8 _whelpCount;
