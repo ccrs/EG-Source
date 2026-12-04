@@ -17,10 +17,12 @@
 
 #include "onyxias_lair.h"
 #include "AreaBoundary.h"
+#include "CreatureAI.h"
 #include "GameObject.h"
 #include "GameTime.h"
 #include "InstanceScript.h"
 #include "Map.h"
+#include "MapUtils.h"
 #include "ScriptMgr.h"
 #include "TaskScheduler.h"
 #include "TemporarySummon.h"
@@ -36,7 +38,9 @@ enum OnyxiasLairInstanceMisc
     CRITERIA_MANY_WHELPS_10_PLAYER = 12565,
     CRITERIA_MANY_WHELPS_25_PLAYER = 12568,
     CRITERIA_DEEP_BREATH_10_PLAYER = 12566,
-    CRITERIA_DEEP_BREATH_25_PLAYER = 12569
+    CRITERIA_DEEP_BREATH_25_PLAYER = 12569,
+
+    GROUP_MANY_WHELPS = 1
 };
 
 static BossBoundaryData const OnyxiasLairBoundaries =
@@ -120,6 +124,8 @@ class instance_onyxias_lair : public InstanceMapScript
                 switch (state)
                 {
                     case IN_PROGRESS:
+                        _scheduler.CancelGroup(GROUP_MANY_WHELPS);
+                        _manyWhelpsHandleIt = false;
                         _sheDeepBreathMore = true;
                         break;
                     case NOT_STARTED:
@@ -138,13 +144,9 @@ class instance_onyxias_lair : public InstanceMapScript
             {
                 switch (type)
                 {
-                    case DATA_ONYXIA_PHASE:
-                        if (data != PHASE_BREATH)
-                            break;
-
-                        _manyWhelpsHandleIt = false;
+                    case DATA_ONYXIA_LIFTOFF:
                         _manyWhelpsCounter = 0;
-                        _scheduler.Schedule(10s, [this](TaskContext /*context*/)
+                        _scheduler.Schedule(10s, GROUP_MANY_WHELPS, [this](TaskContext /*context*/)
                         {
                             _manyWhelpsHandleIt = _manyWhelpsCounter >= 50;
                         });
@@ -160,19 +162,13 @@ class instance_onyxias_lair : public InstanceMapScript
 
             void SetGuidData(uint32 type, ObjectGuid data) override
             {
-                if (type != DATA_LAVA_FISSURE)
-                    return;
-
-                std::map<ObjectGuid, uint32>::iterator itr = _lavaFissureReadyTimes.find(data);
-                if (itr == _lavaFissureReadyTimes.end() || itr->second > GameTime::GetGameTimeMS())
-                    return;
-
+                uint32* readyTime = Trinity::Containers::MapGetValuePtr(_lavaFissureReadyTimes, data);
                 GameObject const* hitFissure = instance->GetGameObject(data);
-                if (!hitFissure)
+                if ((type != DATA_LAVA_FISSURE_ROAR && type != DATA_LAVA_FISSURE_ERUPTION) || !readyTime || *readyTime > GameTime::GetGameTimeMS() || !hitFissure)
                     return;
 
-                itr->second = GameTime::GetGameTimeMS() + hitFissure->GetGOInfo()->trap.cooldown * IN_MILLISECONDS;
-                _scheduler.Async([this, data]
+                *readyTime = GameTime::GetGameTimeMS() + hitFissure->GetGOInfo()->trap.cooldown * IN_MILLISECONDS;
+                _scheduler.Schedule(type == DATA_LAVA_FISSURE_ERUPTION ? 1s : 0s, [this, data](TaskContext /*context*/)
                 {
                     GameObject* fissure = instance->GetGameObject(data);
                     Creature* onyxia = GetCreature(DATA_ONYXIA);
