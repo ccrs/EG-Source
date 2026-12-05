@@ -185,7 +185,7 @@ bool AuctionBotBuyer::RollBuyChance(BuyerItemInfo const* ahInfo, Item const* ite
 
         // If there are more than 5 items on AH of this entry, try weigh in the average buyout price
         if (ahInfo->BuyItemCount > 5)
-            chance *= 1.f / std::sqrt(itemBuyPrice / avgBuyPrice);
+            chance *= std::min(1.f, std::sqrt(avgBuyPrice / itemBuyPrice)); // EG
     }
 
     // Add config weigh in for quality
@@ -217,7 +217,7 @@ bool AuctionBotBuyer::RollBidChance(BuyerItemInfo const* ahInfo, Item const* ite
 
         // If there are more than 5 items on AH of this entry, try weigh in the average bid price
         if (ahInfo->BidItemCount >= 5)
-            chance *= 1.f / std::sqrt(itemBidPrice / avgBidPrice);
+            chance *= std::min(1.f, std::sqrt(avgBidPrice / itemBidPrice)); // EG
     }
 
     // If a player has bidded on item, have fifth of normal chance
