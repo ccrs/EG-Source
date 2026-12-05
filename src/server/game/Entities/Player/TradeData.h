@@ -19,6 +19,7 @@
 #define TradeData_h__
 
 #include "ObjectGuid.h"
+#include <array>
 
 enum TradeSlots
 {
@@ -61,6 +62,9 @@ public:
     bool IsInAcceptProcess() const { return _acceptProccess; }
     void SetInAcceptProcess(bool state) { _acceptProccess = state; }
 
+    uint32 GetOriginalItemEntry(TradeSlots slot) const { return _originalItemEntries[slot]; } // EG
+    void SetOriginalItemEntry(TradeSlots slot, uint32 entry) { _originalItemEntries[slot] = entry; }
+
 private:
     void Update(bool for_trader = true) const;
 
@@ -76,6 +80,7 @@ private:
     ObjectGuid _spellCastItem;                         // applied spell cast by item use
 
     ObjectGuid _items[TRADE_SLOT_COUNT];               // traded items from _player side including non-traded slot
+    std::array<uint32, TRADE_SLOT_TRADED_COUNT> _originalItemEntries = { }; // EG
 };
 
 #endif // TradeData_h__

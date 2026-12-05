@@ -27,7 +27,9 @@
 #include <vector>
 
 class Group;
+class Item;
 class Player;
+class TradeData;
 class Unit;
 class WorldObject;
 struct AchievementEntry;
@@ -49,6 +51,10 @@ namespace EG
     TC_GAME_API std::set<uint32> const& GetRealmFirstRetiredOrigins();
 
     TC_GAME_API bool CanEarnRealmFirst(Player const* player, AchievementEntry const* achievement);
+
+    TC_GAME_API void ConvertTradeItems(Item* items[], TradeData* trade, Player const* receiver);
+    TC_GAME_API uint32 GetFactionItemId(uint32 itemId, Player const* player);
+    TC_GAME_API void RestoreTradeItems(Item* items[], TradeData const* trade);
 
     constexpr std::chrono::year HolidayPackedDateMaxYear{ 2031 };
 
