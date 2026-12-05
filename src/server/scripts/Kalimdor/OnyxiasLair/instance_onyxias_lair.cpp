@@ -17,7 +17,6 @@
 
 #include "onyxias_lair.h"
 #include "AreaBoundary.h"
-#include "CreatureAI.h"
 #include "GameObject.h"
 #include "GameTime.h"
 #include "InstanceScript.h"
@@ -39,7 +38,8 @@ enum OnyxiasLairInstanceMisc
     CRITERIA_DEEP_BREATH_10_PLAYER = 12566,
     CRITERIA_DEEP_BREATH_25_PLAYER = 12569,
 
-    GROUP_MANY_WHELPS = 1
+    GROUP_MANY_WHELPS = 1,
+    GROUP_ERUPTION
 };
 
 static BossBoundaryData const OnyxiasLairBoundaries =
@@ -76,11 +76,6 @@ class instance_onyxias_lair : public InstanceMapScript
                     return;
 
                 _hatchedWhelps.insert(creature->GetGUID());
-                _scheduler.Async([this, whelpGuid = creature->GetGUID()]
-                {
-                    if (Creature* whelp = instance->GetCreature(whelpGuid))
-                        whelp->AI()->DoZoneInCombat();
-                });
             }
 
             void OnGameObjectCreate(GameObject* go) override
@@ -97,6 +92,7 @@ class instance_onyxias_lair : public InstanceMapScript
                     return;
 
                 ++_manyWhelpsCounter;
+                _whelpSpawners.insert(go->GetGUID());
                 _scheduler.Async([this, spawnerGuid = go->GetGUID()]
                 {
                     if (GameObject* spawner = instance->GetGameObject(spawnerGuid))
@@ -110,6 +106,8 @@ class instance_onyxias_lair : public InstanceMapScript
 
                 if (IsLavaFissure(go))
                     _lavaFissureReadyTimes.erase(go->GetGUID());
+                else if (go->GetEntry() == GO_WHELP_SPAWNER)
+                    _whelpSpawners.erase(go->GetGUID());
             }
 
             bool SetBossState(uint32 type, EncounterState state) override
@@ -128,10 +126,18 @@ class instance_onyxias_lair : public InstanceMapScript
                         _sheDeepBreathMore = true;
                         break;
                     case NOT_STARTED:
+                        _scheduler.CancelGroup(GROUP_ERUPTION);
+                        for (ObjectGuid const& spawnerGuid : _whelpSpawners)
+                            if (GameObject* spawner = instance->GetGameObject(spawnerGuid))
+                                spawner->DespawnOrUnsummon();
+                        _whelpSpawners.clear();
                         for (ObjectGuid const& whelpGuid : _hatchedWhelps)
                             if (Creature* whelp = instance->GetCreature(whelpGuid))
                                 whelp->DespawnOrUnsummon();
                         _hatchedWhelps.clear();
+                        break;
+                    case DONE:
+                        _scheduler.CancelGroup(GROUP_ERUPTION);
                         break;
                     default:
                         break;
@@ -167,15 +173,14 @@ class instance_onyxias_lair : public InstanceMapScript
                     return;
 
                 *readyTime = GameTime::GetGameTimeMS() + hitFissure->GetGOInfo()->trap.cooldown * IN_MILLISECONDS;
-                _scheduler.Schedule(type == DATA_LAVA_FISSURE_ERUPTION ? 1s : 0s, [this, data](TaskContext /*context*/)
+                _scheduler.Schedule(type == DATA_LAVA_FISSURE_ERUPTION ? 1s : 0s, GROUP_ERUPTION, [this, data](TaskContext /*context*/)
                 {
                     GameObject* fissure = instance->GetGameObject(data);
-                    Creature* onyxia = GetCreature(DATA_ONYXIA);
-                    if (!fissure || !onyxia)
+                    if (!fissure)
                         return;
 
                     fissure->SendCustomAnim(fissure->GetGoAnimProgress());
-                    fissure->Use(onyxia);
+                    fissure->CastSpell(fissure, SPELL_ERUPTION, CastSpellExtraArgs().SetOriginalCaster(GetObjectGuid(DATA_ONYXIA)));
                 });
             }
 
@@ -208,6 +213,7 @@ class instance_onyxias_lair : public InstanceMapScript
             TaskScheduler _scheduler;
             std::map<ObjectGuid, uint32> _lavaFissureReadyTimes;
             GuidSet _hatchedWhelps;
+            GuidSet _whelpSpawners;
             uint32 _manyWhelpsCounter;
             bool _manyWhelpsHandleIt;
             bool _sheDeepBreathMore;

@@ -197,8 +197,6 @@ struct boss_onyxia : public BossAI
                 break;
             case NPC_WHELP:
             {
-                DoZoneInCombat(summon);
-
                 auto rookery = std::find_if(RookeryPositions.begin(), RookeryPositions.end(), [summon](Position const& position)
                 {
                     return summon->GetExactDist(position) < 1.0f;
@@ -284,7 +282,7 @@ struct boss_onyxia : public BossAI
                         if (_landingPending && context.GetRepeatCounter())
                         {
                             _phase = PHASE_END;
-                            scheduler.CancelGroup(GROUP_AIR);
+                            context.CancelGroup(GROUP_AIR);
                             _summonScheduler.CancelGroup(GROUP_LAIR_GUARD);
                             Talk(SAY_PHASE_3_TRANS);
                             ResetThreatList();
@@ -447,10 +445,7 @@ class EG_spell_onyxia_disturb_lava_fissure : public SpellScript
 
     void FilterFissures(std::list<WorldObject*>& targets)
     {
-        WorldObject* caster = GetCaster();
-        if (!caster)
-            caster = GetGObjCaster();
-
+        WorldObject* caster = GetSpell()->GetCaster();
         targets.remove_if([caster, radius = GetSpellInfo()->GetEffect(EFFECT_1).CalcRadius(caster)](WorldObject const* target)
         {
             return caster->GetExactDist(target) > radius;
@@ -497,10 +492,27 @@ class EG_spell_onyxia_deep_breath : public SpellScript
     }
 };
 
+// 15750 - Rookery Whelp Spawn-in Spell
+class EG_spell_rookery_whelp_spawn_in : public SpellScript
+{
+    PrepareSpellScript(EG_spell_rookery_whelp_spawn_in);
+
+    void ClearNonAttackable()
+    {
+        GetCaster()->RemoveUnitFlag(UNIT_FLAG_NON_ATTACKABLE);
+    }
+
+    void Register() override
+    {
+        AfterCast += SpellCastFn(EG_spell_rookery_whelp_spawn_in::ClearNonAttackable);
+    }
+};
+
 void AddSC_boss_onyxia()
 {
     RegisterOnyxiasLairCreatureAI(boss_onyxia);
     RegisterSpellScriptWithArgs(EG_spell_onyxia_disturb_lava_fissure, "EG_spell_onyxia_bellowing_roar", DATA_LAVA_FISSURE_ROAR);
     RegisterSpellScriptWithArgs(EG_spell_onyxia_disturb_lava_fissure, "EG_spell_onyxia_eruption", DATA_LAVA_FISSURE_ERUPTION);
     RegisterSpellScript(EG_spell_onyxia_deep_breath);
+    RegisterSpellScript(EG_spell_rookery_whelp_spawn_in);
 }
