@@ -3401,6 +3401,12 @@ class spell_item_soul_preserver : public AuraScript
         });
     }
 
+    bool CheckProc(ProcEventInfo& eventInfo)
+    {
+        SpellInfo const* spellInfo = eventInfo.GetSpellInfo();
+        return spellInfo && (spellInfo->HasEffect(SPELL_EFFECT_HEAL) || spellInfo->HasEffect(SPELL_EFFECT_HEAL_PCT) || spellInfo->HasEffect(SPELL_EFFECT_HEAL_MAX_HEALTH) || spellInfo->HasEffect(SPELL_EFFECT_HEAL_MECHANICAL) || spellInfo->HasAura(SPELL_AURA_PERIODIC_HEAL));
+    }
+
     void HandleProc(AuraEffect const* aurEff, ProcEventInfo& eventInfo)
     {
         PreventDefaultAction();
@@ -3428,6 +3434,7 @@ class spell_item_soul_preserver : public AuraScript
 
     void Register() override
     {
+        DoCheckProc += AuraCheckProcFn(spell_item_soul_preserver::CheckProc);
         OnEffectProc += AuraEffectProcFn(spell_item_soul_preserver::HandleProc, EFFECT_0, SPELL_AURA_PROC_TRIGGER_SPELL);
     }
 };
