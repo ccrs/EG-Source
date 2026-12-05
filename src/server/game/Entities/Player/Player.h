@@ -1536,6 +1536,7 @@ class TC_GAME_API Player : public Unit, public GridObject<Player>
         void PossessSpellInitialize();
         void VehicleSpellInitialize();
         void SendRemoveControlBar() const;
+        bool HasPendingCharmUpdate() const; // EG
         bool HasSpell(uint32 spell) const override;
         bool HasActiveSpell(uint32 spell) const;            // show in spellbook
         bool IsSpellFitByClassAndRace(uint32 spell_id) const;

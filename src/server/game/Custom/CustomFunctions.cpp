@@ -1051,6 +1051,11 @@ bool Player::HasCustomFlag(CustomFlagsIndex const i, CustomFlags const f) const
     return false;
 }
 
+bool Player::HasPendingCharmUpdate() const
+{
+    return _changesMask.GetBit(UNIT_FIELD_CHARM);
+}
+
 void Player::SetCustomFlags(CustomFlagsIndex const i, CustomFlags const f)
 {
     uint16 index = i;
