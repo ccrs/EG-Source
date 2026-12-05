@@ -10,8 +10,6 @@ INSERT INTO `smart_scripts` (`entryorguid`, `source_type`, `id`, `link`, `event_
 (11262, 0, 0, 1, 54, 0, 100, 0, 0, 0, 0, 0, 38, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 'Onyxian Whelp - On Just Summoned - Set In Combat With Zone'),
 (11262, 0, 1, 0, 61, 0, 100, 0, 0, 0, 0, 0, 11, 15750, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 'Onyxian Whelp - On Link - Cast \'Rookery Whelp Spawn-in Spell\'');
 
-UPDATE `creature_template` SET `unit_flags` = 2 WHERE `entry` IN (11262, 36566);
-
 DELETE FROM `spell_script_names` WHERE `spell_id` = 15750 AND `ScriptName` = 'EG_spell_rookery_whelp_spawn_in';
 INSERT INTO `spell_script_names` (`spell_id`, `ScriptName`) VALUES
 (15750, 'EG_spell_rookery_whelp_spawn_in');

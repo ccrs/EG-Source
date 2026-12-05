@@ -72,10 +72,12 @@ class instance_onyxias_lair : public InstanceMapScript
             {
                 InstanceScript::OnCreatureCreate(creature);
 
-                if (creature->GetEntry() != NPC_WHELP || !creature->IsSummon() || !creature->ToTempSummon()->GetSummonerGUID().IsGameObject())
+                if (creature->GetEntry() != NPC_WHELP)
                     return;
 
-                _hatchedWhelps.insert(creature->GetGUID());
+                creature->SetUnitFlag(UNIT_FLAG_NON_ATTACKABLE);
+                if (creature->IsSummon() && creature->ToTempSummon()->GetSummonerGUID().IsGameObject())
+                    _hatchedWhelps.insert(creature->GetGUID());
             }
 
             void OnGameObjectCreate(GameObject* go) override
