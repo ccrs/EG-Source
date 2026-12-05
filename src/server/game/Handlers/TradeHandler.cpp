@@ -18,6 +18,7 @@
 #include "WorldSession.h"
 #include "AccountMgr.h"
 #include "Common.h"
+#include "CustomFunctions.h"
 #include "DatabaseEnv.h"
 #include "Item.h"
 #include "Language.h"
@@ -184,6 +185,7 @@ void WorldSession::moveItems(Item* myItems[], Item* hisItems[])
             {
                 if (!traderCanTrade)
                     TC_LOG_ERROR("network", "trader can't store item: {}", myItems[i]->GetGUID().ToString());
+                myItems[i]->SetEntry(_player->GetTradeData()->GetOriginalItemEntry(TradeSlots(i))); // EG
                 if (_player->CanStoreItem(NULL_BAG, NULL_SLOT, playerDst, myItems[i], false) == EQUIP_ERR_OK)
                     _player->MoveItemToInventory(playerDst, myItems[i], true, true);
                 else
@@ -194,6 +196,7 @@ void WorldSession::moveItems(Item* myItems[], Item* hisItems[])
             {
                 if (!playerCanTrade)
                     TC_LOG_ERROR("network", "player can't store item: {}", hisItems[i]->GetGUID().ToString());
+                hisItems[i]->SetEntry(trader->GetTradeData()->GetOriginalItemEntry(TradeSlots(i))); // EG
                 if (trader->CanStoreItem(NULL_BAG, NULL_SLOT, traderDst, hisItems[i], false) == EQUIP_ERR_OK)
                     trader->MoveItemToInventory(traderDst, hisItems[i], true, true);
                 else
@@ -437,6 +440,9 @@ void WorldSession::HandleAcceptTradeOpcode(WorldPacket& /*recvPacket*/)
         info.Status = TRADE_STATUS_TRADE_ACCEPT;
         trader->GetSession()->SendTradeStatus(info);
 
+        EG::ConvertTradeItems(myItems, my_trade, trader); // EG
+        EG::ConvertTradeItems(hisItems, his_trade, _player);
+
         // test if item will fit in each inventory
         TradeStatusInfo myCanCompleteInfo, hisCanCompleteInfo;
         hisCanCompleteInfo.Result = trader->CanStoreItems(myItems, TRADE_SLOT_TRADED_COUNT, &hisCanCompleteInfo.ItemLimitCategoryId);
@@ -447,6 +453,8 @@ void WorldSession::HandleAcceptTradeOpcode(WorldPacket& /*recvPacket*/)
         // in case of missing space report error
         if (myCanCompleteInfo.Result != EQUIP_ERR_OK)
         {
+            EG::RestoreTradeItems(myItems, my_trade); // EG
+            EG::RestoreTradeItems(hisItems, his_trade);
             clearAcceptTradeMode(my_trade, his_trade);
 
             myCanCompleteInfo.Status = TRADE_STATUS_CLOSE_WINDOW;
@@ -461,6 +469,8 @@ void WorldSession::HandleAcceptTradeOpcode(WorldPacket& /*recvPacket*/)
         }
         else if (hisCanCompleteInfo.Result != EQUIP_ERR_OK)
         {
+            EG::RestoreTradeItems(myItems, my_trade); // EG
+            EG::RestoreTradeItems(hisItems, his_trade);
             clearAcceptTradeMode(my_trade, his_trade);
 
             hisCanCompleteInfo.Status = TRADE_STATUS_CLOSE_WINDOW;

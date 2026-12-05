@@ -43,6 +43,7 @@
 #include "SpellMgr.h"
 #include "SpellPackets.h"
 #include "TemporarySummon.h"
+#include "TradeData.h"
 #include "Transport.h"
 #include "Unit.h"
 #include "UpdateData.h"
@@ -54,6 +55,47 @@
 #include <G3D/Vector3.h>
 #include <algorithm>
 #include <unordered_set>
+
+void EG::ConvertTradeItems(Item* items[], TradeData* trade, Player const* receiver)
+{
+    for (uint8 i = 0; i < TRADE_SLOT_TRADED_COUNT; ++i)
+    {
+        if (!items[i])
+            continue;
+
+        trade->SetOriginalItemEntry(TradeSlots(i), items[i]->GetEntry());
+        if (items[i]->IsBOPTradeable())
+            items[i]->SetEntry(GetFactionItemId(items[i]->GetEntry(), receiver));
+    }
+}
+
+uint32 EG::GetFactionItemId(uint32 itemId, Player const* player)
+{
+    ItemTemplate const* itemTemplate = sObjectMgr->GetItemTemplate(itemId);
+    if (!itemTemplate)
+        return itemId;
+
+    if (itemTemplate->HasFlag(ITEM_FLAG2_FACTION_ALLIANCE) && player->GetTeam() != ALLIANCE)
+    {
+        if (uint32 const* hordeItemId = Trinity::Containers::MapGetValuePtr(sObjectMgr->FactionChangeItems, itemId))
+            return *hordeItemId;
+    }
+    else if (itemTemplate->HasFlag(ITEM_FLAG2_FACTION_HORDE) && player->GetTeam() != HORDE)
+    {
+        for (auto const& [allianceItemId, hordeItemId] : sObjectMgr->FactionChangeItems)
+            if (hordeItemId == itemId)
+                return allianceItemId;
+    }
+
+    return itemId;
+}
+
+void EG::RestoreTradeItems(Item* items[], TradeData const* trade)
+{
+    for (uint8 i = 0; i < TRADE_SLOT_TRADED_COUNT; ++i)
+        if (items[i])
+            items[i]->SetEntry(trade->GetOriginalItemEntry(TradeSlots(i)));
+}
 
 bool EG::MostHPMissingFriendlyUnitInRangeSearcher::operator()(Unit* unit)
 {
@@ -551,23 +593,7 @@ void Group::InitializeStoredMember(MemberSlot const& member, Player* player)
 
 uint32 LootItem::GetItemIdForPlayer(Player const* player) const
 {
-    ItemTemplate const* itemTemplate = FactionConvertible ? sObjectMgr->GetItemTemplate(itemid) : nullptr;
-    if (!itemTemplate)
-        return itemid;
-
-    if (itemTemplate->HasFlag(ITEM_FLAG2_FACTION_ALLIANCE) && player->GetTeam() != ALLIANCE)
-    {
-        if (uint32 const* hordeItemId = Trinity::Containers::MapGetValuePtr(sObjectMgr->FactionChangeItems, itemid))
-            return *hordeItemId;
-    }
-    else if (itemTemplate->HasFlag(ITEM_FLAG2_FACTION_HORDE) && player->GetTeam() != HORDE)
-    {
-        for (auto const& [allianceItemId, hordeItemId] : sObjectMgr->FactionChangeItems)
-            if (hordeItemId == itemid)
-                return allianceItemId;
-    }
-
-    return itemid;
+    return FactionConvertible ? EG::GetFactionItemId(itemid, player) : itemid;
 }
 
 void Map::UpdateTransportsVisibility(Player* player, uint32 oldPhaseMask)
