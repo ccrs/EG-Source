@@ -643,6 +643,11 @@ Item* Player::GetWeaponForDamageMods(WeaponAttackType attackType) const
     return item;
 }
 
+bool Player::HasPendingCharmUpdate() const
+{
+    return _changesMask.GetBit(UNIT_FIELD_CHARM);
+}
+
 void Player::NearTeleportPetToOwner()
 {
     Pet* pet = GetPet();

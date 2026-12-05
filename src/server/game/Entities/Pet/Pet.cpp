@@ -17,6 +17,7 @@
 
 #include "Pet.h"
 #include "Common.h"
+#include "CommonHelpers.h"
 #include "DatabaseEnv.h"
 #include "Formulas.h"
 #include "Group.h"
@@ -411,7 +412,22 @@ bool Pet::LoadPetFromDB(Player* owner, uint32 petEntry, uint32 petnumber, bool c
 
         TC_LOG_DEBUG("entities.pet", "New Pet has {}", GetGUID().ToString());
 
-        owner->PetSpellInitialize();
+        if (owner->HasPendingCharmUpdate()) // EG
+        {
+            owner->m_Events.AddEventAtOffset(new Trinity::Helpers::Events::GenericEvent(owner, [](WorldObject* object)
+            {
+                Player* player = object->ToPlayer();
+                if (player->HasPendingCharmUpdate())
+                    return false;
+
+                if (!player->GetCharmedGUID())
+                    player->PetSpellInitialize();
+
+                return true;
+            }, 1ms), 1ms);
+        }
+        else
+            owner->PetSpellInitialize();
 
         if (owner->GetGroup())
             owner->SetGroupUpdateFlag(GROUP_UPDATE_PET);
