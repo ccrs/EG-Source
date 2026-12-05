@@ -112,7 +112,9 @@ bool FollowMovementGenerator::Reset(Unit* owner)
 {
     RemoveFlag(MOVEMENTGENERATOR_FLAG_DEACTIVATED);
 
-    return Initialize(owner);
+    Initialize(owner);
+    _checkTimer.Reset(1);
+    return false;
 }
 
 bool FollowMovementGenerator::Update(Unit* owner, uint32 diff)
