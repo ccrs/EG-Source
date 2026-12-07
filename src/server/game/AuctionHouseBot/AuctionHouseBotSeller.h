@@ -41,6 +41,7 @@ struct SellerItemClassSharedInfo
 {
     uint32 PriceRatio = 0;
     uint32 RandomStackRatio = 100;
+    uint32 RandomStackMax = 0; // EG
 };
 
 struct SellerItemQualitySharedInfo
@@ -101,6 +102,9 @@ public:
 
     void SetRandomStackRatioPerClass(ItemClass itemClass, uint32 value) { _itemSharedClassInfo[itemClass].RandomStackRatio = value; }
     uint32 GetRandomStackRatioPerClass(ItemClass itemClass) const { return _itemSharedClassInfo[itemClass].RandomStackRatio; }
+
+    void SetRandomStackMaxPerClass(ItemClass itemClass, uint32 value); // EG
+    uint32 GetRandomStackMaxPerClass(ItemClass itemClass) const; // EG
 
 private:
     AuctionHouseType _houseType;
