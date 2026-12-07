@@ -16,6 +16,7 @@
  */
 
 #include "CustomFunctions.h"
+#include "AuctionHouseBotSeller.h"
 #include "BattlegroundMgr.h"
 #include "BattlegroundPackets.h"
 #include "BattlegroundQueue.h"
@@ -1471,6 +1472,16 @@ void ScriptedAI::DoAddEvent(Milliseconds timer, std::function<bool(WorldObject*)
     if (!who)
         who = me;
     DoAddEvent(timer, new Trinity::Helpers::Events::GenericEvent(who, std::move(func)), who);
+}
+
+uint32 SellerConfiguration::GetRandomStackMaxPerClass(ItemClass itemClass) const
+{
+    return _itemSharedClassInfo[itemClass].RandomStackMax;
+}
+
+void SellerConfiguration::SetRandomStackMaxPerClass(ItemClass itemClass, uint32 value)
+{
+    _itemSharedClassInfo[itemClass].RandomStackMax = value;
 }
 
 void Spell::SendForcedSpellCooldown()

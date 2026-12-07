@@ -303,6 +303,21 @@ void AuctionBotConfig::GetConfigFromFile()
     SetConfig(CONFIG_AHBOT_CLASS_RANDOMSTACKRATIO_KEY, "AuctionHouseBot.Class.RandomStackRatio.Key", 100);
     SetConfig(CONFIG_AHBOT_CLASS_RANDOMSTACKRATIO_MISC, "AuctionHouseBot.Class.RandomStackRatio.Misc", 100);
     SetConfig(CONFIG_AHBOT_CLASS_RANDOMSTACKRATIO_GLYPH, "AuctionHouseBot.Class.RandomStackRatio.Glyph", 0);
+    SetConfig(CONFIG_AHBOT_CLASS_RANDOMSTACKMAX_CONSUMABLE, "AuctionHouseBot.Class.RandomStackMax.Consumable", 0); // EG
+    SetConfig(CONFIG_AHBOT_CLASS_RANDOMSTACKMAX_CONTAINER, "AuctionHouseBot.Class.RandomStackMax.Container", 0);
+    SetConfig(CONFIG_AHBOT_CLASS_RANDOMSTACKMAX_WEAPON, "AuctionHouseBot.Class.RandomStackMax.Weapon", 0);
+    SetConfig(CONFIG_AHBOT_CLASS_RANDOMSTACKMAX_GEM, "AuctionHouseBot.Class.RandomStackMax.Gem", 0);
+    SetConfig(CONFIG_AHBOT_CLASS_RANDOMSTACKMAX_ARMOR, "AuctionHouseBot.Class.RandomStackMax.Armor", 0);
+    SetConfig(CONFIG_AHBOT_CLASS_RANDOMSTACKMAX_REAGENT, "AuctionHouseBot.Class.RandomStackMax.Reagent", 0);
+    SetConfig(CONFIG_AHBOT_CLASS_RANDOMSTACKMAX_PROJECTILE, "AuctionHouseBot.Class.RandomStackMax.Projectile", 0);
+    SetConfig(CONFIG_AHBOT_CLASS_RANDOMSTACKMAX_TRADEGOOD, "AuctionHouseBot.Class.RandomStackMax.TradeGood", 0);
+    SetConfig(CONFIG_AHBOT_CLASS_RANDOMSTACKMAX_GENERIC, "AuctionHouseBot.Class.RandomStackMax.Generic", 0);
+    SetConfig(CONFIG_AHBOT_CLASS_RANDOMSTACKMAX_RECIPE, "AuctionHouseBot.Class.RandomStackMax.Recipe", 0);
+    SetConfig(CONFIG_AHBOT_CLASS_RANDOMSTACKMAX_QUIVER, "AuctionHouseBot.Class.RandomStackMax.Quiver", 0);
+    SetConfig(CONFIG_AHBOT_CLASS_RANDOMSTACKMAX_QUEST, "AuctionHouseBot.Class.RandomStackMax.Quest", 0);
+    SetConfig(CONFIG_AHBOT_CLASS_RANDOMSTACKMAX_KEY, "AuctionHouseBot.Class.RandomStackMax.Key", 0);
+    SetConfig(CONFIG_AHBOT_CLASS_RANDOMSTACKMAX_MISC, "AuctionHouseBot.Class.RandomStackMax.Misc", 0);
+    SetConfig(CONFIG_AHBOT_CLASS_RANDOMSTACKMAX_GLYPH, "AuctionHouseBot.Class.RandomStackMax.Glyph", 0);
 
     SetConfig(CONFIG_AHBOT_BIDPRICE_MIN, "AuctionHouseBot.BidPrice.Min", 0.6f);
     SetConfig(CONFIG_AHBOT_BIDPRICE_MAX, "AuctionHouseBot.BidPrice.Max", 0.9f);

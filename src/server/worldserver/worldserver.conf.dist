@@ -3972,6 +3972,29 @@ AuctionHouseBot.Class.RandomStackRatio.Misc = 100
 AuctionHouseBot.Class.RandomStackRatio.Glyph = 0
 
 #
+#    AuctionHouseBot.Class.RandomStackMax.*
+#       Description: Largest stack the seller posts when RandomStackRatio picks a random stack size for the class.
+#                    The random size is chosen between 1 and this value, never above the item's own maximum stack.
+#       Example:     5 = random stacks of 1 to 5 (an item that stacks to 20 is never posted in stacks above 5)
+#       Default:     0 - (No cap, random stacks go up to the item's maximum stack)
+
+AuctionHouseBot.Class.RandomStackMax.Consumable = 0
+AuctionHouseBot.Class.RandomStackMax.Container = 0
+AuctionHouseBot.Class.RandomStackMax.Weapon = 0
+AuctionHouseBot.Class.RandomStackMax.Gem = 0
+AuctionHouseBot.Class.RandomStackMax.Armor = 0
+AuctionHouseBot.Class.RandomStackMax.Reagent = 0
+AuctionHouseBot.Class.RandomStackMax.Projectile = 0
+AuctionHouseBot.Class.RandomStackMax.TradeGood = 0
+AuctionHouseBot.Class.RandomStackMax.Generic = 0
+AuctionHouseBot.Class.RandomStackMax.Recipe = 0
+AuctionHouseBot.Class.RandomStackMax.Quiver = 0
+AuctionHouseBot.Class.RandomStackMax.Quest = 0
+AuctionHouseBot.Class.RandomStackMax.Key = 0
+AuctionHouseBot.Class.RandomStackMax.Misc = 0
+AuctionHouseBot.Class.RandomStackMax.Glyph = 0
+
+#
 ###################################################################################################
 
 ###################################################################################################
