@@ -1,6 +1,6 @@
 -- Instances and Raids
-DELETE FROM `disables` WHERE (`sourceType` = 2) AND (`entry` IN (249,603,631,632,649,650,658,668,724));
-DELETE FROM `disables` WHERE (`sourceType` = 8) AND (`entry` IN (249,603,631,632,649,650,658,668,724));
+DELETE FROM `disables` WHERE (`sourceType` = 2) AND (`entry` IN (249,603,624,631,632,649,650,658,668,724));
+DELETE FROM `disables` WHERE (`sourceType` = 8) AND (`entry` IN (249,603,624,631,632,649,650,658,668,724));
 INSERT INTO `disables` (`sourceType`, `entry`, `flags`, `params_0`, `params_1`, `comment`) VALUES
 (2, 249, 3, '', '', "Onyxia\'s Lair"),
 (2, 603, 3, '', '', 'Ulduar'),
@@ -21,6 +21,9 @@ INSERT INTO `disables` (`sourceType`, `entry`, `flags`, `params_0`, `params_1`, 
 (8, 668, 3, '', '', 'Halls of Reflection'),
 (8, 724, 15, '', '', 'Ruby Sanctum');
 
+-- Vault of Archavon: Emalon (Ulduar phase), Koralon (Trial of the Crusader phase) and Toravon (Icecrown Citadel phase)
+DELETE FROM `instance_spawn_groups` WHERE `instanceMapId` = 624 AND `spawnGroupId` IN (29,30,31);
+
 DELETE FROM `disables` WHERE (`sourceType` = 1) AND (`entry` IN (24585,24586,24587,24588,24589,24590));
 INSERT INTO `disables` (`sourceType`, `entry`, `flags`, `params_0`, `params_1`, `comment`) VALUES
 (1, 24585, 0, '', '', 'Flame Leviathan Must Die!'),
@@ -30,37 +33,45 @@ INSERT INTO `disables` (`sourceType`, `entry`, `flags`, `params_0`, `params_1`, 
 (1, 24589, 0, '', '', 'Lord Jaraxxus Must Die!'),
 (1, 24590, 0, '', '', 'Lord Marrowgar Must Die!');
 
+-- Only the weeklies of open raids are in the pool, a disabled weekly picked by the pool leaves the week without one
+DELETE FROM `quest_pool_members` WHERE `questId` IN (24579,24580,24581,24582,24583,24584,24585,24586,24587,24588,24589,24590);
+DELETE FROM `quest_pool_template` WHERE `poolId` = 5678;
+INSERT INTO `quest_pool_template` (`poolId`, `numActive`, `description`) VALUES
+(5678, 1, 'Raiding weeklies');
+INSERT INTO `quest_pool_members` (`questId`, `poolId`, `poolIndex`, `description`) VALUES
+(24584, 5678, 0, 'Malygos Must Die!'),
+(24579, 5678, 1, 'Sartharion Must Die!'),
+(24580, 5678, 2, 'Anub Rekhan Must Die!'),
+(24581, 5678, 3, 'Noth the Plaguebringer Must Die!'),
+(24582, 5678, 4, 'Instructor Razuvious Must Die!'),
+(24583, 5678, 5, 'Patchwerk Must Die!');
+
 -- 24579	Sartharion Must Die!
 -- 24580	Anub'Rekhan Must Die!
 -- 24581	Noth the Plaguebringer Must Die!
 -- 24582	Instructor Razuvious Must Die!
 -- 24583	Patchwerk Must Die!
 -- 24584	Malygos Must Die!
--- 24585	Flame Leviathan Must Die!
--- 24586	Razorscale Must Die!
--- 24587	Ignis the Furnace Master Must Die!
--- 24588	XT-002 Deconstructor Must Die!
-UPDATE `quest_template` SET `RewardItem1` = 45624, `RewardItem2` = 40753 WHERE `ID` IN (24579,24580,24581,24582,24583,24584,24585,24586,24587,24588);
+UPDATE `quest_template` SET `RewardItem1` = 40753, `RewardItem2` = 40752 WHERE `ID` IN (24579,24580,24581,24582,24583,24584);
 
 -- Daily
-UPDATE `quest_template` SET `RewardItem1` = 45624 WHERE (`ID` = 24788);
-UPDATE `quest_template` SET `RewardItem1` = 40753 WHERE (`ID` = 24789);
-UPDATE `quest_template` SET `RewardItem1` = 40753 WHERE (`ID` = 24790);
+UPDATE `quest_template` SET `RewardItem1` = 40753 WHERE (`ID` = 24788);
+UPDATE `quest_template` SET `RewardItem1` = 40752 WHERE (`ID` = 24789);
+UPDATE `quest_template` SET `RewardItem1` = 40752 WHERE (`ID` = 24790);
 
 -- Proof of Demise:
-UPDATE `quest_template` SET `RewardItem1` = 40753 WHERE (`ID` = 14199);
-UPDATE `quest_template` SET `RewardItem1` = 40753 WHERE (`ID` = 13256);
-UPDATE `quest_template` SET `RewardItem1` = 40753 WHERE (`ID` = 13255);
-UPDATE `quest_template` SET `RewardItem1` = 40753 WHERE (`ID` = 13254);
-UPDATE `quest_template` SET `RewardItem1` = 40753 WHERE (`ID` = 13253);
-UPDATE `quest_template` SET `RewardItem1` = 40753 WHERE (`ID` = 13252);
-UPDATE `quest_template` SET `RewardItem1` = 40753 WHERE (`ID` = 13251);
-UPDATE `quest_template` SET `RewardItem1` = 40753 WHERE (`ID` = 13250);
-UPDATE `quest_template` SET `RewardItem1` = 40753 WHERE (`ID` = 13249);
-UPDATE `quest_template` SET `RewardItem1` = 40753 WHERE (`ID` = 13248);
-UPDATE `quest_template` SET `RewardItem1` = 40753 WHERE (`ID` = 13247);
-UPDATE `quest_template` SET `RewardItem1` = 40753 WHERE (`ID` = 13246);
-UPDATE `quest_template` SET `RewardItem1` = 40753 WHERE (`ID` = 13245);
+UPDATE `quest_template` SET `RewardItem1` = 40752 WHERE (`ID` = 13256);
+UPDATE `quest_template` SET `RewardItem1` = 40752 WHERE (`ID` = 13255);
+UPDATE `quest_template` SET `RewardItem1` = 40752 WHERE (`ID` = 13254);
+UPDATE `quest_template` SET `RewardItem1` = 40752 WHERE (`ID` = 13253);
+UPDATE `quest_template` SET `RewardItem1` = 40752 WHERE (`ID` = 13252);
+UPDATE `quest_template` SET `RewardItem1` = 40752 WHERE (`ID` = 13251);
+UPDATE `quest_template` SET `RewardItem1` = 40752 WHERE (`ID` = 13250);
+UPDATE `quest_template` SET `RewardItem1` = 40752 WHERE (`ID` = 13249);
+UPDATE `quest_template` SET `RewardItem1` = 40752 WHERE (`ID` = 13248);
+UPDATE `quest_template` SET `RewardItem1` = 40752 WHERE (`ID` = 13247);
+UPDATE `quest_template` SET `RewardItem1` = 40752 WHERE (`ID` = 13246);
+UPDATE `quest_template` SET `RewardItem1` = 40752 WHERE (`ID` = 13245);
 
 -- Only one Proof of Demise daily is offered per day
 DELETE FROM `quest_pool_members` WHERE `questId` IN (13245,13246,13247,13248,13249,13250,13251,13252,13253,13254,13255,13256,14199);
@@ -136,17 +147,15 @@ INSERT INTO `creature_questender` (`id`, `quest`) VALUES
 (20735, 24590);
 
 -- Timear Foresees
-UPDATE `quest_template` SET `RewardItem1` = 40753 WHERE (`ID` = 13244);
-UPDATE `quest_template` SET `RewardItem1` = 40753 WHERE (`ID` = 13243);
-UPDATE `quest_template` SET `RewardItem1` = 40753 WHERE (`ID` = 13241);
-UPDATE `quest_template` SET `RewardItem1` = 40753 WHERE (`ID` = 13240);
+UPDATE `quest_template` SET `RewardItem1` = 40752 WHERE (`ID` = 13244);
+UPDATE `quest_template` SET `RewardItem1` = 40752 WHERE (`ID` = 13243);
+UPDATE `quest_template` SET `RewardItem1` = 40752 WHERE (`ID` = 13241);
+UPDATE `quest_template` SET `RewardItem1` = 40752 WHERE (`ID` = 13240);
 
--- Normal encounters
+-- 10 player raids: Emblem of Valor
 UPDATE `creature_loot_template` SET `item` = 40753 WHERE `item` = 47241 AND `entry` IN (
 15956, -- Anub'Rekhan
 31125, -- Archavon the Stone Watcher
-29932, -- Eck the Ferocious
-33993, -- Emalon the Storm Watcher
 15932, -- Gluth
 16060, -- Gothik the Harvester
 15953, -- Grand Widow Faerlina
@@ -164,91 +173,96 @@ UPDATE `creature_loot_template` SET `item` = 40753 WHERE `item` = 47241 AND `ent
 30452, -- Tenebron
 15928, -- Thaddius
 30449); -- Vesperon
+UPDATE `gameobject_loot_template` SET `item` = 40753 WHERE `item` = 47241 AND `entry` IN (
+26094, -- Alexstrasza's Gift
+25192); -- Four Horsemen Chest
 
--- Heroic encounters
+-- 25 player raids: Emblem of Valor
 UPDATE `creature_loot_template` SET `item` = 40753 WHERE `item` = 47241 AND `entry` IN (
+29249, -- Anub'Rekhan (1)
+31722, -- Archavon the Stone Watcher (1)
+29417, -- Gluth (1)
+29955, -- Gothik the Harvester (1)
+29268, -- Grand Widow Faerlina (1)
+29373, -- Grobbulus (1)
+29701, -- Heigan the Unclean (1)
+29940, -- Instructor Razuvious (1)
+30061, -- Kel'Thuzad (1)
+29718, -- Loatheb (1)
+29278, -- Maexxna (1)
+29615, -- Noth the Plaguebringer (1)
+29324, -- Patchwerk (1)
+29991, -- Sapphiron (1)
+31311, -- Sartharion (1)
+29448, -- Thaddius (1)
+31535); -- Vesperon (1)
+UPDATE `gameobject_loot_template` SET `item` = 40753 WHERE `item` = 47241 AND `entry` IN (
+26097, -- Alexstrasza's Gift (1)
+25193); -- Four Horsemen Chest (1)
+
+-- Heroic dungeons: Emblem of Heroism
+UPDATE `creature_loot_template` SET `item` = 40752 WHERE `item` IN (40753, 47241) AND `entry` IN (
 31463, -- Amanitar (1)
 30529, -- Anomalus (1)
 31610, -- Anub'arak (1)
-29249, -- Anub'Rekhan (1)
-31722, -- Archavon the Stone Watcher (1)
 31215, -- Chrono-Lord Epoch (1)
 30397, -- Commander Kolurg (1)
 30398, -- Commander Stoutbeard (1)
 31506, -- Cyanigosa (1)
 31367, -- Drakkari Elemental (1)
 31558, -- Drakos the Interrogator (1)
+29932, -- Eck the Ferocious
 31456, -- Elder Nadox (1)
-33994, -- Emalon the Storm Watcher (1)
 31507, -- Erekem (1)
 31368, -- Gal'darah (1)
 31533, -- General Bjarngrim (1)
-29417, -- Gluth (1)
 30774, -- Gortok Palehoof (1)
-29955, -- Gothik the Harvester (1)
 30510, -- Grand Magus Telestra (1)
-29268, -- Grand Widow Faerlina (1)
-29373, -- Grobbulus (1)
 31611, -- Hadronox (1)
-29701, -- Heigan the Unclean (1)
 31464, -- Herald Volazj (1)
 31508, -- Ichoron (1)
-37627, -- Ick (1)
 32313, -- Infinite Corruptor (1)
 31674, -- Ingvar the Plunderer (1)
-29940, -- Instructor Razuvious (1)
 31537, -- Ionar (1)
 31465, -- Jedoga Shadowseeker (1)
-30061, -- Kel'Thuzad (1)
 30540, -- Keristrasza (1)
 31349, -- King Dred (1)
 30788, -- King Ymiron (1)
-35360, -- Koralon the Flame Watcher (1)
 31612, -- Krik'thir the Gatewatcher (1)
 31381, -- Krystallus (1)
 31509, -- Lavanthor (1)
-29718, -- Loatheb (1)
 31538, -- Loken (1)
-29278, -- Maexxna (1)
 31560, -- Mage-Lord Urom (1)
 31384, -- Maiden of Grief (1)
 31211, -- Meathook (1)
 30530, -- Moorabi (1)
 31510, -- Moragg (1)
-29615, -- Noth the Plaguebringer (1)
 31350, -- Novos the Summoner (1)
 30532, -- Ormorok the Tree-Shaper (1)
-29324, -- Patchwerk (1)
 30748, -- Prince Keleseth (1)
 31469, -- Prince Taldaram (1)
 31212, -- Salramm the Fleshcrafter (1)
-29991, -- Sapphiron (1)
-31311, -- Sartharion (1)
 31386, -- Sjonnir The Ironshaper (1)
 30807, -- Skadi the Ruthless (1)
 31679, -- Skarvald the Constructor (1)
 31370, -- Slad'ran (1)
 30810, -- Svala Sorrowgrave (1)
-29448, -- Thaddius (1)
 31360, -- The Prophet Tharon'ja (1)
 31362, -- Trollgore (1)
 31559, -- Varos Cloudstrider (1)
-31535, -- Vesperon (1)
 31536, -- Volkhan (1)
 31511, -- Xevozz (1)
 31512); -- Zuramat the Obliterator (1)
-UPDATE `item_loot_template` SET `item` = 40753 WHERE `item` = 47241 AND `entry` IN (
+UPDATE `item_loot_template` SET `item` = 40752 WHERE `item` IN (40753, 47241) AND `entry` IN (
 43346, -- Large Satchel of Spoils
 43347); -- Satchel of Spoils
-UPDATE `gameobject_loot_template` SET `item` = 40753 WHERE `item` = 47241 AND `entry` IN (
-26094, -- Alexstrasza's Gift
-26097, -- Alexstrasza's Gift
+UPDATE `gameobject_loot_template` SET `item` = 40752 WHERE `item` IN (40753, 47241) AND `entry` IN (
 24524, -- Cache of Eregos
-25192, -- Four Horsemen Chest
-25193, -- Four Horsemen Chest
 24589, -- Dark Runed Chest
 26260); -- Tribunal Chest
-UPDATE `item_loot_template` SET `item` = 45624 WHERE `item` = 49426 AND `entry` IN (
+
+-- Holiday dungeon bosses
+UPDATE `item_loot_template` SET `item` = 40753 WHERE `item` IN (45624, 49426) AND `entry` IN (
 54535, -- Keg-Shaped Treasure Chest
 54536); -- Satchel of Chilled Goods
 
@@ -351,21 +365,7 @@ INSERT INTO `npc_vendor` (`entry`, `slot`, `item`, `maxcount`, `incrtime`, `Exte
 (32172, 0, 40719, 0, 0, 2534, 0),
 (32172, 0, 40720, 0, 0, 2534, 0),
 (32172, 0, 44934, 0, 0, 0, 0),
-(32172, 0, 44935, 0, 0, 0, 0),
-(32172, 0, 45688, 0, 0, 2592, 0),
-(32172, 0, 45689, 0, 0, 2593, 0),
-(32172, 0, 45690, 0, 0, 2594, 0),
-(32172, 0, 45691, 0, 0, 2595, 0),
-(32172, 0, 45819, 0, 0, 2606, 0),
-(32172, 0, 45820, 0, 0, 2606, 0),
-(32172, 0, 45821, 0, 0, 2606, 0),
-(32172, 0, 45822, 0, 0, 2606, 0),
-(32172, 0, 45823, 0, 0, 2606, 0),
-(32172, 0, 47729, 0, 0, 2685, 0),
-(32172, 0, 47730, 0, 0, 2685, 0),
-(32172, 0, 47731, 0, 0, 2685, 0),
-(32172, 0, 47732, 0, 0, 2685, 0),
-(32172, 0, 47733, 0, 0, 2685, 0);
+(32172, 0, 44935, 0, 0, 0, 0);
 
 -- Titanium Ore prospecting
 UPDATE `prospecting_loot_template` SET `Reference` = 45010 WHERE (`Entry` = 36910) AND (`Reference` = 13005);
@@ -405,3 +405,10 @@ DELETE FROM `npc_vendor` WHERE (`entry` IN (28701,33637,33680)) AND (`item` IN (
     47010,47011,47012,47015,47016,47017,47018,47019,47020,47021,
     47022,47023,49112
 ));
+
+-- Epic gem transmutes
+DELETE FROM `trainer_spell` WHERE `TrainerId` IN (65, 122) AND `SpellId` IN (66658, 66660, 66662, 66663, 66664);
+
+-- Wintergrasp quartermasters: only Naxxramas phase goods, the Ulduar (213), Trial of the Crusader (226/232) and Icecrown Citadel (245/251) goods are removed
+DELETE FROM `npc_vendor` WHERE `entry` IN (32294, 32296) AND `item` IN (46057, 46058, 46059, 46060, 46061, 46062, 46063, 46064, 46065, 46066, 46071, 46072, 46073, 46074, 46075, 46076, 46077, 46078, 46079, 46080, 46081, 46082, 46083, 46084, 46085, 46086, 46087, 46088, 48974, 48975, 48976, 48977, 48978, 48979, 48980, 48981, 48982, 48983, 48987, 48988, 48990, 48991, 48992, 48993, 48994, 48997, 48998, 48999, 49000);
+DELETE FROM `npc_vendor` WHERE `entry` IN (39172, 39173);
