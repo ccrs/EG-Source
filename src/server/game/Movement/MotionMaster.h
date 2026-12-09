@@ -134,6 +134,7 @@ class TC_GAME_API MotionMaster
         // Returns first found MovementGenerator that matches the given criteria
         MovementGenerator* GetMovementGenerator(std::function<bool(MovementGenerator const*)> const& filter, MovementSlot slot = MOTION_SLOT_ACTIVE) const;
         bool HasMovementGenerator(std::function<bool(MovementGenerator const*)> const& filter, MovementSlot slot = MOTION_SLOT_ACTIVE) const;
+        bool HasBaseUnitStateBesides(MovementGenerator const* movement) const;
 
         void Update(uint32 diff);
         void Add(MovementGenerator* movement, MovementSlot slot = MOTION_SLOT_ACTIVE);
