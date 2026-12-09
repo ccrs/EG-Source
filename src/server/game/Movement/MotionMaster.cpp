@@ -1287,10 +1287,10 @@ void MotionMaster::_DirectClear(std::function<bool(MovementGenerator const*)> co
     if (_generators.empty())
         return;
 
+    MovementGenerator const* top = GetCurrentMovementGenerator();
     for (auto itr = _generators.begin(); itr != _generators.end();)
     {
         MovementGenerator* pointer;
-        bool top = itr == _generators.begin();
         for (auto itrList = itr->second.begin(); itrList != itr->second.end();)
         {
             if (filter(*itrList))
@@ -1298,15 +1298,16 @@ void MotionMaster::_DirectClear(std::function<bool(MovementGenerator const*)> co
                 pointer = *itrList;
                 itrList = itr->second.erase(itrList);
                 if (itrList == itr->second.end() && !itr->second.empty())
-                    _Delete(pointer, top, false);
+                    _Delete(pointer, pointer == top, false);
             }
             else
                 ++itrList;
         }
         if (itr->second.empty())
         {
-            itr = _generators.erase(itr);
-            _Delete(pointer, top, false);
+            _generators.erase(itr);
+            _Delete(pointer, pointer == top, false);
+            itr = _generators.begin();
         }
         else
             ++itr;
@@ -1341,7 +1342,9 @@ void MotionMaster::_DirectAdd(MovementGenerator* movement, MovementSlot slot/* =
                     MotionMasterContainerKey currentTopKey = _generators.begin()->first;
                     itr->second.clear();
                     itr->second.push_front(movement);
+                    _AddBaseUnitState(movement);
                     _Delete(existingMovement, newKey == currentTopKey, false);
+                    break;
                 }
                 else
                 {

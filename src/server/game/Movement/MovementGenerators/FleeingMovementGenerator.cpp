@@ -112,9 +112,11 @@ void FleeingMovementGenerator<Player>::DoFinalize(Player* owner, bool active, bo
 {
     AddFlag(MOVEMENTGENERATOR_FLAG_FINALIZED);
 
+    if (HasFlag(MOVEMENTGENERATOR_FLAG_INITIALIZED))
+        owner->RemoveUnitFlag(UNIT_FLAG_FLEEING);
+
     if (active)
     {
-        owner->RemoveUnitFlag(UNIT_FLAG_FLEEING);
         owner->ClearUnitState(UNIT_STATE_FLEEING_MOVE);
         owner->StopMoving();
     }
@@ -125,9 +127,11 @@ void FleeingMovementGenerator<Creature>::DoFinalize(Creature* owner, bool active
 {
     AddFlag(MOVEMENTGENERATOR_FLAG_FINALIZED);
 
+    if (HasFlag(MOVEMENTGENERATOR_FLAG_INITIALIZED))
+        owner->RemoveUnitFlag(UNIT_FLAG_FLEEING);
+
     if (active)
     {
-        owner->RemoveUnitFlag(UNIT_FLAG_FLEEING);
         owner->ClearUnitState(UNIT_STATE_FLEEING_MOVE);
         if (owner->GetVictim())
             owner->SetTarget(owner->EnsureVictim()->GetGUID());
@@ -255,7 +259,7 @@ void TimedFleeingMovementGenerator::Finalize(Unit* owner, bool active, bool move
 {
     FleeingMovementGenerator<Creature>::DoFinalize(static_cast<Creature*>(owner), active, movementInform);
 
-    if (active)
+    if (active && owner->IsAlive())
         owner->StopMoving();
 
     if (movementInform)

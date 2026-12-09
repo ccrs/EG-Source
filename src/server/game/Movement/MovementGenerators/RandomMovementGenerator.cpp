@@ -243,7 +243,8 @@ void RandomMovementGenerator<Creature>::DoFinalize(Creature* owner, bool active,
     if (active)
     {
         owner->ClearUnitState(UNIT_STATE_ROAMING_MOVE);
-        owner->StopMoving();
+        if (owner->IsAlive())
+            owner->StopMoving();
 
         // TODO: Research if this modification is needed, which most likely isnt
         owner->SetWalk(false);
