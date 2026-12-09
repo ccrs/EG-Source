@@ -23,6 +23,7 @@
 #include "DBCStores.h"
 #include "Errors.h"
 #include "G3DPosition.hpp"
+#include "IteratorPair.h"
 #include "Log.h"
 #include "Map.h"
 #include "MoveSpline.h"
@@ -278,29 +279,14 @@ MovementGenerator* MotionMaster::GetMovementGenerator(std::function<bool(Movemen
 
 bool MotionMaster::HasMovementGenerator(std::function<bool(MovementGenerator const*)> const& filter, MovementSlot slot) const
 {
-    if (Empty() || IsInvalidMovementSlot(slot))
-        return false;
+    return GetMovementGenerator(filter, slot) != nullptr;
+}
 
-    switch (slot)
-    {
-        case MOTION_SLOT_DEFAULT:
-            return _defaultGenerator && filter(_defaultGenerator.get());
-            break;
-        case MOTION_SLOT_ACTIVE:
-            if (!_generators.empty())
-            {
-                for (MotionMasterContainer::value_type const& value : _generators)
-                {
-                    MotionMasterContainerList const& movements = value.second;
-                    auto listItr = std::find_if(movements.begin(), movements.end(), std::ref(filter));
-                    if (listItr != movements.end())
-                        return true;
-                }
-            }
-            break;
-        default:
-            break;
-    }
+bool MotionMaster::HasBaseUnitStateBesides(MovementGenerator const* movement) const
+{
+    for (auto const& [_, generator] : Trinity::Containers::MapEqualRange(_baseUnitStatesMap, movement->BaseUnitState))
+        if (generator != movement)
+            return true;
 
     return false;
 }
@@ -920,7 +906,7 @@ void MotionMaster::MoveCirclePath(float x, float y, float z, float radius, bool 
         float angle = pos.GetAbsoluteAngle(_owner->GetPositionX(), _owner->GetPositionY());
 
         // add the owner's current position as starting point as it gets removed after entering the cycle
-        init.Path().push_back(G3D::Vector3(_owner->GetPositionX(), _owner->GetPositionY(), _owner->GetPositionZ()));
+        init.Path().push_back(PositionToVector3(*_owner));
 
         for (uint8 i = 0; i < stepCount; angle += step, ++i)
         {
@@ -958,7 +944,7 @@ void MotionMaster::MoveSmoothPath(uint32 pointId, Position const* pathPoints, si
     path.reserve(pathSize);
     std::transform(pathPoints, pathPoints + pathSize, std::back_inserter(path), [](Position const& point)
     {
-        return G3D::Vector3(point.GetPositionX(), point.GetPositionY(), point.GetPositionZ());
+        return PositionToVector3(point);
     });
 
     std::function<void(Movement::MoveSplineInit&)> initializer = [=](Movement::MoveSplineInit& init)

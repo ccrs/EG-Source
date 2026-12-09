@@ -18,6 +18,7 @@
 #include "FleeingMovementGenerator.h"
 #include "Creature.h"
 #include "CreatureAI.h"
+#include "MotionMaster.h"
 #include "MovementDefines.h"
 #include "MoveSpline.h"
 #include "MoveSplineInit.h"
@@ -112,7 +113,7 @@ void FleeingMovementGenerator<Player>::DoFinalize(Player* owner, bool active, bo
 {
     AddFlag(MOVEMENTGENERATOR_FLAG_FINALIZED);
 
-    if (HasFlag(MOVEMENTGENERATOR_FLAG_INITIALIZED))
+    if (!owner->GetMotionMaster()->HasBaseUnitStateBesides(this))
         owner->RemoveUnitFlag(UNIT_FLAG_FLEEING);
 
     if (active)
@@ -127,7 +128,7 @@ void FleeingMovementGenerator<Creature>::DoFinalize(Creature* owner, bool active
 {
     AddFlag(MOVEMENTGENERATOR_FLAG_FINALIZED);
 
-    if (HasFlag(MOVEMENTGENERATOR_FLAG_INITIALIZED))
+    if (!owner->GetMotionMaster()->HasBaseUnitStateBesides(this))
         owner->RemoveUnitFlag(UNIT_FLAG_FLEEING);
 
     if (active)
