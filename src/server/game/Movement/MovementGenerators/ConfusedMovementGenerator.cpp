@@ -109,11 +109,11 @@ void ConfusedMovementGenerator<Player>::DoFinalize(Player* owner, bool active, b
 {
     AddFlag(MOVEMENTGENERATOR_FLAG_FINALIZED);
 
-    if (active)
-    {
+    if (HasFlag(MOVEMENTGENERATOR_FLAG_INITIALIZED))
         owner->RemoveUnitFlag(UNIT_FLAG_CONFUSED);
+
+    if (active)
         owner->StopMoving();
-    }
 }
 
 template<>
@@ -121,9 +121,11 @@ void ConfusedMovementGenerator<Creature>::DoFinalize(Creature* owner, bool activ
 {
     AddFlag(MOVEMENTGENERATOR_FLAG_FINALIZED);
 
+    if (HasFlag(MOVEMENTGENERATOR_FLAG_INITIALIZED))
+        owner->RemoveUnitFlag(UNIT_FLAG_CONFUSED);
+
     if (active)
     {
-        owner->RemoveUnitFlag(UNIT_FLAG_CONFUSED);
         owner->ClearUnitState(UNIT_STATE_CONFUSED_MOVE);
         if (owner->GetVictim())
             owner->SetTarget(owner->EnsureVictim()->GetGUID());
