@@ -16,12 +16,14 @@
  */
 
 #include "LootMgr.h"
+#include "ConditionMgr.h"
 #include "Containers.h"
 #include "DatabaseEnv.h"
 #include "DBCStores.h"
 #include "Group.h"
 #include "Log.h"
 #include "Loot.h"
+#include "ObjectAccessor.h"
 #include "ObjectMgr.h"
 #include "Player.h"
 #include "SharedDefines.h"
@@ -29,6 +31,8 @@
 #include "SpellMgr.h"
 #include "Util.h"
 #include "World.h"
+#include <algorithm>
+#include <utility>
 
 static Rates const qualityToRate[MAX_ITEM_QUALITY] =
 {
@@ -565,7 +569,7 @@ void LootTemplate::CopyConditions(ConditionContainer const& conditions)
 
 void LootTemplate::CopyConditions(LootItem* li) const
 {
-    // Copies the conditions list from a template item to a LootItem
+    // Copies the conditions list from a template item to a LootItemData
     for (LootStoreItemList::const_iterator _iter = Entries.begin(); _iter != Entries.end(); ++_iter)
     {
         LootStoreItem* item = *_iter;
@@ -608,9 +612,17 @@ void LootTemplate::Process(Loot& loot, bool rate, uint16 lootMode, uint8 groupId
             if (!Referenced)
                 continue;                                       // Error message already printed at loading stage
 
+            if (!item->conditions.empty() && !sConditionMgr->IsObjectMeetToConditions(ObjectAccessor::FindConnectedPlayer(loot.lootOwnerGUID), item->conditions)) // EG
+                continue;
+
+            bool const factionConvertible = std::exchange(loot.FactionConvertible, loot.FactionConvertible || std::any_of(item->conditions.begin(), item->conditions.end(), [](Condition const* condition) // EG
+            {
+                return condition->ConditionType == CONDITION_TEAM;
+            }));
             uint32 maxcount = uint32(float(item->maxcount) * sWorld->getRate(RATE_DROP_ITEM_REFERENCED_AMOUNT));
             for (uint32 loop = 0; loop < maxcount; ++loop)      // Ref multiplicator
                 Referenced->Process(loot, rate, lootMode, item->groupid);
+            loot.FactionConvertible = factionConvertible; // EG
         }
         else                                                    // Plain entries (not a reference, not grouped)
             loot.AddItem(*item);                                // Chance is already checked, just add

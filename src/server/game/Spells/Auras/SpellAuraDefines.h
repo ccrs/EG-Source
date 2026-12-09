@@ -52,6 +52,7 @@ enum AuraEffectHandleModes
     AURA_EFFECT_HANDLE_REAPPLY = 0x08, // handler updates effect on target after aura is reapplied on target
     AURA_EFFECT_HANDLE_STAT = 0x10, // handler updates effect on target when stat removal/apply is needed for calculations by core
     AURA_EFFECT_HANDLE_SKILL = 0x20, // handler updates effect on target when skill removal/apply is needed for calculations by core
+    AURA_EFFECT_HANDLE_CHARM = 0x40, // EG - handler updates effect on target when the caster starts or stops charming it
     AURA_EFFECT_HANDLE_SEND_FOR_CLIENT_MASK = (AURA_EFFECT_HANDLE_SEND_FOR_CLIENT | AURA_EFFECT_HANDLE_REAL), // any case handler need to send packet
     AURA_EFFECT_HANDLE_CHANGE_AMOUNT_MASK = (AURA_EFFECT_HANDLE_CHANGE_AMOUNT | AURA_EFFECT_HANDLE_REAL), // any case handler applies effect depending on amount
     AURA_EFFECT_HANDLE_CHANGE_AMOUNT_SEND_FOR_CLIENT_MASK = (AURA_EFFECT_HANDLE_CHANGE_AMOUNT_MASK | AURA_EFFECT_HANDLE_SEND_FOR_CLIENT_MASK),
@@ -453,6 +454,7 @@ struct TC_GAME_API AuraCreateInfo
     AuraCreateInfo& SetCastItemGUID(ObjectGuid const& guid) { CastItemGUID = guid; return *this; }
     AuraCreateInfo& SetPeriodicReset(bool reset) { ResetPeriodicTimer = reset; return *this; }
     AuraCreateInfo& SetOwnerEffectMask(uint8 effMask) { _targetEffectMask = effMask; return *this; }
+    AuraCreateInfo& SetTrackSingleTarget(bool track) { TrackSingleTarget = track; return *this; } // EG
 
     SpellInfo const* GetSpellInfo() const { return _spellInfo; }
     uint8 GetAuraEffectMask() const { return _auraEffectMask; }
@@ -463,6 +465,7 @@ struct TC_GAME_API AuraCreateInfo
     ObjectGuid CastItemGUID;
     bool* IsRefresh = nullptr;
     bool ResetPeriodicTimer = true;
+    bool TrackSingleTarget = true; // EG
 
     private:
         SpellInfo const* _spellInfo = nullptr;

@@ -23,6 +23,7 @@
 #include "DBCStores.h"
 #include "Errors.h"
 #include "G3DPosition.hpp"
+#include "IteratorPair.h"
 #include "Log.h"
 #include "Map.h"
 #include "MoveSpline.h"
@@ -278,29 +279,14 @@ MovementGenerator* MotionMaster::GetMovementGenerator(std::function<bool(Movemen
 
 bool MotionMaster::HasMovementGenerator(std::function<bool(MovementGenerator const*)> const& filter, MovementSlot slot) const
 {
-    if (Empty() || IsInvalidMovementSlot(slot))
-        return false;
+    return GetMovementGenerator(filter, slot) != nullptr;
+}
 
-    switch (slot)
-    {
-        case MOTION_SLOT_DEFAULT:
-            return _defaultGenerator && filter(_defaultGenerator.get());
-            break;
-        case MOTION_SLOT_ACTIVE:
-            if (!_generators.empty())
-            {
-                for (MotionMasterContainer::value_type const& value : _generators)
-                {
-                    MotionMasterContainerList const& movements = value.second;
-                    auto listItr = std::find_if(movements.begin(), movements.end(), std::ref(filter));
-                    if (listItr != movements.end())
-                        return true;
-                }
-            }
-            break;
-        default:
-            break;
-    }
+bool MotionMaster::HasBaseUnitStateBesides(MovementGenerator const* movement) const
+{
+    for (auto const& [_, generator] : Trinity::Containers::MapEqualRange(_baseUnitStatesMap, movement->BaseUnitState))
+        if (generator != movement)
+            return true;
 
     return false;
 }
@@ -716,28 +702,25 @@ void MotionMaster::MoveFleeing(Unit* enemy, uint32 time)
         Add(new FleeingMovementGenerator<Player>(enemy->GetGUID()));
 }
 
-// EG - forced-destination MovePoint (forzeDestination parameter)
-void MotionMaster::MovePoint(uint32 id, Position const& pos, bool generatePath/* = true*/, Optional<float> finalOrient/* = {}*/, bool forzeDestination/* = false*/)
+void MotionMaster::MovePoint(uint32 id, MovePointParameters const& parameters)
 {
-    MovePoint(id, pos.m_positionX, pos.m_positionY, pos.m_positionZ, generatePath, finalOrient, forzeDestination);
-}
-
-// EG - forced-destination MovePoint (forzeDestination parameter)
-void MotionMaster::MovePoint(uint32 id, float x, float y, float z, bool generatePath, Optional<float> finalOrient, bool forzeDestination/* = false*/)
-{
+    float const x = parameters.Destination.GetPositionX();
+    float const y = parameters.Destination.GetPositionY();
+    float const z = parameters.Destination.GetPositionZ();
+    float const speed = parameters.Velocity.value_or(0.0f);
     if (_owner->GetTypeId() == TYPEID_PLAYER)
     {
         TC_LOG_DEBUG("movement.motionmaster", "MotionMaster::MovePoint: '{}', targeted point Id: {} (X: {}, Y: {}, Z: {})", _owner->GetGUID().ToString(), id, x, y, z);
-        PointMovementGenerator<Player>* newMovement = new PointMovementGenerator<Player>(id, x, y, z, generatePath, 0.0f, finalOrient);
-        if (forzeDestination)
+        PointMovementGenerator<Player>* newMovement = new PointMovementGenerator<Player>(id, x, y, z, parameters.GeneratePath, speed, parameters.FinalOrientation);
+        if (parameters.ForceDestination)
             newMovement->SetForzeDestination(true);
         Add(newMovement);
     }
     else
     {
         TC_LOG_DEBUG("movement.motionmaster", "MotionMaster::MovePoint: '{}', targeted point Id: {} (X: {}, Y: {}, Z: {})", _owner->GetGUID().ToString(), id, x, y, z);
-        PointMovementGenerator<Creature>* newMovement = new PointMovementGenerator<Creature>(id, x, y, z, generatePath, 0.0f, finalOrient);
-        if (forzeDestination)
+        PointMovementGenerator<Creature>* newMovement = new PointMovementGenerator<Creature>(id, x, y, z, parameters.GeneratePath, speed, parameters.FinalOrientation);
+        if (parameters.ForceDestination)
             newMovement->SetForzeDestination(true);
         Add(newMovement);
     }
@@ -923,7 +906,7 @@ void MotionMaster::MoveCirclePath(float x, float y, float z, float radius, bool 
         float angle = pos.GetAbsoluteAngle(_owner->GetPositionX(), _owner->GetPositionY());
 
         // add the owner's current position as starting point as it gets removed after entering the cycle
-        init.Path().push_back(G3D::Vector3(_owner->GetPositionX(), _owner->GetPositionY(), _owner->GetPositionZ()));
+        init.Path().push_back(PositionToVector3(*_owner));
 
         for (uint8 i = 0; i < stepCount; angle += step, ++i)
         {
@@ -961,7 +944,7 @@ void MotionMaster::MoveSmoothPath(uint32 pointId, Position const* pathPoints, si
     path.reserve(pathSize);
     std::transform(pathPoints, pathPoints + pathSize, std::back_inserter(path), [](Position const& point)
     {
-        return G3D::Vector3(point.GetPositionX(), point.GetPositionY(), point.GetPositionZ());
+        return PositionToVector3(point);
     });
 
     std::function<void(Movement::MoveSplineInit&)> initializer = [=](Movement::MoveSplineInit& init)
@@ -1290,10 +1273,10 @@ void MotionMaster::_DirectClear(std::function<bool(MovementGenerator const*)> co
     if (_generators.empty())
         return;
 
+    MovementGenerator const* top = GetCurrentMovementGenerator();
     for (auto itr = _generators.begin(); itr != _generators.end();)
     {
         MovementGenerator* pointer;
-        bool top = itr == _generators.begin();
         for (auto itrList = itr->second.begin(); itrList != itr->second.end();)
         {
             if (filter(*itrList))
@@ -1301,15 +1284,16 @@ void MotionMaster::_DirectClear(std::function<bool(MovementGenerator const*)> co
                 pointer = *itrList;
                 itrList = itr->second.erase(itrList);
                 if (itrList == itr->second.end() && !itr->second.empty())
-                    _Delete(pointer, top, false);
+                    _Delete(pointer, pointer == top, false);
             }
             else
                 ++itrList;
         }
         if (itr->second.empty())
         {
-            itr = _generators.erase(itr);
-            _Delete(pointer, top, false);
+            _generators.erase(itr);
+            _Delete(pointer, pointer == top, false);
+            itr = _generators.begin();
         }
         else
             ++itr;
@@ -1344,7 +1328,9 @@ void MotionMaster::_DirectAdd(MovementGenerator* movement, MovementSlot slot/* =
                     MotionMasterContainerKey currentTopKey = _generators.begin()->first;
                     itr->second.clear();
                     itr->second.push_front(movement);
+                    _AddBaseUnitState(movement);
                     _Delete(existingMovement, newKey == currentTopKey, false);
+                    break;
                 }
                 else
                 {

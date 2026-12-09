@@ -1,0 +1,46 @@
+--
+DELETE FROM `creature_loot_template` WHERE (`Entry`, `Item`) IN ((31125, 2), (31125, 3), (31722, 2), (31722, 3), (33993, 2), (33993, 3), (33994, 2), (33994, 3), (35013, 1), (35013, 2), (35013, 4), (35013, 5), (35360, 1), (35360, 2), (35360, 4), (35360, 5), (38433, 2), (38433, 3), (38462, 2), (38462, 3));
+INSERT INTO `creature_loot_template` (`Entry`, `Item`, `Reference`, `Chance`, `QuestRequired`, `LootMode`, `GroupId`, `MinCount`, `MaxCount`, `Comment`) VALUES
+(31125, 2, 34203, 1, 0, 1, 2, 1, 1, 'Archavon the Stone Watcher - Reins of the Grand Black War Mammoth (Alliance)'),
+(31125, 3, 34203, 1, 0, 1, 1, 1, 1, 'Archavon the Stone Watcher - Reins of the Grand Black War Mammoth (Horde)'),
+(31722, 2, 34203, 1, 0, 1, 2, 1, 1, 'Archavon the Stone Watcher (1) - Reins of the Grand Black War Mammoth (Alliance)'),
+(31722, 3, 34203, 1, 0, 1, 1, 1, 1, 'Archavon the Stone Watcher (1) - Reins of the Grand Black War Mammoth (Horde)'),
+(33993, 2, 34203, 1, 0, 1, 2, 1, 1, 'Emalon the Storm Watcher - Reins of the Grand Black War Mammoth (Alliance)'),
+(33993, 3, 34203, 1, 0, 1, 1, 1, 1, 'Emalon the Storm Watcher - Reins of the Grand Black War Mammoth (Horde)'),
+(33994, 2, 34203, 1, 0, 1, 2, 1, 1, 'Emalon the Storm Watcher (1) - Reins of the Grand Black War Mammoth (Alliance)'),
+(33994, 3, 34203, 1, 0, 1, 1, 1, 1, 'Emalon the Storm Watcher (1) - Reins of the Grand Black War Mammoth (Horde)'),
+(35013, 1, 34204, 100, 0, 1, 2, 1, 1, 'Koralon the Flame Watcher - Tier 9 (Alliance)'),
+(35013, 2, 34203, 1, 0, 1, 2, 1, 1, 'Koralon the Flame Watcher - Reins of the Grand Black War Mammoth (Alliance)'),
+(35013, 4, 34204, 100, 0, 1, 1, 1, 1, 'Koralon the Flame Watcher - Tier 9 (Horde)'),
+(35013, 5, 34203, 1, 0, 1, 1, 1, 1, 'Koralon the Flame Watcher - Reins of the Grand Black War Mammoth (Horde)'),
+(35360, 1, 34205, 100, 0, 1, 2, 1, 2, 'Koralon the Flame Watcher (1) - Tier 9 (Alliance)'),
+(35360, 2, 34203, 1, 0, 1, 2, 1, 1, 'Koralon the Flame Watcher (1) - Reins of the Grand Black War Mammoth (Alliance)'),
+(35360, 4, 34205, 100, 0, 1, 1, 1, 2, 'Koralon the Flame Watcher (1) - Tier 9 (Horde)'),
+(35360, 5, 34203, 1, 0, 1, 1, 1, 1, 'Koralon the Flame Watcher (1) - Reins of the Grand Black War Mammoth (Horde)'),
+(38433, 2, 34203, 1, 0, 1, 2, 1, 1, 'Toravon the Ice Watcher - Reins of the Grand Black War Mammoth (Alliance)'),
+(38433, 3, 34203, 1, 0, 1, 1, 1, 1, 'Toravon the Ice Watcher - Reins of the Grand Black War Mammoth (Horde)'),
+(38462, 2, 34203, 1, 0, 1, 2, 1, 1, 'Toravon the Ice Watcher (1) - Reins of the Grand Black War Mammoth (Alliance)'),
+(38462, 3, 34203, 1, 0, 1, 1, 1, 1, 'Toravon the Ice Watcher (1) - Reins of the Grand Black War Mammoth (Horde)');
+
+DELETE FROM `conditions` WHERE `SourceTypeOrReferenceId` = 1 AND (`SourceGroup`, `SourceEntry`) IN ((31125, 2), (31125, 3), (31722, 2), (31722, 3), (33993, 2), (33993, 3), (33994, 2), (33994, 3), (35013, 1), (35013, 2), (35013, 4), (35013, 5), (35360, 1), (35360, 2), (35360, 4), (35360, 5), (38433, 2), (38433, 3), (38462, 2), (38462, 3));
+INSERT INTO `conditions` (`SourceTypeOrReferenceId`, `SourceGroup`, `SourceEntry`, `SourceId`, `ElseGroup`, `ConditionTypeOrReference`, `ConditionTarget`, `ConditionValue1`, `ConditionValue2`, `ConditionValue3`, `NegativeCondition`, `ErrorType`, `ErrorTextId`, `ScriptName`, `Comment`) VALUES
+(1, 31125, 2, 0, 0, 6, 0, 469, 0, 0, 0, 0, 0, '', 'Archavon the Stone Watcher - Reins of the Grand Black War Mammoth - looter is Alliance'),
+(1, 31125, 3, 0, 0, 6, 0, 67, 0, 0, 0, 0, 0, '', 'Archavon the Stone Watcher - Reins of the Grand Black War Mammoth - looter is Horde'),
+(1, 31722, 2, 0, 0, 6, 0, 469, 0, 0, 0, 0, 0, '', 'Archavon the Stone Watcher (1) - Reins of the Grand Black War Mammoth - looter is Alliance'),
+(1, 31722, 3, 0, 0, 6, 0, 67, 0, 0, 0, 0, 0, '', 'Archavon the Stone Watcher (1) - Reins of the Grand Black War Mammoth - looter is Horde'),
+(1, 33993, 2, 0, 0, 6, 0, 469, 0, 0, 0, 0, 0, '', 'Emalon the Storm Watcher - Reins of the Grand Black War Mammoth - looter is Alliance'),
+(1, 33993, 3, 0, 0, 6, 0, 67, 0, 0, 0, 0, 0, '', 'Emalon the Storm Watcher - Reins of the Grand Black War Mammoth - looter is Horde'),
+(1, 33994, 2, 0, 0, 6, 0, 469, 0, 0, 0, 0, 0, '', 'Emalon the Storm Watcher (1) - Reins of the Grand Black War Mammoth - looter is Alliance'),
+(1, 33994, 3, 0, 0, 6, 0, 67, 0, 0, 0, 0, 0, '', 'Emalon the Storm Watcher (1) - Reins of the Grand Black War Mammoth - looter is Horde'),
+(1, 35013, 1, 0, 0, 6, 0, 469, 0, 0, 0, 0, 0, '', 'Koralon the Flame Watcher - Tier 9 - looter is Alliance'),
+(1, 35013, 2, 0, 0, 6, 0, 469, 0, 0, 0, 0, 0, '', 'Koralon the Flame Watcher - Reins of the Grand Black War Mammoth - looter is Alliance'),
+(1, 35013, 4, 0, 0, 6, 0, 67, 0, 0, 0, 0, 0, '', 'Koralon the Flame Watcher - Tier 9 - looter is Horde'),
+(1, 35013, 5, 0, 0, 6, 0, 67, 0, 0, 0, 0, 0, '', 'Koralon the Flame Watcher - Reins of the Grand Black War Mammoth - looter is Horde'),
+(1, 35360, 1, 0, 0, 6, 0, 469, 0, 0, 0, 0, 0, '', 'Koralon the Flame Watcher (1) - Tier 9 - looter is Alliance'),
+(1, 35360, 2, 0, 0, 6, 0, 469, 0, 0, 0, 0, 0, '', 'Koralon the Flame Watcher (1) - Reins of the Grand Black War Mammoth - looter is Alliance'),
+(1, 35360, 4, 0, 0, 6, 0, 67, 0, 0, 0, 0, 0, '', 'Koralon the Flame Watcher (1) - Tier 9 - looter is Horde'),
+(1, 35360, 5, 0, 0, 6, 0, 67, 0, 0, 0, 0, 0, '', 'Koralon the Flame Watcher (1) - Reins of the Grand Black War Mammoth - looter is Horde'),
+(1, 38433, 2, 0, 0, 6, 0, 469, 0, 0, 0, 0, 0, '', 'Toravon the Ice Watcher - Reins of the Grand Black War Mammoth - looter is Alliance'),
+(1, 38433, 3, 0, 0, 6, 0, 67, 0, 0, 0, 0, 0, '', 'Toravon the Ice Watcher - Reins of the Grand Black War Mammoth - looter is Horde'),
+(1, 38462, 2, 0, 0, 6, 0, 469, 0, 0, 0, 0, 0, '', 'Toravon the Ice Watcher (1) - Reins of the Grand Black War Mammoth - looter is Alliance'),
+(1, 38462, 3, 0, 0, 6, 0, 67, 0, 0, 0, 0, 0, '', 'Toravon the Ice Watcher (1) - Reins of the Grand Black War Mammoth - looter is Horde');

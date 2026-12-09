@@ -17,6 +17,7 @@
 
 #include "ConfusedMovementGenerator.h"
 #include "Creature.h"
+#include "MotionMaster.h"
 #include "MovementDefines.h"
 #include "MoveSpline.h"
 #include "MoveSplineInit.h"
@@ -109,11 +110,11 @@ void ConfusedMovementGenerator<Player>::DoFinalize(Player* owner, bool active, b
 {
     AddFlag(MOVEMENTGENERATOR_FLAG_FINALIZED);
 
-    if (active)
-    {
+    if (!owner->GetMotionMaster()->HasBaseUnitStateBesides(this))
         owner->RemoveUnitFlag(UNIT_FLAG_CONFUSED);
+
+    if (active)
         owner->StopMoving();
-    }
 }
 
 template<>
@@ -121,9 +122,11 @@ void ConfusedMovementGenerator<Creature>::DoFinalize(Creature* owner, bool activ
 {
     AddFlag(MOVEMENTGENERATOR_FLAG_FINALIZED);
 
+    if (!owner->GetMotionMaster()->HasBaseUnitStateBesides(this))
+        owner->RemoveUnitFlag(UNIT_FLAG_CONFUSED);
+
     if (active)
     {
-        owner->RemoveUnitFlag(UNIT_FLAG_CONFUSED);
         owner->ClearUnitState(UNIT_STATE_CONFUSED_MOVE);
         if (owner->GetVictim())
             owner->SetTarget(owner->EnsureVictim()->GetGUID());

@@ -22,19 +22,39 @@
 #include "Object.h"
 #include "SharedDefines.h"
 #include <chrono>
+#include <set>
+#include <string>
 #include <vector>
 
 class Group;
+class Item;
 class Player;
+class TradeData;
 class Unit;
 class WorldObject;
 struct AchievementEntry;
 
 namespace EG
 {
+    enum HardcoreValues : uint8
+    {
+        HARDCORE_ABANDON_MIN_LEVEL = 40
+    };
+
+    TC_GAME_API void SendHardcoreDeathMessage(Player const* player);
+
     TC_GAME_API bool IsBoostedDay();
     TC_GAME_API void SetBoostedDay(bool active);
+
+    TC_GAME_API void LoadRealmFirstRetiredOrigins(std::string const& originRealmIds);
+    TC_GAME_API bool IsRealmFirstRetiredOrigin(uint32 originRealmId);
+    TC_GAME_API std::set<uint32> const& GetRealmFirstRetiredOrigins();
+
     TC_GAME_API bool CanEarnRealmFirst(Player const* player, AchievementEntry const* achievement);
+
+    TC_GAME_API void ConvertTradeItems(Item* items[], TradeData* trade, Player const* receiver);
+    TC_GAME_API uint32 GetFactionItemId(uint32 itemId, Player const* player);
+    TC_GAME_API void RestoreTradeItems(Item* items[], TradeData const* trade);
 
     constexpr std::chrono::year HolidayPackedDateMaxYear{ 2031 };
 

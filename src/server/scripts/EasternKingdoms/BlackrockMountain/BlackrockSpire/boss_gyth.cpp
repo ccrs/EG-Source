@@ -16,7 +16,6 @@
  */
 
 #include "blackrock_spire.h"
-#include "CommonHelpers.h"
 #include "GameObject.h"
 #include "InstanceScript.h"
 #include "MotionMaster.h"
@@ -145,13 +144,13 @@ struct boss_gyth : public BossAI
                         if (Creature* victor = me->FindNearestCreature(NPC_LORD_VICTOR_NEFARIUS, 150.0f, true))
                         {
                             victor->GetMotionMaster()->MoveIdle();
-                            DoAddEvent(9s, new Trinity::Helpers::Events::GenericEvent(victor, [](WorldObject* owner)
+                            DoAddEvent(9s, [](WorldObject* owner)
                             {
                                 if (Creature* victor = owner->ToCreature())
                                     victor->GetMotionMaster()->MovePath(11037368, false);
                                 return true;
-                            }), victor);
-                            DoAddEvent(9s + 7s, new Trinity::Helpers::Events::GenericEvent(victor, [](WorldObject* owner)
+                            }, victor);
+                            DoAddEvent(9s + 7s, [](WorldObject* owner)
                             {
                                 if (Creature* victor = owner->ToCreature())
                                 {
@@ -163,18 +162,18 @@ struct boss_gyth : public BossAI
                                     }
                                 }
                                 return true;
-                            }), victor);
-                            DoAddEvent(9s + 7s + 2s, new Trinity::Helpers::Events::GenericEvent(victor, [](WorldObject* owner)
+                            }, victor);
+                            DoAddEvent(9s + 7s + 2s, [](WorldObject* owner)
                             {
                                 if (Creature* victor = owner->ToCreature())
                                     victor->SetFacingTo(1.570796f, true);
                                 return true;
-                            }), victor);
-                            DoAddEvent(9s + 7s + 2s + 1s, new Trinity::Helpers::Events::GenericEvent(victor, [](WorldObject* owner)
+                            }, victor);
+                            DoAddEvent(9s + 7s + 2s + 1s, [](WorldObject* owner)
                             {
                                 owner->CastSpell(nullptr, 16337);
                                 return true;
-                            }), victor);
+                            }, victor);
                         }
                         events.ScheduleEvent(EVENT_SUMMONED_2, 2s);
                         break;

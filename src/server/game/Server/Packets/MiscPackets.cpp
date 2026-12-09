@@ -188,6 +188,21 @@ WorldPacket const* WorldPackets::Misc::Weather::Write()
     return &_worldPacket;
 }
 
+void WorldPackets::Misc::StandStateChange::Read()
+{
+    uint32 state;
+    _worldPacket >> state;
+
+    StandState = UnitStandStateType(state);
+}
+
+WorldPacket const* WorldPackets::Misc::StandStateUpdate::Write()
+{
+    _worldPacket << uint8(State);
+
+    return &_worldPacket;
+}
+
 WorldPacket const* WorldPackets::Misc::StartMirrorTimer::Write()
 {
     _worldPacket << uint32(Timer);
@@ -211,6 +226,19 @@ WorldPacket const* WorldPackets::Misc::PauseMirrorTimer::Write()
 WorldPacket const* WorldPackets::Misc::StopMirrorTimer::Write()
 {
     _worldPacket << uint32(Timer);
+
+    return &_worldPacket;
+}
+
+void WorldPackets::Misc::ZoneUpdate::Read()
+{
+    _worldPacket >> NewZone;
+}
+
+WorldPacket const* WorldPackets::Misc::ExplorationExperience::Write()
+{
+    _worldPacket << int32(AreaID);
+    _worldPacket << int32(Experience);
 
     return &_worldPacket;
 }
@@ -248,6 +276,13 @@ WorldPacket const* WorldPackets::Misc::RandomRoll::Write()
     _worldPacket << uint32(Max);
     _worldPacket << uint32(Result);
     _worldPacket << Roller;
+
+    return &_worldPacket;
+}
+
+WorldPacket const* WorldPackets::Misc::PhaseShiftChange::Write()
+{
+    _worldPacket << uint32(Phaseshift);
 
     return &_worldPacket;
 }

@@ -1,9 +1,27 @@
+/*
+ * This file is part of the TrinityCore Project. See AUTHORS file for Copyright information
+ *
+ * This program is free software; you can redistribute it and/or modify it
+ * under the terms of the GNU General Public License as published by the
+ * Free Software Foundation; either version 2 of the License, or (at your
+ * option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT
+ * ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+ * FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for
+ * more details.
+ *
+ * You should have received a copy of the GNU General Public License along
+ * with this program. If not, see <http://www.gnu.org/licenses/>.
+ */
+
 #include "ScriptMgr.h"
 #include "AnticheatMgr.h"
 #include "Channel.h"
 #include "ChannelMgr.h"
 #include "Chat.h"
 #include "CrossRealmChatMgr.h"
+#include "CustomFunctions.h"
 #include "DatabaseEnv.h"
 #include "Item.h"
 #include "Language.h"
@@ -300,6 +318,8 @@ class EG_Hardcore : public PlayerScript
             {
                 if (player->HasCustomFlag(CustomFlagsIndex::CUSTOM_HARDCORE, CustomFlags::CUSTOM_FLAG_HARDCORE_COMPLETED))
                     handler.SendSysMessage("|cffff8000This character was levelled to max level in Hardcore mode.|r");
+                else if (player->HasCustomFlag(CustomFlagsIndex::CUSTOM_HARDCORE, CustomFlags::CUSTOM_FLAG_HARDCORE_RETIRED))
+                    handler.SendSysMessage("|cffff8000This character fell in Hardcore mode and abandoned the run.|r");
 
                 return;
             }
@@ -309,7 +329,7 @@ class EG_Hardcore : public PlayerScript
                 if (player->IsAlive())
                     player->setDeathState(JUST_DIED);
 
-                handler.SendSysMessage("|cffff0000This character fell in Hardcore mode and is permanently dead.|r");
+                EG::SendHardcoreDeathMessage(player);
             }
             else
             {
@@ -346,7 +366,7 @@ class EG_Hardcore : public PlayerScript
                 secsToTimeString(secondsLeft, TimeFormat::ShortText).c_str());
             handler.SendSysMessage("Retiring keeps a permanent record that you levelled this character in Hardcore, unlocks every other character setting and returns you to regular play.");
             handler.SendSysMessage("To retire Hardcore now, type: |cffffffff.settings hardcore|r");
-            handler.SendSysMessage("|cffff0000If you die or let this time run out, Hardcore stays on this character forever.|r");
+            handler.SendSysMessage("|cffff0000If you let this time run out, Hardcore stays on this character: the only way out then is to fall and abandon the run, which is recorded as a failed run.|r");
         }
 
         static void GrantMilestone(Player* player, uint8 tier)

@@ -44,6 +44,7 @@
 #include "SpellAuraEffects.h"
 #include "SpellHistory.h"
 #include "SpellMgr.h"
+#include "SpellPackets.h"
 #include "SpellScript.h"
 #include "Vehicle.h"
 #include "Transmogrification.h"
@@ -2229,7 +2230,6 @@ class spell_gen_lifeblood_aura : public AuraScript
 
 enum GenericLifebloom
 {
-    SPELL_HEXLORD_MALACRASS_LIFEBLOOM_FINAL_HEAL        = 43422,
     SPELL_TUR_RAGEPAW_LIFEBLOOM_FINAL_HEAL              = 52552,
     SPELL_CENARION_SCOUT_LIFEBLOOM_FINAL_HEAL           = 53692,
     SPELL_TWISTED_VISAGE_LIFEBLOOM_FINAL_HEAL           = 57763,
@@ -3770,6 +3770,7 @@ class spell_gen_vampiric_touch : public AuraScript
 
 enum VehicleScaling
 {
+    SPELL_GEAR_SCALING_WG   = 65635, // EG
     SPELL_GEAR_SCALING      = 66668
 };
 
@@ -3794,6 +3795,10 @@ class spell_gen_vehicle_scaling : public AuraScript
             case SPELL_GEAR_SCALING:
                 factor = 1.0f;
                 baseItemLevel = 190;
+                break;
+            case SPELL_GEAR_SCALING_WG: // EG
+                factor = 1.0f;
+                baseItemLevel = 200;
                 break;
             default:
                 factor = 1.0f;
@@ -4677,15 +4682,17 @@ class spell_gen_charmed_unit_spell_cooldown : public SpellScript
         Unit* caster = GetCaster();
         if (Player* owner = caster->GetCharmerOrOwnerPlayerOrPlayerItself())
         {
-            WorldPacket data;
-            caster->GetSpellHistory()->BuildCooldownPacket(data, SPELL_COOLDOWN_FLAG_NONE, GetSpellInfo()->Id, GetSpellInfo()->RecoveryTime);
-            owner->SendDirectMessage(&data);
+            WorldPackets::Spells::SpellCooldown spellCooldown;
+            spellCooldown.Caster = caster->GetGUID();
+            spellCooldown.Flags = SPELL_COOLDOWN_FLAG_NONE;
+            spellCooldown.SpellCooldowns.emplace_back(GetSpellInfo()->Id, GetSpellInfo()->RecoveryTime);
+            owner->SendDirectMessage(spellCooldown.Write());
         }
     }
 
     void Register() override
     {
-        OnCast += SpellCastFn(spell_gen_charmed_unit_spell_cooldown::HandleCast);
+        AfterCast += SpellCastFn(spell_gen_charmed_unit_spell_cooldown::HandleCast); // EG
     }
 };
 
@@ -4803,7 +4810,6 @@ void AddSC_generic_spell_scripts()
     RegisterSpellScriptWithArgs(spell_gen_knock_away_threat_reduction, "spell_gen_knock_away_threat_reduction_50", 50);     // 18670, 18945
     RegisterSpellScriptWithArgs(spell_gen_knock_away_threat_reduction, "spell_gen_knock_away_threat_reduction_25", 25);     // 18813, 25778
     RegisterSpellAndAuraScriptPair(spell_gen_lifeblood, spell_gen_lifeblood_aura);
-    RegisterSpellScriptWithArgs(spell_gen_lifebloom, "spell_hexlord_lifebloom", SPELL_HEXLORD_MALACRASS_LIFEBLOOM_FINAL_HEAL);
     RegisterSpellScriptWithArgs(spell_gen_lifebloom, "spell_tur_ragepaw_lifebloom", SPELL_TUR_RAGEPAW_LIFEBLOOM_FINAL_HEAL);
     RegisterSpellScriptWithArgs(spell_gen_lifebloom, "spell_cenarion_scout_lifebloom", SPELL_CENARION_SCOUT_LIFEBLOOM_FINAL_HEAL);
     RegisterSpellScriptWithArgs(spell_gen_lifebloom, "spell_twisted_visage_lifebloom", SPELL_TWISTED_VISAGE_LIFEBLOOM_FINAL_HEAL);

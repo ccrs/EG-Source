@@ -42,7 +42,7 @@ namespace WorldPackets
             std::string Target; ///< Whisper target or channel name
         };
 
-        // SMSG_MESSAGECHAT
+        // SMSG_CHAT
         // SMSG_GM_MESSAGECHAT
         class TC_GAME_API Chat final : public ServerPacket
         {
@@ -75,7 +75,7 @@ namespace WorldPackets
         class Emote final : public ServerPacket
         {
         public:
-            Emote() : ServerPacket(SMSG_EMOTE, 4 + 8) { }
+            explicit Emote() : ServerPacket(SMSG_EMOTE, 4 + 8) { }
 
             WorldPacket const* Write() override;
 
@@ -108,10 +108,20 @@ namespace WorldPackets
             int32 SoundIndex = 0;
         };
 
+        class TC_GAME_API PrintNotification final : public ServerPacket
+        {
+        public:
+            explicit PrintNotification(std::string const& notifyText) : ServerPacket(SMSG_NOTIFICATION, notifyText.size() + 1), NotifyText(notifyText) { }
+
+            WorldPacket const* Write() override;
+
+            std::string NotifyText;
+        };
+
         class EmoteClient final : public ClientPacket
         {
         public:
-            EmoteClient(WorldPacket&& packet) : ClientPacket(CMSG_EMOTE, std::move(packet)) { }
+            explicit EmoteClient(WorldPacket&& packet) : ClientPacket(CMSG_EMOTE, std::move(packet)) { }
 
             void Read() override;
 
@@ -121,7 +131,7 @@ namespace WorldPackets
         class ChatServerMessage final : public ServerPacket
         {
         public:
-            ChatServerMessage() : ServerPacket(SMSG_CHAT_SERVER_MESSAGE, 4 + 20) { }
+            explicit ChatServerMessage() : ServerPacket(SMSG_CHAT_SERVER_MESSAGE, 4 + 20) { }
 
             WorldPacket const* Write() override;
 

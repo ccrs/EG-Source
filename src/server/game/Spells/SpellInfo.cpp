@@ -1127,8 +1127,10 @@ bool SpellInfo::IsStackableWithRanks() const
 {
     if (IsPassive())
         return false;
+
     if (PowerType != POWER_MANA && PowerType != POWER_HEALTH)
         return false;
+
     if (IsProfessionOrRiding())
         return false;
 
@@ -1658,7 +1660,7 @@ SpellCastResult SpellInfo::CheckTarget(WorldObject const* caster, WorldObject co
             return SPELL_FAILED_TARGET_AFFECTING_COMBAT;
 
         // only spells with SPELL_ATTR3_ONLY_TARGET_GHOSTS can target ghosts
-        if (HasAttribute(SPELL_ATTR3_ONLY_TARGET_GHOSTS) != unitTarget->HasAuraType(SPELL_AURA_GHOST))
+        if (HasAttribute(SPELL_ATTR3_ONLY_TARGET_GHOSTS) != unitTarget->HasAuraType(SPELL_AURA_GHOST) && !HasAttribute(SPELL_ATTR0_CU_ALLOW_GHOST_TARGET)) // EG
         {
             if (HasAttribute(SPELL_ATTR3_ONLY_TARGET_GHOSTS))
                 return SPELL_FAILED_TARGET_NOT_GHOST;
@@ -2023,7 +2025,10 @@ void SpellInfo::_LoadAuraState()
         {
             case 71465: // Divine Surge
             case 50241: // Evasive Charges
+            case 68403: // EG
                 return AURA_STATE_UNKNOWN22;
+            case 68402: // EG
+                return AURA_STATE_UNKNOWN19;
             case 9991:  // Touch of Zanzil
             case 35325: // Glowing Blood
             case 35328: // Lambent Blood
@@ -2761,6 +2766,7 @@ void SpellInfo::_LoadImmunityInfo()
                 {
                     case 42292: // PvP trinket
                     case 59752: // Every Man for Himself
+                    case 65547: // EG
                         mechanicImmunityMask |= IMMUNE_TO_MOVEMENT_IMPAIRMENT_AND_LOSS_CONTROL_MASK;
                         immuneInfo.AuraTypeImmune.insert(SPELL_AURA_USE_NORMAL_MOVEMENT_SPEED);
                         removeEffectsWithMechanic = true;

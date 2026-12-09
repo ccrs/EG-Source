@@ -239,6 +239,32 @@ void WorldPackets::Quest::QuestGiverQueryQuest::Read()
     _worldPacket >> RespondToGiver;
 }
 
+void WorldPackets::Quest::QuestGiverAcceptQuest::Read()
+{
+    _worldPacket >> QuestGiverGUID;
+    _worldPacket >> QuestID;
+    _worldPacket >> StartCheat;
+}
+
+void WorldPackets::Quest::QuestLogRemoveQuest::Read()
+{
+    _worldPacket >> Entry;
+}
+
+WorldPacket const* WorldPackets::Quest::QuestGiverQuestListMessage::Write()
+{
+    _worldPacket << QuestGiverGUID;
+    _worldPacket << Greeting;
+    _worldPacket << uint32(GreetEmoteDelay);
+    _worldPacket << uint32(GreetEmoteType);
+    _worldPacket << uint8(QuestDataText.size());
+
+    for (NPC::ClientGossipText const& gossip : QuestDataText)
+        _worldPacket << gossip;
+
+    return &_worldPacket;
+}
+
 WorldPacket const* WorldPackets::Quest::QuestGiverOfferRewardMessage::Write()
 {
     _worldPacket << QuestGiverGUID;

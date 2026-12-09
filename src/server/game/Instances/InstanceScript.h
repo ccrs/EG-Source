@@ -263,18 +263,16 @@ class TC_GAME_API InstanceScript : public ZoneScript
 
         virtual void FillInitialWorldStates(WorldPackets::WorldState::InitWorldStates& /*packet*/) { }
 
-        uint32 GetEncounterCount() const { return bosses.size(); }
+        uint32 GetEncounterCount() const { return uint32(bosses.size()); }
 
         // Only used by areatriggers that inherit from OnlyOnceAreaTriggerScript
         void MarkAreaTriggerDone(uint32 id) { _activatedAreaTriggers.insert(id); }
         void ResetAreaTriggerDone(uint32 id) { _activatedAreaTriggers.erase(id); }
         bool IsAreaTriggerDone(uint32 id) const { return _activatedAreaTriggers.find(id) != _activatedAreaTriggers.end(); }
 
-        // EG - new method: force respawn on encounters with multiple entities
-        // Force-respawn any queued (dead) creatures whose entry matches one of the given IDs.
-        // Removes in-memory corpse objects and clears the respawn timer so the creature spawns
-        // on the next grid tick. Safe to call when no grids are loaded (e.g. ReadSaveDataMore).
+        // EG
         void ForceRespawnQueuedCreaturesByEntry(std::vector<uint32> const& entries);
+        void EnforceItemLevelCap();
 
     protected:
         void SetHeaders(std::string const& dataHeaders);

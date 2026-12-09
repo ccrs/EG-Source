@@ -163,7 +163,12 @@ WorldPacket const* WorldPackets::Character::LogoutResponse::Write()
     return &_worldPacket;
 }
 
-void WorldPackets::Character::PlayedTimeClient::Read()
+void WorldPackets::Character::SetActionBarToggles::Read()
+{
+    _worldPacket >> Mask;
+}
+
+void WorldPackets::Character::RequestPlayedTime::Read()
 {
     _worldPacket >> TriggerScriptEvent;
 }
@@ -173,6 +178,26 @@ WorldPacket const* WorldPackets::Character::PlayedTime::Write()
     _worldPacket << uint32(TotalTime);
     _worldPacket << uint32(LevelTime);
     _worldPacket << uint8(TriggerScriptEvent);
+
+    return &_worldPacket;
+}
+
+void WorldPackets::Character::SetTitle::Read()
+{
+    _worldPacket >> TitleID;
+}
+
+void WorldPackets::Character::AlterApperance::Read()
+{
+    _worldPacket >> NewHairStyle;
+    _worldPacket >> NewHairColor;
+    _worldPacket >> NewFacialHair;
+    _worldPacket >> NewSkinColor;
+}
+
+WorldPacket const* WorldPackets::Character::BarberShopResult::Write()
+{
+    _worldPacket << int32(Result);
 
     return &_worldPacket;
 }

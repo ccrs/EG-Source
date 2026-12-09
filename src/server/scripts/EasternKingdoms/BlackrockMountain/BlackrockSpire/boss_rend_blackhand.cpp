@@ -16,7 +16,6 @@
  */
 
 #include "blackrock_spire.h"
-#include "CommonHelpers.h"
 #include "GameObject.h"
 #include "InstanceScript.h"
 #include "MotionMaster.h"
@@ -202,7 +201,7 @@ struct boss_rend_blackhand : public BossAI
         if (Creature* victor = me->FindNearestCreature(NPC_LORD_VICTOR_NEFARIUS, 150.0f, true))
         {
             victor->GetMotionMaster()->MoveIdle();
-            DoAddEvent(5s, new Trinity::Helpers::Events::GenericEvent(victor, [](WorldObject* owner)
+            DoAddEvent(5s, [](WorldObject* owner)
             {
                 if (Creature* victor = owner->ToCreature())
                 {
@@ -215,8 +214,8 @@ struct boss_rend_blackhand : public BossAI
                         portcullis2->SetGoState(GO_STATE_ACTIVE);
                 }
                 return true;
-            }), victor);
-            DoAddEvent(5s + 4s, new Trinity::Helpers::Events::GenericEvent(victor, [](WorldObject* owner)
+            }, victor);
+            DoAddEvent(5s + 4s, [](WorldObject* owner)
             {
                 if (Creature* victor = owner->ToCreature())
                 {
@@ -224,7 +223,7 @@ struct boss_rend_blackhand : public BossAI
                     victor->DespawnOrUnsummon(1s);
                 }
                 return true;
-            }), victor);
+            }, victor);
         }
         _JustDied();
     }

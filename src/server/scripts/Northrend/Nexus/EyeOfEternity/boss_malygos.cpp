@@ -22,7 +22,6 @@ Script Data End */
 #include "eye_of_eternity.h"
 #include "ChaseMovementGenerator.h"
 #include "CombatAI.h"
-#include "CommonHelpers.h"
 #include "Containers.h"
 #include "CreatureTextMgr.h"
 #include "GameObject.h"
@@ -31,7 +30,6 @@ Script Data End */
 #include "InstanceScript.h"
 #include "Map.h"
 #include "MotionMaster.h"
-#include "MovementTypedefs.h"
 #include "ObjectAccessor.h"
 #include "Player.h"
 #include "ScriptedCreature.h"
@@ -141,7 +139,6 @@ enum MalygosSpells
     // Transition /II-III/
     SPELL_RIDE_RED_DRAGON_BUDDY              = 56071,
     SPELL_SUMMON_RED_DRAGON_BUDDY_F_CAST     = 58846, // After implicitly hit player targets they will force cast 56070 on self
-    SPELL_VEHICLE_GEAR_SCALING = 66668, // Driver-stat scaling aura, handled by spell_gen_vehicle_scaling
     SPELL_DESTROY_PLATFORM_CHANNEL           = 58842,
     SPELL_DESTROY_PLATFORM_BOOM_VISUAL       = 59084,
     SPELL_DESTROY_PLATFORM_EVENT             = 59099,
@@ -1143,19 +1140,18 @@ struct npc_power_spark : public ScriptedAI
 
     void JustDied(Unit* /*killer*/) override
     {
-        float heightDiff = me->GetPositionZ() - me->GetFloorZ();
-        if (heightDiff <= 0.5f)
+        Milliseconds const fallTime = me->GetDeathFallTime();
+        if (fallTime == 0ms)
         {
             SpawnSurgeOfPower(me);
             return;
         }
 
-        Milliseconds duration = std::chrono::round<Milliseconds>(std::chrono::duration<float>(Movement::computeFallTime(heightDiff, false)));
-        DoAddEvent(duration, new Trinity::Helpers::Events::GenericEvent(me, [](WorldObject* spark) -> bool
+        DoAddEvent(fallTime, [](WorldObject* spark) -> bool
         {
             SpawnSurgeOfPower(spark->ToUnit());
             return true;
-        }));
+        });
     }
 
     static void SpawnSurgeOfPower(Unit* spark)
@@ -1530,14 +1526,10 @@ struct npc_wyrmrest_skytalon : public VehicleAI
         }
     }
 
-    void PassengerBoarded(Unit* unit, int8 /*seat*/, bool apply) override
+    void PassengerBoarded(Unit* /*unit*/, int8 /*seat*/, bool apply) override
     {
         if (apply)
-        {
-            if (unit->GetTypeId() == TYPEID_PLAYER)
-                unit->CastSpell(me, SPELL_VEHICLE_GEAR_SCALING, true);
             _events.ScheduleEvent(EVENT_MOVE_TO_MALYGOS, 1s);
-        }
         else
         {
             me->DespawnOrUnsummon(2050ms);

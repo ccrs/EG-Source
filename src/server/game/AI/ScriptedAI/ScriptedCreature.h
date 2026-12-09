@@ -222,7 +222,7 @@ struct TC_GAME_API ScriptedAI : public CreatureAI
         bool HealthAbovePct(uint32 pct) const;
 
         // Returns spells that meet the specified criteria from the creatures spell list
-        SpellInfo const* SelectSpell(Unit* target, uint32 school, uint32 mechanic, SelectTargetType targets, uint32 powerCostMin, uint32 powerCostMax, float rangeMin, float rangeMax, SelectEffect effect);
+        SpellInfo const* SelectSpell(Unit* target, uint32 school, uint32 mechanic, SelectTargetType targets, float rangeMin, float rangeMax, SelectEffect effect);
 
         void SetEquipmentSlots(bool loadDefault, int32 mainHand = EQUIP_NO_CHANGE, int32 offHand = EQUIP_NO_CHANGE, int32 ranged = EQUIP_NO_CHANGE);
 
@@ -250,6 +250,7 @@ struct TC_GAME_API ScriptedAI : public CreatureAI
         void SetAggressiveStateAfter(Milliseconds timer, Creature* who = nullptr, bool startCombat = true, Creature* summoner = nullptr, StartCombatArgs const& combatArgs = { });
 
         void DoAddEvent(Milliseconds timer, BasicEvent* event, WorldObject* who = nullptr);
+        void DoAddEvent(Milliseconds timer, std::function<bool(WorldObject*)>&& func, WorldObject* who = nullptr); // EG
 
         template <class T>
         inline T const& DUNGEON_MODE(T const& normal5, T const& heroic10) const

@@ -15,747 +15,296 @@
  * with this program. If not, see <http://www.gnu.org/licenses/>.
  */
 
-#include "ScriptMgr.h"
-#include "GridNotifiers.h"
+#include "trial_of_the_crusader.h"
+#include "Containers.h"
+#include "EnumFlag.h"
+#include "GameTime.h"
 #include "InstanceScript.h"
 #include "Map.h"
 #include "MotionMaster.h"
 #include "ObjectAccessor.h"
+#include "ObjectMgr.h"
 #include "Player.h"
 #include "ScriptedCreature.h"
+#include "ScriptMgr.h"
 #include "SpellAuraEffects.h"
+#include "SpellInfo.h"
+#include "SpellMgr.h"
 #include "SpellScript.h"
-#include "TemporarySummon.h"
-#include "trial_of_the_crusader.h"
+#include "TaskScheduler.h"
+#include <functional>
+#include <unordered_set>
 
-enum AIs
+enum FactionChampionsMisc
 {
-    AI_MELEE    = 0,
-    AI_RANGED   = 1,
-    AI_HEALER   = 2,
-    AI_PET      = 3
-};
+    SPELL_CHAMPIONS_AEGIS = 68595,
+    SPELL_TARGETING_MARKER_PROC = 65750,
+    SPELL_TARGETING_MARKER = 65482,
+    SPELL_ANALYZE_RAID_COMPOSITION = 65480,
+    SPELL_HIGH_ARMOR_TARGET = 65472,
+    SPELL_MEDIUM_ARMOR_TARGET = 65473,
+    SPELL_LOW_ARMOR_TARGET = 65474,
+    SPELL_BEING_ATTACKED = 66162,
+    SPELL_BEING_ATTACKED_STACK = 66161,
+    SPELL_LEAP = 67382,
+    SPELL_PVP_TRINKET = 65547,
+    SPELL_MELEE_EVALUATE_THREAT = 65789,
+    SPELL_NUKER_EVALUATE_THREAT = 65776,
+    SPELL_HEALER_EVALUATE_THREAT = 66156,
+    SPELL_HUNTER_EVALUATE_THREAT = 66202,
+    SPELL_FORBEARANCE = 25771,
+    SPELL_AVENGING_WRATH_MARKER = 61987,
+    SPELL_DIVINE_SHIELD_EXCLUDE_AURA = 61988,
 
-enum Spells
-{
-    // generic
-    SPELL_ANTI_AOE                  = 68595,
-    SPELL_PVP_TRINKET               = 65547,
+    SPELL_LIFEBLOOM = 66093,
+    SPELL_NOURISH = 66066,
+    SPELL_REGROWTH = 66067,
+    SPELL_REJUVENATION = 66065,
+    SPELL_TRANQUILITY = 66086,
+    SPELL_BARKSKIN = 65860,
+    SPELL_THORNS = 66068,
+    SPELL_NATURE_GRASP = 66071,
 
-    // druid healer
-    SPELL_LIFEBLOOM                 = 66093,
-    SPELL_NOURISH                   = 66066,
-    SPELL_REGROWTH                  = 66067,
-    SPELL_REJUVENATION              = 66065,
-    SPELL_TRANQUILITY               = 66086,
-    SPELL_BARKSKIN                  = 65860,
-    SPELL_THORNS                    = 66068,
-    SPELL_NATURE_GRASP              = 66071,
+    SPELL_LESSER_HEALING_WAVE = 66055,
+    SPELL_RIPTIDE = 66053,
+    SPELL_CLEANSE_SPIRIT = 66056,
+    SPELL_HEROISM = 65983,
+    SPELL_BLOODLUST = 65980,
+    SPELL_HEX = 66054,
+    SPELL_EARTH_SHIELD = 66063,
+    SPELL_EARTH_SHIELD_HEAL = 66064,
+    SPELL_EARTH_SHOCK = 65973,
+    SPELL_GROUNDING_TOTEM = 65989,
+    SPELL_WINDFURY_TOTEM = 65990,
+    SPELL_STRENGTH_OF_EARTH_TOTEM = 65991,
+    SPELL_TREMOR_TOTEM = 65992,
+    SPELL_HEALING_STREAM_TOTEM = 65995,
+    SPELL_SEARING_TOTEM = 65997,
 
-    // shaman healer
-    SPELL_HEALING_WAVE              = 66055,
-    SPELL_RIPTIDE                   = 66053,
-    SPELL_SPIRIT_CLEANSE            = 66056, //friendly only
-    SPELL_HEROISM                   = 65983,
-    SPELL_BLOODLUST                 = 65980,
-    SPELL_HEX                       = 66054,
-    SPELL_EARTH_SHIELD              = 66063,
-    SPELL_EARTH_SHOCK               = 65973,
-    AURA_EXHAUSTION                 = 57723,
-    AURA_SATED                      = 57724,
+    SPELL_HAND_OF_FREEDOM = 66115,
+    SPELL_DIVINE_SHIELD = 66010,
+    SPELL_CLEANSE = 66116,
+    SPELL_FLASH_OF_LIGHT = 66113,
+    SPELL_HOLY_LIGHT = 66112,
+    SPELL_HOLY_SHOCK = 66114,
+    SPELL_HAND_OF_PROTECTION = 66009,
+    SPELL_HAMMER_OF_JUSTICE = 66613,
 
-    // paladin healer
-    SPELL_HAND_OF_FREEDOM           = 68757,
-    SPELL_DIVINE_SHIELD             = 66010,
-    SPELL_CLEANSE                   = 66116,
-    SPELL_FLASH_OF_LIGHT            = 66113,
-    SPELL_HOLY_LIGHT                = 66112,
-    SPELL_HOLY_SHOCK                = 66114,
-    SPELL_HAND_OF_PROTECTION        = 66009,
-    SPELL_HAMMER_OF_JUSTICE         = 66613,
-    SPELL_FORBEARANCE               = 25771,
+    SPELL_RENEW = 66177,
+    SPELL_POWER_WORD_SHIELD = 66099,
+    SPELL_FLASH_HEAL = 66104,
+    SPELL_DISPEL_MAGIC = 65546,
+    SPELL_PSYCHIC_SCREAM = 65543,
+    SPELL_MANA_BURN = 66100,
+    SPELL_PENANCE = 66097,
 
-    // priest healer
-    SPELL_RENEW                     = 66177,
-    SPELL_SHIELD                    = 66099,
-    SPELL_FLASH_HEAL                = 66104,
-    SPELL_DISPEL                    = 65546,
-    SPELL_PSYCHIC_SCREAM            = 65543,
-    SPELL_MANA_BURN                 = 66100,
-    SPELL_PENANCE                   = 66097,
+    SPELL_SILENCE = 65542,
+    SPELL_VAMPIRIC_TOUCH = 65490,
+    SPELL_SHADOW_WORD_PAIN = 65541,
+    SPELL_MIND_FLAY = 65488,
+    SPELL_MIND_BLAST = 65492,
+    SPELL_PSYCHIC_HORROR = 65545,
+    SPELL_DISPERSION = 65544,
+    SPELL_DISPERSION_MANA = 60069,
+    SPELL_DISPERSION_IMMUNITY = 63230,
+    SPELL_SHADOWFORM = 37816,
 
-    // priest dps
-    SPELL_SILENCE                   = 65542,
-    SPELL_VAMPIRIC_TOUCH            = 65490,
-    SPELL_SW_PAIN                   = 65541,
-    SPELL_MIND_FLAY                 = 65488,
-    SPELL_MIND_BLAST                = 65492,
-    SPELL_HORROR                    = 65545,
-    SPELL_DISPERSION                = 65544,
-    SPELL_SHADOWFORM                = 16592,
-
-    // warlock
-    SPELL_HELLFIRE                   = 65816,
-    SPELL_CORRUPTION                 = 65810,
-    SPELL_CURSE_OF_AGONY             = 65814,
-    SPELL_CURSE_OF_EXHAUSTION        = 65815,
-    SPELL_FEAR                       = 65809,
-    SPELL_SEARING_PAIN               = 65819,
-    SPELL_SHADOW_BOLT                = 65821,
-    SPELL_UNSTABLE_AFFLICTION        = 65812,
+    SPELL_HELLFIRE = 65816,
+    SPELL_CORRUPTION = 65810,
+    SPELL_CURSE_OF_AGONY = 65814,
+    SPELL_CURSE_OF_EXHAUSTION = 65815,
+    SPELL_FEAR = 65809,
+    SPELL_SEARING_PAIN = 65819,
+    SPELL_SHADOW_BOLT = 65821,
+    SPELL_UNSTABLE_AFFLICTION = 65812,
     SPELL_UNSTABLE_AFFLICTION_DISPEL = 65813,
-    SPELL_SUMMON_FELHUNTER           = 67514,
+    SPELL_SUMMON_FELHUNTER = 67514,
 
-    // mage
-    SPELL_ARCANE_BARRAGE            = 65799,
-    SPELL_ARCANE_BLAST              = 65791,
-    SPELL_ARCANE_EXPLOSION          = 65800,
-    SPELL_BLINK                     = 65793,
-    SPELL_COUNTERSPELL              = 65790,
-    SPELL_FROST_NOVA                = 65792,
-    SPELL_FROSTBOLT                 = 65807,
-    SPELL_ICE_BLOCK                 = 65802,
-    SPELL_POLYMORPH                 = 65801,
+    SPELL_ARCANE_BARRAGE = 65799,
+    SPELL_ARCANE_BLAST = 65791,
+    SPELL_ARCANE_EXPLOSION = 65800,
+    SPELL_BLINK = 65793,
+    SPELL_COUNTERSPELL = 65790,
+    SPELL_FROST_NOVA = 65792,
+    SPELL_FROSTBOLT = 65807,
+    SPELL_ICE_BLOCK = 65802,
+    SPELL_POLYMORPH = 65801,
 
-    // hunter
-    SPELL_AIMED_SHOT                = 65883,
-    SPELL_DETERRENCE                = 65871,
-    SPELL_DISENGAGE                 = 65869,
-    SPELL_EXPLOSIVE_SHOT            = 65866,
-    SPELL_FROST_TRAP                = 65880,
-    SPELL_SHOOT                     = 65868,
-    SPELL_STEADY_SHOT               = 65867,
-    SPELL_WING_CLIP                 = 66207,
-    SPELL_WYVERN_STING              = 65877,
-    SPELL_CALL_PET                  = 67777,
+    SPELL_AIMED_SHOT = 65883,
+    SPELL_DETERRENCE = 65871,
+    SPELL_SELF_ROOT_FOREVER = 42716,
+    SPELL_DISENGAGE = 65869,
+    SPELL_DISENGAGE_LEAP = 65870,
+    SPELL_EXPLOSIVE_SHOT = 65866,
+    SPELL_FROST_TRAP = 65880,
+    SPELL_SHOOT = 65868,
+    SPELL_STEADY_SHOT = 65867,
+    SPELL_WING_CLIP = 66207,
+    SPELL_WYVERN_STING = 65877,
+    SPELL_WYVERN_STING_DAMAGE = 65878,
+    SPELL_CALL_PET = 67777,
 
-    // druid dps
-    SPELL_CYCLONE                   = 65859,
-    SPELL_ENTANGLING_ROOTS          = 65857,
-    SPELL_FAERIE_FIRE               = 65863,
-    SPELL_FORCE_OF_NATURE           = 65861,
-    SPELL_INSECT_SWARM              = 65855,
-    SPELL_MOONFIRE                  = 65856,
-    SPELL_STARFIRE                  = 65854,
-    SPELL_WRATH                     = 65862,
+    SPELL_CYCLONE = 65859,
+    SPELL_ENTANGLING_ROOTS = 65857,
+    SPELL_FAERIE_FIRE = 65863,
+    SPELL_FORCE_OF_NATURE = 65861,
+    SPELL_INSECT_SWARM = 65855,
+    SPELL_MOONFIRE = 65856,
+    SPELL_STARFIRE = 65854,
+    SPELL_WRATH = 65862,
 
-    // warrior
-    SPELL_BLADESTORM                = 65947,
-    SPELL_INTIMIDATING_SHOUT        = 65930,
-    SPELL_MORTAL_STRIKE             = 65926,
-    SPELL_CHARGE                    = 68764,
-    SPELL_DISARM                    = 65935,
-    SPELL_OVERPOWER                 = 65924,
-    SPELL_SUNDER_ARMOR              = 65936,
-    SPELL_SHATTERING_THROW          = 65940,
-    SPELL_RETALIATION               = 65932,
+    SPELL_BLADESTORM = 65947,
+    SPELL_INTIMIDATING_SHOUT = 65930,
+    SPELL_MORTAL_STRIKE = 65926,
+    SPELL_CHARGE = 65927,
+    SPELL_DISARM = 65935,
+    SPELL_OVERPOWER = 65924,
+    SPELL_UNRELENTING_ASSAULT = 65925,
+    SPELL_SUNDER_ARMOR = 65936,
+    SPELL_SHATTERING_THROW = 65940,
+    SPELL_SHATTERING_THROW_DISPEL = 65941,
+    SPELL_RETALIATION = 65932,
+    SPELL_RETALIATION_STRIKE = 65934,
 
-    // death knight
-    SPELL_CHAINS_OF_ICE             = 66020,
-    SPELL_DEATH_COIL                = 66019,
-    SPELL_DEATH_GRIP                = 66017,
-    SPELL_FROST_STRIKE              = 66047,
-    SPELL_ICEBOUND_FORTITUDE        = 66023,
-    SPELL_ICY_TOUCH                 = 66021,
-    SPELL_STRANGULATE               = 66018,
-    SPELL_DEATH_GRIP_PULL           = 64431,    // used at spellscript
+    SPELL_CHAINS_OF_ICE = 66020,
+    SPELL_DEATH_COIL = 66019,
+    SPELL_DEATH_GRIP = 66017,
+    SPELL_DEATH_GRIP_PULL = 49560,
+    SPELL_FROST_STRIKE = 66047,
+    SPELL_ICEBOUND_FORTITUDE = 66023,
+    SPELL_ICY_TOUCH = 66021,
+    SPELL_STRANGULATE = 66018,
 
-    // rogue
-    SPELL_FAN_OF_KNIVES             = 65955,
-    SPELL_BLIND                     = 65960,
-    SPELL_CLOAK                     = 65961,
-    SPELL_BLADE_FLURRY              = 65956,
-    SPELL_SHADOWSTEP                = 66178,
-    SPELL_HEMORRHAGE                = 65954,
-    SPELL_EVISCERATE                = 65957,
-    SPELL_WOUND_POISON              = 65962,
+    SPELL_FAN_OF_KNIVES = 65955,
+    SPELL_BLIND = 65960,
+    SPELL_CLOAK_OF_SHADOWS = 65961,
+    SPELL_BLADE_FLURRY = 65956,
+    SPELL_SHADOWSTEP = 66178,
+    SPELL_HEMORRHAGE = 65954,
+    SPELL_EVISCERATE = 65957,
+    SPELL_WOUND_POISON = 65963,
 
-    // shaman dps (some spells taken from shaman healer)
-    SPELL_LAVA_LASH                 = 65974,
-    SPELL_STORMSTRIKE               = 65970,
-    SPELL_WINDFURY                  = 65976,
+    SPELL_LAVA_LASH = 65974,
+    SPELL_STORMSTRIKE = 65970,
+    SPELL_WINDFURY_WEAPON = 65975,
+    SPELL_FLAMETONGUE_WEAPON = 65979,
+    SPELL_MAELSTROM_WEAPON = 65988,
+    SPELL_MAELSTROM_WEAPON_STACK = 65986,
+    SPELL_LIGHTNING_BOLT = 65987,
 
-    // paladin dps
-    SPELL_AVENGING_WRATH            = 66011,
-    SPELL_CRUSADER_STRIKE           = 66003,
-    SPELL_DIVINE_STORM              = 66006,
-    SPELL_HAMMER_OF_JUSTICE_RET     = 66007,
-    SPELL_JUDGEMENT_OF_COMMAND      = 66005,
-    SPELL_REPENTANCE                = 66008,
-    SPELL_SEAL_OF_COMMAND           = 66004,
+    SPELL_AVENGING_WRATH = 66011,
+    SPELL_CRUSADER_STRIKE = 66003,
+    SPELL_DIVINE_STORM = 66006,
+    SPELL_HAMMER_OF_JUSTICE_RETRIBUTION = 66007,
+    SPELL_JUDGEMENT_OF_COMMAND = 66005,
+    SPELL_REPENTANCE = 66008,
+    SPELL_SEAL_OF_COMMAND = 66004,
 
-    // warlock pet
-    SPELL_DEVOUR_MAGIC              = 67518,
-    SPELL_SPELL_LOCK                = 67519,
+    SPELL_DEVOUR_MAGIC = 67518,
+    SPELL_SPELL_LOCK = 67519,
+    SPELL_CLAW = 67793,
 
-    // hunter pet
-    SPELL_CLAW                      = 67793
+    NPC_TREMOR_TOTEM = 5913,
+    NPC_GROUNDING_TOTEM = 5925,
+    NPC_WINDFURY_TOTEM = 6112,
+    NPC_STRENGTH_OF_EARTH_TOTEM = 31129,
+    NPC_HEALING_STREAM_TOTEM = 34686,
+    NPC_SEARING_TOTEM = 34687,
+
+    DATA_IS_HEALER = 1
 };
 
-enum Events
+enum ChampionFlags : uint8
 {
-    // generic
-    EVENT_THREAT                    = 1,
-    EVENT_REMOVE_CC                 = 2,
-
-    // druid healer
-    EVENT_LIFEBLOOM                 = 1,
-    EVENT_NOURISH                   = 2,
-    EVENT_REGROWTH                  = 3,
-    EVENT_REJUVENATION              = 4,
-    EVENT_TRANQUILITY               = 5,
-    EVENT_HEAL_BARKSKIN             = 6,
-    EVENT_THORNS                    = 7,
-    EVENT_NATURE_GRASP              = 8,
-
-    // shaman healer
-    EVENT_HEALING_WAVE              = 1,
-    EVENT_RIPTIDE                   = 2,
-    EVENT_SPIRIT_CLEANSE            = 3,
-    EVENT_HEAL_BLOODLUST_HEROISM    = 4,
-    EVENT_HEX                       = 5,
-    EVENT_EARTH_SHIELD              = 6,
-    EVENT_HEAL_EARTH_SHOCK          = 7,
-
-    // paladin healer
-    EVENT_HAND_OF_FREEDOM           = 1,
-    EVENT_HEAL_DIVINE_SHIELD        = 2,
-    EVENT_CLEANSE                   = 3,
-    EVENT_FLASH_OF_LIGHT            = 4,
-    EVENT_HOLY_LIGHT                = 5,
-    EVENT_HOLY_SHOCK                = 6,
-    EVENT_HEAL_HAND_OF_PROTECTION   = 7,
-    EVENT_HAMMER_OF_JUSTICE         = 8,
-
-    // priest healer
-    EVENT_RENEW                     = 1,
-    EVENT_SHIELD                    = 2,
-    EVENT_FLASH_HEAL                = 3,
-    EVENT_HEAL_DISPEL               = 4,
-    EVENT_HEAL_PSYCHIC_SCREAM       = 5,
-    EVENT_MANA_BURN                 = 6,
-    EVENT_PENANCE                   = 7,
-
-    // priest dps
-    EVENT_SILENCE                   = 1,
-    EVENT_VAMPIRIC_TOUCH            = 2,
-    EVENT_SW_PAIN                   = 3,
-    EVENT_MIND_BLAST                = 4,
-    EVENT_HORROR                    = 5,
-    EVENT_DISPERSION                = 6,
-    EVENT_DPS_DISPEL                = 7,
-    EVENT_DPS_PSYCHIC_SCREAM        = 8,
-
-    // warlock
-    EVENT_HELLFIRE                  = 1,
-    EVENT_CORRUPTION                = 2,
-    EVENT_CURSE_OF_AGONY            = 3,
-    EVENT_CURSE_OF_EXHAUSTION       = 4,
-    EVENT_FEAR                      = 5,
-    EVENT_SEARING_PAIN              = 6,
-    EVENT_UNSTABLE_AFFLICTION       = 7,
-
-    // mage
-    EVENT_ARCANE_BARRAGE            = 1,
-    EVENT_ARCANE_BLAST              = 2,
-    EVENT_ARCANE_EXPLOSION          = 3,
-    EVENT_BLINK                     = 4,
-    EVENT_COUNTERSPELL              = 5,
-    EVENT_FROST_NOVA                = 6,
-    EVENT_ICE_BLOCK                 = 7,
-    EVENT_POLYMORPH                 = 8,
-
-    // hunter
-    EVENT_AIMED_SHOT                = 1,
-    EVENT_DETERRENCE                = 2,
-    EVENT_DISENGAGE                 = 3,
-    EVENT_EXPLOSIVE_SHOT            = 4,
-    EVENT_FROST_TRAP                = 5,
-    EVENT_STEADY_SHOT               = 6,
-    EVENT_WING_CLIP                 = 7,
-    EVENT_WYVERN_STING              = 8,
-
-    // druid dps
-    EVENT_CYCLONE                   = 1,
-    EVENT_ENTANGLING_ROOTS          = 2,
-    EVENT_FAERIE_FIRE               = 3,
-    EVENT_FORCE_OF_NATURE           = 4,
-    EVENT_INSECT_SWARM              = 5,
-    EVENT_MOONFIRE                  = 6,
-    EVENT_STARFIRE                  = 7,
-    EVENT_DPS_BARKSKIN              = 8,
-
-    // warrior
-    EVENT_BLADESTORM                = 1,
-    EVENT_INTIMIDATING_SHOUT        = 2,
-    EVENT_MORTAL_STRIKE             = 3,
-    EVENT_WARR_CHARGE               = 4,
-    EVENT_DISARM                    = 5,
-    EVENT_OVERPOWER                 = 6,
-    EVENT_SUNDER_ARMOR              = 7,
-    EVENT_SHATTERING_THROW          = 8,
-    EVENT_RETALIATION               = 9,
-
-    // death knight
-    EVENT_CHAINS_OF_ICE             = 1,
-    EVENT_DEATH_COIL                = 2,
-    EVENT_DEATH_GRIP                = 3,
-    EVENT_FROST_STRIKE              = 4,
-    EVENT_ICEBOUND_FORTITUDE        = 5,
-    EVENT_ICY_TOUCH                 = 6,
-    EVENT_STRANGULATE               = 7,
-
-    // rogue
-    EVENT_FAN_OF_KNIVES             = 1,
-    EVENT_BLIND                     = 2,
-    EVENT_CLOAK                     = 3,
-    EVENT_BLADE_FLURRY              = 4,
-    EVENT_SHADOWSTEP                = 5,
-    EVENT_HEMORRHAGE                = 6,
-    EVENT_EVISCERATE                = 7,
-    EVENT_WOUND_POISON              = 8,
-
-    // shaman dps
-    EVENT_DPS_EARTH_SHOCK           = 1,
-    EVENT_LAVA_LASH                 = 2,
-    EVENT_STORMSTRIKE               = 3,
-    EVENT_DPS_BLOODLUST_HEROISM     = 4,
-    EVENT_DEPLOY_TOTEM              = 5,
-    EVENT_WINDFURY                  = 6,
-
-    // paladin dps
-    EVENT_AVENGING_WRATH            = 1,
-    EVENT_CRUSADER_STRIKE           = 2,
-    EVENT_DIVINE_STORM              = 3,
-    EVENT_HAMMER_OF_JUSTICE_RET     = 4,
-    EVENT_JUDGEMENT_OF_COMMAND      = 5,
-    EVENT_REPENTANCE                = 6,
-    EVENT_DPS_HAND_OF_PROTECTION    = 7,
-    EVENT_DPS_DIVINE_SHIELD         = 8,
-
-    // warlock pet
-    EVENT_DEVOUR_MAGIC              = 1,
-    EVENT_SPELL_LOCK                = 2
+    CHAMPION_FLAG_MELEE_ATTACK = 0x01,
+    CHAMPION_FLAG_RANGED = 0x02,
+    CHAMPION_FLAG_HEALER = 0x04
 };
 
-Position const FactionChampionLoc[] =
+DEFINE_ENUM_FLAG(ChampionFlags);
+
+static std::unordered_set<uint32> const TotemEntries = { NPC_TREMOR_TOTEM, NPC_GROUNDING_TOTEM, NPC_WINDFURY_TOTEM, NPC_STRENGTH_OF_EARTH_TOTEM, NPC_HEALING_STREAM_TOTEM, NPC_SEARING_TOTEM };
+
+struct ChampionTargetOptions
 {
-    { 514.231f, 105.569f, 418.234f, 0 },               //  0 - Horde Initial Pos 0
-    { 508.334f, 115.377f, 418.234f, 0 },               //  1 - Horde Initial Pos 1
-    { 506.454f, 126.291f, 418.234f, 0 },               //  2 - Horde Initial Pos 2
-    { 506.243f, 106.596f, 421.592f, 0 },               //  3 - Horde Initial Pos 3
-    { 499.885f, 117.717f, 421.557f, 0 },               //  4 - Horde Initial Pos 4
-
-    { 613.127f, 100.443f, 419.74f, 0 },                //  5 - Ally Initial Pos 0
-    { 621.126f, 128.042f, 418.231f, 0 },               //  6 - Ally Initial Pos 1
-    { 618.829f, 113.606f, 418.232f, 0 },               //  7 - Ally Initial Pos 2
-    { 625.845f, 112.914f, 421.575f, 0 },               //  8 - Ally Initial Pos 3
-    { 615.566f, 109.653f, 418.234f, 0 },               //  9 - Ally Initial Pos 4
-
-    { 535.469f, 113.012f, 394.66f, 0 },                // 10 - Horde Final Pos 0
-    { 526.417f, 137.465f, 394.749f, 0 },               // 11 - Horde Final Pos 1
-    { 528.108f, 111.057f, 395.289f, 0 },               // 12 - Horde Final Pos 2
-    { 519.92f, 134.285f, 395.289f, 0 },                // 13 - Horde Final Pos 3
-    { 533.648f, 119.148f, 394.646f, 0 },               // 14 - Horde Final Pos 4
-    { 531.399f, 125.63f, 394.708f, 0 },                // 15 - Horde Final Pos 5
-    { 528.958f, 131.47f, 394.73f, 0 },                 // 16 - Horde Final Pos 6
-    { 526.309f, 116.667f, 394.833f, 0 },               // 17 - Horde Final Pos 7
-    { 524.238f, 122.411f, 394.819f, 0 },               // 18 - Horde Final Pos 8
-    { 521.901f, 128.488f, 394.832f, 0 }                // 19 - Horde Final Pos 9
+    float Range = 0.0f;
+    bool ExceptVictim = false;
+    uint32 WithoutAura = 0;
+    bool Casting = false;
 };
 
-struct boss_toc_champion_controller : public BossAI
+struct ChampionAllyOptions
 {
-    boss_toc_champion_controller(Creature* creature) : BossAI(creature, DATA_FACTION_CRUSADERS)
+    float Range = 0.0f;
+    uint32 WithoutAura = 0;
+    uint32 DispelMask = 0;
+    uint32 MechanicMask = 0;
+    bool Healer = false;
+    uint32 MinStacks = 0;
+    int32 HealthBelowPct = 0;
+};
+
+struct npc_toc_combatantAI : public ScriptedAI
+{
+    npc_toc_combatantAI(Creature* creature, uint32 evaluateThreatSpell, ChampionFlags flags) : ScriptedAI(creature), _instance(creature->GetInstanceScript()), _evaluateThreatSpell(evaluateThreatSpell), _flags(flags)
     {
-        Initialize();
-    }
-
-    void Initialize()
-    {
-        _championsNotStarted = 0;
-        _championsFailed = 0;
-        _championsKilled = 0;
-        _inProgress = false;
-    }
-
-    void Reset() override
-    {
-        Initialize();
-    }
-
-    void JustSummoned(Creature* /*summon*/) override { }
-
-    std::vector<uint32> SelectChampions(Team playerTeam)
-    {
-        std::vector<uint32> vHealersEntries;
-        vHealersEntries.clear();
-        vHealersEntries.push_back(playerTeam == ALLIANCE ? NPC_HORDE_DRUID_RESTORATION : NPC_ALLIANCE_DRUID_RESTORATION);
-        vHealersEntries.push_back(playerTeam == ALLIANCE ? NPC_HORDE_PALADIN_HOLY : NPC_ALLIANCE_PALADIN_HOLY);
-        vHealersEntries.push_back(playerTeam == ALLIANCE ? NPC_HORDE_PRIEST_DISCIPLINE : NPC_ALLIANCE_PRIEST_DISCIPLINE);
-        vHealersEntries.push_back(playerTeam == ALLIANCE ? NPC_HORDE_SHAMAN_RESTORATION : NPC_ALLIANCE_SHAMAN_RESTORATION);
-
-        std::vector<uint32> vOtherEntries;
-        vOtherEntries.clear();
-        vOtherEntries.push_back(playerTeam == ALLIANCE ? NPC_HORDE_DEATH_KNIGHT : NPC_ALLIANCE_DEATH_KNIGHT);
-        vOtherEntries.push_back(playerTeam == ALLIANCE ? NPC_HORDE_HUNTER : NPC_ALLIANCE_HUNTER);
-        vOtherEntries.push_back(playerTeam == ALLIANCE ? NPC_HORDE_MAGE : NPC_ALLIANCE_MAGE);
-        vOtherEntries.push_back(playerTeam == ALLIANCE ? NPC_HORDE_ROGUE : NPC_ALLIANCE_ROGUE);
-        vOtherEntries.push_back(playerTeam == ALLIANCE ? NPC_HORDE_WARLOCK : NPC_ALLIANCE_WARLOCK);
-        vOtherEntries.push_back(playerTeam == ALLIANCE ? NPC_HORDE_WARRIOR : NPC_ALLIANCE_WARRIOR);
-
-        uint8 healersSubtracted = 2;
-        if (instance->instance->GetSpawnMode() == RAID_DIFFICULTY_25MAN_NORMAL || instance->instance->GetSpawnMode() == RAID_DIFFICULTY_25MAN_HEROIC)
-            healersSubtracted = 1;
-        for (uint8 i = 0; i < healersSubtracted; ++i)
+        SetBoundary(_instance->GetBossBoundary(DATA_FACTION_CRUSADERS));
+        _scheduler.SetValidator([this]
         {
-            uint8 pos = urand(0, vHealersEntries.size() - 1);
-            switch (vHealersEntries[pos])
-            {
-                case NPC_ALLIANCE_DRUID_RESTORATION:
-                    vOtherEntries.push_back(NPC_ALLIANCE_DRUID_BALANCE);
-                    break;
-                case NPC_HORDE_DRUID_RESTORATION:
-                    vOtherEntries.push_back(NPC_HORDE_DRUID_BALANCE);
-                    break;
-                case NPC_ALLIANCE_PALADIN_HOLY:
-                    vOtherEntries.push_back(NPC_ALLIANCE_PALADIN_RETRIBUTION);
-                    break;
-                case NPC_HORDE_PALADIN_HOLY:
-                    vOtherEntries.push_back(NPC_HORDE_PALADIN_RETRIBUTION);
-                    break;
-                case NPC_ALLIANCE_PRIEST_DISCIPLINE:
-                    vOtherEntries.push_back(NPC_ALLIANCE_PRIEST_SHADOW);
-                    break;
-                case NPC_HORDE_PRIEST_DISCIPLINE:
-                    vOtherEntries.push_back(NPC_HORDE_PRIEST_SHADOW);
-                    break;
-                case NPC_ALLIANCE_SHAMAN_RESTORATION:
-                    vOtherEntries.push_back(NPC_ALLIANCE_SHAMAN_ENHANCEMENT);
-                    break;
-                case NPC_HORDE_SHAMAN_RESTORATION:
-                    vOtherEntries.push_back(NPC_HORDE_SHAMAN_ENHANCEMENT);
-                    break;
-                default:
-                    break;
-            }
-            vHealersEntries.erase(vHealersEntries.begin() + pos);
-        }
-
-        if (instance->instance->GetSpawnMode() == RAID_DIFFICULTY_10MAN_NORMAL || instance->instance->GetSpawnMode() == RAID_DIFFICULTY_10MAN_HEROIC)
-            for (uint8 i = 0; i < 4; ++i)
-                vOtherEntries.erase(vOtherEntries.begin() + urand(0, vOtherEntries.size() - 1));
-
-        std::vector<uint32> vChampionEntries;
-        vChampionEntries.clear();
-        for (uint8 i = 0; i < vHealersEntries.size(); ++i)
-            vChampionEntries.push_back(vHealersEntries[i]);
-        for (uint8 i = 0; i < vOtherEntries.size(); ++i)
-            vChampionEntries.push_back(vOtherEntries[i]);
-
-        return vChampionEntries;
+            return !me->HasUnitState(UNIT_STATE_CASTING);
+        });
     }
 
-    void SummonChampions(Team playerTeam)
+    void JustAppeared() override
     {
-        std::vector<Position> vChampionJumpOrigin;
-        if (playerTeam == ALLIANCE)
-            for (uint8 i = 0; i < 5; i++)
-                vChampionJumpOrigin.push_back(FactionChampionLoc[i]);
-        else
-            for (uint8 i = 5; i < 10; i++)
-                vChampionJumpOrigin.push_back(FactionChampionLoc[i]);
-
-        std::vector<Position> vChampionJumpTarget;
-        for (uint8 i = 10; i < 20; i++)
-            vChampionJumpTarget.push_back(FactionChampionLoc[i]);
-        std::vector<uint32> vChampionEntries = SelectChampions(playerTeam);
-
-        for (uint8 i = 0; i < vChampionEntries.size(); ++i)
-        {
-            uint8 pos = urand(0, vChampionJumpTarget.size()-1);
-            if (Creature* champion = me->SummonCreature(vChampionEntries[i], vChampionJumpOrigin[urand(0, vChampionJumpOrigin.size()-1)], TEMPSUMMON_MANUAL_DESPAWN))
-            {
-                summons.Summon(champion);
-                champion->SetReactState(REACT_PASSIVE);
-                champion->SetUnitFlag(UNIT_FLAG_NON_ATTACKABLE);
-                champion->SetImmuneToPC(false);
-                if (playerTeam == ALLIANCE)
-                {
-                    champion->SetHomePosition(vChampionJumpTarget[pos].GetPositionX(), vChampionJumpTarget[pos].GetPositionY(), vChampionJumpTarget[pos].GetPositionZ(), 0);
-                    champion->GetMotionMaster()->MoveJump(vChampionJumpTarget[pos], 20.0f, 20.0f);
-                    champion->SetOrientation(0);
-                }
-                else
-                {
-                    champion->SetHomePosition((ToCCommonLoc[1].GetPositionX()*2)-vChampionJumpTarget[pos].GetPositionX(), vChampionJumpTarget[pos].GetPositionY(), vChampionJumpTarget[pos].GetPositionZ(), 3);
-                    champion->GetMotionMaster()->MoveJump((ToCCommonLoc[1].GetPositionX() * 2) - vChampionJumpTarget[pos].GetPositionX(), vChampionJumpTarget[pos].GetPositionY(), vChampionJumpTarget[pos].GetPositionZ(), vChampionJumpTarget[pos].GetOrientation(), 20.0f, 20.0f);
-                    champion->SetOrientation(3);
-                }
-            }
-            vChampionJumpTarget.erase(vChampionJumpTarget.begin()+pos);
-        }
+        DoCastSelf(SPELL_CHAMPIONS_AEGIS, true);
+        DoCastSelf(SPELL_BEING_ATTACKED, true);
     }
 
-    void SetData(uint32 uiType, uint32 uiData) override
+    void JustSummoned(Creature* summon) override
     {
-        switch (uiType)
-        {
-            case 0:
-                SummonChampions((Team)uiData);
-                break;
-            case 1:
-                for (SummonList::iterator i = summons.begin(); i != summons.end(); ++i)
-                {
-                    if (Creature* summon = ObjectAccessor::GetCreature(*me, *i))
-                    {
-                        summon->SetReactState(REACT_AGGRESSIVE);
-                        summon->RemoveUnitFlag(UNIT_FLAG_NON_ATTACKABLE);
-                        summon->SetImmuneToPC(false);
-                    }
-                }
-                break;
-            case 2:
-                switch (uiData)
-                {
-                    case FAIL:
-                        _championsFailed++;
-                        if (_championsFailed + _championsKilled >= summons.size())
-                        {
-                            instance->SetBossState(DATA_FACTION_CRUSADERS, FAIL);
-                            summons.DespawnAll();
-                            me->DespawnOrUnsummon();
-                        }
-                        break;
-                    case IN_PROGRESS:
-                        if (!_inProgress)
-                        {
-                            _championsNotStarted = 0;
-                            _championsFailed = 0;
-                            _championsKilled = 0;
-                            _inProgress = true;
-                            summons.DoZoneInCombat();
-                            instance->SetBossState(DATA_FACTION_CRUSADERS, IN_PROGRESS);
-                        }
-                        break;
-                    case DONE:
-                    {
-                        _championsKilled++;
-                        if (_championsKilled == 1)
-                            instance->SetData(DATA_FACTION_CRUSADERS, 0); // Used in Resilience will Fix Achievement
-                        else if (_championsKilled >= summons.size())
-                        {
-                            instance->SetBossState(DATA_FACTION_CRUSADERS, DONE);
-                            summons.DespawnAll();
-                            me->DespawnOrUnsummon();
-                        }
-                        break;
-                    }
-                    default:
-                        break;
-                }
-                break;
-            default:
-                break;
-        }
-    }
-    private:
-        uint32 _championsNotStarted;
-        uint32 _championsFailed;
-        uint32 _championsKilled;
-        bool   _inProgress;
-};
-
-struct boss_faction_championsAI : public BossAI
-{
-    boss_faction_championsAI(Creature* creature, uint32 aitype) : BossAI(creature, DATA_FACTION_CHAMPIONS), _teamInstance(0)
-    {
-        _aiType = aitype;
-        SetBoundary(instance->GetBossBoundary(DATA_FACTION_CRUSADERS));
+        _instance->SetGuidData(DATA_CHAMPION_SUMMON, summon->GetGUID());
     }
 
-    void Reset() override
+    bool CanAIAttack(Unit const* target) const override
     {
-        _teamInstance = instance->GetData(DATA_TEAM);
-        _events.ScheduleEvent(EVENT_THREAT, 5s);
-        if (IsHeroic() && (_aiType != AI_PET))
-            _events.ScheduleEvent(EVENT_REMOVE_CC, 5s);
-    }
-
-    void JustReachedHome() override
-    {
-        if (Creature* pChampionController = instance->GetCreature(DATA_FACTION_CRUSADERS))
-            pChampionController->AI()->SetData(2, FAIL);
-        me->DespawnOrUnsummon();
-    }
-
-    float CalculateThreat(float distance, float armor, uint32 health)
-    {
-        float dist_mod = (_aiType == AI_MELEE || _aiType == AI_PET) ? 15.0f / (15.0f + distance) : 1.0f;
-        float armor_mod = (_aiType == AI_MELEE || _aiType == AI_PET) ? armor / 16635.0f : 0.0f;
-        float eh = (health + 1) * (1.0f + armor_mod);
-        return dist_mod * 30000.0f / eh;
-    }
-
-    void UpdateThreat()
-    {
-        for (ThreatReference* ref : me->GetThreatManager().GetModifiableThreatList())
-            if (Player* victim = ref->GetVictim()->ToPlayer())
-            {
-                ref->ScaleThreat(0.0f);
-                ref->AddThreat(1000000.0f * CalculateThreat(me->GetDistance2d(victim), victim->GetArmor(), victim->GetHealth()));
-            }
-    }
-
-    void UpdatePower()
-    {
-        if (me->GetPowerType() == POWER_MANA)
-            me->ModifyPower(POWER_MANA, me->GetMaxPower(POWER_MANA) / 3);
-    }
-
-    void RemoveCC()
-    {
-        me->RemoveAurasByType(SPELL_AURA_MOD_STUN);
-        me->RemoveAurasByType(SPELL_AURA_MOD_FEAR);
-        me->RemoveAurasByType(SPELL_AURA_MOD_ROOT);
-        me->RemoveAurasByType(SPELL_AURA_MOD_PACIFY);
-        me->RemoveAurasByType(SPELL_AURA_MOD_CONFUSE);
-        //DoCast(me, SPELL_PVP_TRINKET);
-    }
-
-    void JustDied(Unit* /*killer*/) override
-    {
-        if (_aiType != AI_PET)
-            if (Creature* pChampionController = instance->GetCreature(DATA_FACTION_CRUSADERS))
-                pChampionController->AI()->SetData(2, DONE);
+        return IsInBoundary(target);
     }
 
     void JustEngagedWith(Unit* /*who*/) override
     {
-        DoCast(me, SPELL_ANTI_AOE, true);
+        me->SetReactState(REACT_AGGRESSIVE);
         me->SetCombatPulseDelay(5);
-        me->setActive(true);
         DoZoneInCombat();
-        if (Creature* pChampionController = instance->GetCreature(DATA_FACTION_CRUSADERS))
-            pChampionController->AI()->SetData(2, IN_PROGRESS);
-    }
-
-    void KilledUnit(Unit* who) override
-    {
-        if (who->GetTypeId() == TYPEID_PLAYER)
+        _instance->SetBossState(DATA_FACTION_CRUSADERS, IN_PROGRESS);
+        DoCastSelf(SPELL_ANALYZE_RAID_COMPOSITION, true);
+        _scheduler.Schedule(4s, 8s, [this](TaskContext context)
         {
-            if (_teamInstance == ALLIANCE)
-            {
-                if (Creature* varian = instance->GetCreature(DATA_VARIAN))
-                    varian->AI()->DoAction(ACTION_SAY_KILLED_PLAYER);
-            }
-            else if (Creature* garrosh = instance->GetCreature(DATA_GARROSH))
-                garrosh->AI()->DoAction(ACTION_SAY_KILLED_PLAYER);
-        }
+            DoCastSelf(_evaluateThreatSpell, true);
+            context.Repeat(5s, 8s);
+        });
+        ScheduleAbilities();
     }
 
-    Creature* SelectRandomFriendlyMissingBuff(uint32 spell)
+    void KilledUnit(Unit* victim) override
     {
-        std::list<Creature*> lst = DoFindFriendlyMissingBuff(40.0f, spell);
-        std::list<Creature*>::const_iterator itr = lst.begin();
-        if (lst.empty())
-            return nullptr;
-        advance(itr, rand32() % lst.size());
-        return (*itr);
-    }
-
-    Unit* SelectEnemyCaster(bool /*casting*/)
-    {
-        for (auto const& pair : me->GetCombatManager().GetPvECombatRefs())
-            if (Player* player = pair.second->GetOther(me)->ToPlayer())
-                if (player->GetPowerType() == POWER_MANA)
-                    return player;
-        return nullptr;
-    }
-
-    uint32 EnemiesInRange(float distance)
-    {
-        uint32 count = 0;
-        for (ThreatReference const* ref : me->GetThreatManager().GetUnsortedThreatList())
-            if (me->GetDistance2d(ref->GetVictim()) < distance)
-                ++count;
-        return count;
+        if (victim->GetTypeId() == TYPEID_PLAYER)
+            _instance->SetData(DATA_CHAMPION_KILLED_PLAYER, 0);
     }
 
     void AttackStart(Unit* who) override
     {
-        if (!who)
-            return;
-
-        if (me->Attack(who, true))
-        {
-            AddThreat(who, 10.0f);
-
-            if (_aiType == AI_MELEE || _aiType == AI_PET)
-                DoStartMovement(who);
-            else
-                DoStartMovement(who, 20.0f);
-            SetCombatMovement(true);
-        }
+        if (_flags.HasFlag(CHAMPION_FLAG_HEALER))
+            me->Attack(who, false);
+        else if (_flags.HasFlag(CHAMPION_FLAG_RANGED))
+            AttackStartCaster(who, 20.0f);
+        else
+            ScriptedAI::AttackStart(who);
     }
 
-    void UpdateAI(uint32 diff) override
+    uint32 GetData(uint32 type) const override
     {
-        _events.Update(diff);
-
-        while (uint32 eventId = _events.ExecuteEvent())
-        {
-            switch (eventId)
-            {
-                case EVENT_THREAT:
-                    UpdatePower();
-                    UpdateThreat();
-                    _events.ScheduleEvent(EVENT_THREAT, 4s);
-                    return;
-                case EVENT_REMOVE_CC:
-                    if (me->HasBreakableByDamageCrowdControlAura())
-                    {
-                        RemoveCC();
-                        _events.RescheduleEvent(EVENT_REMOVE_CC, 2min);
-                    }
-                    else
-                        _events.RescheduleEvent(EVENT_REMOVE_CC, 3s);
-                    return;
-                default:
-                    return;
-            }
-        }
-
-        if (_aiType == AI_MELEE || _aiType == AI_PET)
-            DoMeleeAttackIfReady();
-    }
-
-    private:
-        uint32 _aiType;
-        uint32 _teamInstance;
-        // make sure that every bosses separate events dont mix with these _events
-        EventMap _events;
-};
-
-/********************************************************************
-                            HEALERS
-********************************************************************/
-struct npc_toc_druid : public boss_faction_championsAI
-{
-    npc_toc_druid(Creature* creature) : boss_faction_championsAI(creature, AI_HEALER) { }
-
-    void Reset() override
-    {
-        boss_faction_championsAI::Reset();
-        events.ScheduleEvent(EVENT_LIFEBLOOM, 5s, 15s);
-        events.ScheduleEvent(EVENT_NOURISH, 5s, 15s);
-        events.ScheduleEvent(EVENT_REGROWTH, 5s, 15s);
-        events.ScheduleEvent(EVENT_REJUVENATION, 5s, 15s);
-        events.ScheduleEvent(EVENT_TRANQUILITY, 5s, 20s);
-        events.ScheduleEvent(EVENT_HEAL_BARKSKIN, 15s, 25s);
-        events.ScheduleEvent(EVENT_THORNS, 2s);
-        events.ScheduleEvent(EVENT_NATURE_GRASP, 3s, 20s);
-        SetEquipmentSlots(false, 51799, EQUIP_NO_CHANGE, EQUIP_NO_CHANGE);
+        return type == DATA_IS_HEALER && _flags.HasFlag(CHAMPION_FLAG_HEALER) ? 1 : 0;
     }
 
     void UpdateAI(uint32 diff) override
@@ -763,1302 +312,1423 @@ struct npc_toc_druid : public boss_faction_championsAI
         if (!UpdateVictim())
             return;
 
-        events.Update(diff);
-        boss_faction_championsAI::UpdateAI(diff);
-
-        if (me->HasUnitState(UNIT_STATE_CASTING))
-            return;
-
-        while (uint32 eventId = events.ExecuteEvent())
+        _scheduler.Update(diff, [this]
         {
-            switch (eventId)
-            {
-                case EVENT_LIFEBLOOM:
-                    if (Unit* target = me->DoFindLowestHPFriendlyInRange(40.0f))
-                        DoCast(target, SPELL_LIFEBLOOM);
-                    events.ScheduleEvent(EVENT_LIFEBLOOM, 5s, 15s);
-                    return;
-                case EVENT_NOURISH:
-                    if (Unit* target = me->DoFindLowestHPFriendlyInRange(40.0f))
-                        DoCast(target, SPELL_NOURISH);
-                    events.ScheduleEvent(EVENT_NOURISH, 5s, 15s);
-                    return;
-                case EVENT_REGROWTH:
-                    if (Unit* target = me->DoFindLowestHPFriendlyInRange(40.0f))
-                        DoCast(target, SPELL_REGROWTH);
-                    events.ScheduleEvent(EVENT_REGROWTH, 5s, 15s);
-                    return;
-                case EVENT_REJUVENATION:
-                    if (Unit* target = me->DoFindLowestHPFriendlyInRange(40.0f))
-                        DoCast(target, SPELL_REJUVENATION);
-                    events.ScheduleEvent(EVENT_REJUVENATION, 5s, 15s);
-                    return;
-                case EVENT_TRANQUILITY:
-                    DoCastAOE(SPELL_TRANQUILITY);
-                    events.ScheduleEvent(EVENT_TRANQUILITY, 15s, 40s);
-                    return;
-                case EVENT_HEAL_BARKSKIN:
-                    if (HealthBelowPct(30))
-                    {
-                        DoCast(me, SPELL_BARKSKIN);
-                        events.RescheduleEvent(EVENT_HEAL_BARKSKIN, 60s);
-                    }
-                    else
-                        events.RescheduleEvent(EVENT_HEAL_BARKSKIN, 3s);
-                    return;
-                case EVENT_THORNS:
-                    if (Creature* target = SelectRandomFriendlyMissingBuff(SPELL_THORNS))
-                        DoCast(target, SPELL_THORNS);
-                    events.ScheduleEvent(EVENT_THORNS, 25s, 40s);
-                    return;
-                case EVENT_NATURE_GRASP:
-                    DoCast(me, SPELL_NATURE_GRASP);
-                    events.ScheduleEvent(EVENT_NATURE_GRASP, 1min);
-                    return;
-                default:
-                    return;
-            }
-        }
+            if (_flags.HasFlag(CHAMPION_FLAG_MELEE_ATTACK))
+                DoMeleeAttackIfReady();
+        });
     }
+
+protected:
+    virtual void ScheduleAbilities() = 0;
+
+    void ScheduleAbility(Milliseconds firstMin, Milliseconds firstMax, Milliseconds repeatMin, Milliseconds repeatMax, std::function<bool()> ability)
+    {
+        _scheduler.Schedule(firstMin, firstMax, [this, repeatMin, repeatMax, ability = std::move(ability)](TaskContext context)
+        {
+            if (GameTime::Now() < _globalCooldown || !ability())
+            {
+                context.Repeat(500ms);
+                return;
+            }
+
+            _globalCooldown = GameTime::Now() + 1500ms;
+            context.Repeat(repeatMin, repeatMax);
+        });
+    }
+
+    bool TryCast(Unit* target, uint32 spellId)
+    {
+        if (!target)
+            return false;
+
+        return DoCast(target, spellId) == SPELL_CAST_OK;
+    }
+
+    Unit* SelectPlayer(ChampionTargetOptions const& options)
+    {
+        uint32 const aura = options.WithoutAura ? sSpellMgr->GetSpellIdForDifficulty(options.WithoutAura, me) : 0;
+        return SelectTarget(SelectTargetMethod::Random, 0, [this, &options, aura](Unit const* target)
+        {
+            if (target->GetTypeId() != TYPEID_PLAYER)
+                return false;
+
+            if (!me->IsWithinCombatRange(target, options.Range))
+                return false;
+
+            if (options.ExceptVictim && target == me->GetVictim())
+                return false;
+
+            if (aura && target->HasAura(aura))
+                return false;
+
+            if (options.Casting && !target->HasUnitState(UNIT_STATE_CASTING))
+                return false;
+
+            return me->IsWithinLOSInMap(target);
+        });
+    }
+
+    Creature* SelectAlly(ChampionAllyOptions const& options)
+    {
+        uint32 const aura = options.WithoutAura ? sSpellMgr->GetSpellIdForDifficulty(options.WithoutAura, me) : 0;
+        std::vector<Creature*> allies;
+        for (uint32 type = DATA_CHAMPION; !_instance->GetGuidData(type).IsEmpty(); ++type)
+        {
+            Creature* ally = ObjectAccessor::GetCreature(*me, _instance->GetGuidData(type));
+            if (!ally)
+                continue;
+
+            if (!ally->IsAlive())
+                continue;
+
+            if (ally->IsTotem())
+                continue;
+
+            if (!me->IsWithinDistInMap(ally, options.Range))
+                continue;
+
+            if (aura && ally->HasAura(aura))
+                continue;
+
+            if (options.DispelMask)
+            {
+                DispelChargesList dispelList;
+                ally->GetDispellableAuraList(me, options.DispelMask, dispelList);
+                if (dispelList.empty())
+                    continue;
+            }
+
+            if (options.MechanicMask && !ally->HasAuraWithMechanic(options.MechanicMask))
+                continue;
+
+            if (options.Healer && !ally->AI()->GetData(DATA_IS_HEALER))
+                continue;
+
+            if (options.MinStacks && !IsFocused(ally, options.MinStacks))
+                continue;
+
+            if (options.HealthBelowPct && !ally->HealthBelowPct(options.HealthBelowPct))
+                continue;
+
+            if (!me->IsWithinLOSInMap(ally))
+                continue;
+
+            allies.push_back(ally);
+        }
+        return allies.empty() ? nullptr : Trinity::Containers::SelectRandomContainerElement(allies);
+    }
+
+    uint32 GetEnemiesInRange(float range) const
+    {
+        uint32 count = 0;
+        for (ThreatReference const* ref : me->GetThreatManager().GetUnsortedThreatList())
+            if (ref->GetVictim()->GetTypeId() == TYPEID_PLAYER && me->IsWithinCombatRange(ref->GetVictim(), range))
+                ++count;
+        return count;
+    }
+
+    bool IsHeroic25() const
+    {
+        return IsHeroic() && Is25ManRaid();
+    }
+
+    bool IsFocused(Unit const* unit, uint32 stacks) const
+    {
+        return unit->GetAuraCount(SPELL_BEING_ATTACKED_STACK) >= (Is25ManRaid() ? std::min<uint32>(stacks * 5 / 2, sSpellMgr->AssertSpellInfo(SPELL_BEING_ATTACKED_STACK)->StackAmount) : stacks);
+    }
+
+    InstanceScript* _instance;
+    TaskScheduler _scheduler;
+
+private:
+    uint32 _evaluateThreatSpell;
+    EnumFlag<ChampionFlags> const _flags;
+    TimePoint _globalCooldown;
 };
 
-struct npc_toc_shaman : public boss_faction_championsAI
+struct npc_toc_championAI : public npc_toc_combatantAI
 {
-    npc_toc_shaman(Creature* creature) : boss_faction_championsAI(creature, AI_HEALER) { }
+    npc_toc_championAI(Creature* creature, uint32 evaluateThreatSpell, ChampionFlags flags) : npc_toc_combatantAI(creature, evaluateThreatSpell, flags) { }
 
-    void Reset() override
+    void JustAppeared() override
     {
-        boss_faction_championsAI::Reset();
-        events.ScheduleEvent(EVENT_HEALING_WAVE, 5s, 10s);
-        events.ScheduleEvent(EVENT_RIPTIDE, 5s, 20s);
-        events.ScheduleEvent(EVENT_SPIRIT_CLEANSE, 15s, 25s);
-        events.ScheduleEvent(EVENT_HEAL_BLOODLUST_HEROISM, 20s);
-        events.ScheduleEvent(EVENT_HEX, 5s, 30s);
-        events.ScheduleEvent(EVENT_EARTH_SHIELD, 1s);
-        events.ScheduleEvent(EVENT_HEAL_EARTH_SHOCK, 5s, 30s);
-        SetEquipmentSlots(false, 49992, EQUIP_NO_CHANGE, EQUIP_NO_CHANGE);
-    }
-
-    void UpdateAI(uint32 diff) override
-    {
-        if (!UpdateVictim())
-            return;
-
-        events.Update(diff);
-        boss_faction_championsAI::UpdateAI(diff);
-
-        if (me->HasUnitState(UNIT_STATE_CASTING))
-            return;
-
-        while (uint32 eventId = events.ExecuteEvent())
+        me->SetReactState(REACT_PASSIVE);
+        npc_toc_combatantAI::JustAppeared();
+        DoCastSelf(SPELL_TARGETING_MARKER_PROC, true);
+        if (uint32 mana = me->GetCreateMana())
         {
-            switch (eventId)
-            {
-                case EVENT_HEALING_WAVE:
-                    if (Unit* target = me->DoFindLowestHPFriendlyInRange(40.0f))
-                        DoCast(target, SPELL_HEALING_WAVE);
-                    events.ScheduleEvent(EVENT_HEALING_WAVE, 3s, 5s);
-                    return;
-                case EVENT_RIPTIDE:
-                    if (Unit* target = me->DoFindLowestHPFriendlyInRange(40.0f))
-                        DoCast(target, SPELL_RIPTIDE);
-                    events.ScheduleEvent(EVENT_RIPTIDE, 5s, 15s);
-                    return;
-                case EVENT_SPIRIT_CLEANSE:
-                    if (Unit* target = me->DoFindLowestHPFriendlyInRange(40.0f))
-                        DoCast(target, SPELL_SPIRIT_CLEANSE);
-                    events.ScheduleEvent(EVENT_SPIRIT_CLEANSE, 15s, 35s);
-                    return;
-                case EVENT_HEAL_BLOODLUST_HEROISM:
-                    if (me->GetFaction()) // alliance = 1
-                    {
-                        if (!me->HasAura(AURA_EXHAUSTION))
-                            DoCastAOE(SPELL_HEROISM);
-                    }
-                    else
-                    {
-                        if (!me->HasAura(AURA_SATED))
-                            DoCastAOE(SPELL_BLOODLUST);
-                    }
-                    events.ScheduleEvent(EVENT_HEAL_BLOODLUST_HEROISM, 5min);
-                    return;
-                case EVENT_HEX:
-                    if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0, NonTankTargetSelector(me)))
-                        DoCast(target, SPELL_HEX);
-                    events.ScheduleEvent(EVENT_HEX, 15s, 30s);
-                    return;
-                case EVENT_EARTH_SHIELD:
-                    if (Creature* target = SelectRandomFriendlyMissingBuff(SPELL_EARTH_SHIELD))
-                        DoCast(target, SPELL_EARTH_SHIELD);
-                    events.ScheduleEvent(EVENT_EARTH_SHIELD, 15s, 30s);
-                    return;
-                case EVENT_HEAL_EARTH_SHOCK:
-                    if (Unit* target = SelectEnemyCaster(true))
-                        DoCast(target, SPELL_EARTH_SHOCK);
-                    events.ScheduleEvent(EVENT_HEAL_EARTH_SHOCK, 10s, 20s);
-                    return;
-                default:
-                    return;
-            }
+            PlayerClassLevelInfo classInfo;
+            sObjectMgr->GetPlayerClassLevelInfo(me->GetClass(), me->GetLevel(), &classInfo);
+            me->SetCreateMana(classInfo.basemana);
+            me->SetStatFlatModifier(UNIT_MOD_MANA, BASE_VALUE, float(mana) - float(classInfo.basemana));
         }
-    }
-};
-
-struct npc_toc_paladin : public boss_faction_championsAI
-{
-    npc_toc_paladin(Creature* creature) : boss_faction_championsAI(creature, AI_HEALER) { }
-
-    void Reset() override
-    {
-        boss_faction_championsAI::Reset();
-        events.ScheduleEvent(EVENT_HAND_OF_FREEDOM, 10s, 20s);
-        events.ScheduleEvent(EVENT_HEAL_DIVINE_SHIELD, 20s);
-        events.ScheduleEvent(EVENT_CLEANSE, 20s, 30s);
-        events.ScheduleEvent(EVENT_FLASH_OF_LIGHT, 5s, 10s);
-        events.ScheduleEvent(EVENT_HOLY_LIGHT, 10s, 15s);
-        events.ScheduleEvent(EVENT_HOLY_SHOCK, 10s, 15s);
-        events.ScheduleEvent(EVENT_HEAL_HAND_OF_PROTECTION, 30s, 60s);
-        events.ScheduleEvent(EVENT_HAMMER_OF_JUSTICE, 10s, 30s);
-        SetEquipmentSlots(false, 50771, 47079, EQUIP_NO_CHANGE);
-    }
-
-    void UpdateAI(uint32 diff) override
-    {
-        if (!UpdateVictim())
-            return;
-
-        events.Update(diff);
-        boss_faction_championsAI::UpdateAI(diff);
-
-        if (me->HasUnitState(UNIT_STATE_CASTING))
-            return;
-
-        while (uint32 eventId = events.ExecuteEvent())
-        {
-            switch (eventId)
-            {
-                case EVENT_HAND_OF_FREEDOM:
-                    if (Unit* target = SelectRandomFriendlyMissingBuff(SPELL_HAND_OF_FREEDOM))
-                        DoCast(target, SPELL_HAND_OF_FREEDOM);
-                    events.ScheduleEvent(EVENT_HAND_OF_FREEDOM, 15s, 35s);
-                    return;
-                case EVENT_HEAL_DIVINE_SHIELD:
-                    if (HealthBelowPct(30) && !me->HasAura(SPELL_FORBEARANCE))
-                    {
-                        DoCast(me, SPELL_DIVINE_SHIELD);
-                        events.RescheduleEvent(EVENT_HEAL_DIVINE_SHIELD, 5min);
-                    }
-                    else
-                        events.RescheduleEvent(EVENT_HEAL_DIVINE_SHIELD, 5s);
-                    return;
-                case EVENT_CLEANSE:
-                    if (Unit* target = me->DoFindLowestHPFriendlyInRange(40.0f))
-                        DoCast(target, SPELL_CLEANSE);
-                    events.ScheduleEvent(EVENT_CLEANSE, 10s, 30s);
-                    return;
-                case EVENT_FLASH_OF_LIGHT:
-                    if (Unit* target = me->DoFindLowestHPFriendlyInRange(40.0f))
-                        DoCast(target, SPELL_FLASH_OF_LIGHT);
-                    events.ScheduleEvent(EVENT_FLASH_OF_LIGHT, 3s, 5s);
-                    return;
-                case EVENT_HOLY_LIGHT:
-                    if (Unit* target = me->DoFindLowestHPFriendlyInRange(40.0f))
-                        DoCast(target, SPELL_HOLY_LIGHT);
-                    events.ScheduleEvent(EVENT_HOLY_LIGHT, 5s, 10s);
-                    return;
-                case EVENT_HOLY_SHOCK:
-                    if (Unit* target = me->DoFindLowestHPFriendlyInRange(40.0f))
-                        DoCast(target, SPELL_HOLY_SHOCK);
-                    events.ScheduleEvent(EVENT_HOLY_SHOCK, 10s, 15s);
-                    return;
-                case EVENT_HEAL_HAND_OF_PROTECTION:
-                    if (Unit* target = me->DoFindLowestHPFriendlyInRange(30.0f))
-                    {
-                        if (!target->HasAura(SPELL_FORBEARANCE))
-                        {
-                            DoCast(target, SPELL_HAND_OF_PROTECTION);
-                            events.RescheduleEvent(EVENT_HEAL_HAND_OF_PROTECTION, 5min);
-                        }
-                        else
-                            events.RescheduleEvent(EVENT_HEAL_HAND_OF_PROTECTION, 3s);
-                    }
-                    else
-                        events.RescheduleEvent(EVENT_HEAL_HAND_OF_PROTECTION, 10s);
-                    return;
-                case EVENT_HAMMER_OF_JUSTICE:
-                    if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0, 15.0f, true))
-                        DoCast(target, SPELL_HAMMER_OF_JUSTICE);
-                    events.ScheduleEvent(EVENT_HAMMER_OF_JUSTICE, 40s);
-                    return;
-                default:
-                    return;
-            }
-        }
-    }
-};
-
-struct npc_toc_priest : public boss_faction_championsAI
-{
-    npc_toc_priest(Creature* creature) : boss_faction_championsAI(creature, AI_HEALER) { }
-
-    void Reset() override
-    {
-        boss_faction_championsAI::Reset();
-        events.ScheduleEvent(EVENT_RENEW, 3s, 10s);
-        events.ScheduleEvent(EVENT_SHIELD, 5s, 15s);
-        events.ScheduleEvent(EVENT_FLASH_HEAL, 5s, 10s);
-        events.ScheduleEvent(EVENT_HEAL_DISPEL, 10s, 20s);
-        events.ScheduleEvent(EVENT_HEAL_PSYCHIC_SCREAM, 10s, 30s);
-        events.ScheduleEvent(EVENT_MANA_BURN, 15s, 30s);
-        events.ScheduleEvent(EVENT_PENANCE, 10s, 20s);
-        SetEquipmentSlots(false, 49992, EQUIP_NO_CHANGE, EQUIP_NO_CHANGE);
-    }
-
-    void UpdateAI(uint32 diff) override
-    {
-        if (!UpdateVictim())
-            return;
-
-        events.Update(diff);
-        boss_faction_championsAI::UpdateAI(diff);
-
-        if (me->HasUnitState(UNIT_STATE_CASTING))
-            return;
-
-        while (uint32 eventId = events.ExecuteEvent())
-        {
-            switch (eventId)
-            {
-                case EVENT_RENEW:
-                    if (Unit* target = me->DoFindLowestHPFriendlyInRange(40.0f))
-                        DoCast(target, SPELL_RENEW);
-                    events.ScheduleEvent(EVENT_RENEW, 3s, 5s);
-                    return;
-                case EVENT_SHIELD:
-                    if (Unit* target = me->DoFindLowestHPFriendlyInRange(40.0f))
-                        DoCast(target, SPELL_SHIELD);
-                    events.ScheduleEvent(EVENT_SHIELD, 15s, 35s);
-                    return;
-                case EVENT_FLASH_HEAL:
-                    if (Unit* target = me->DoFindLowestHPFriendlyInRange(40.0f))
-                        DoCast(target, SPELL_FLASH_HEAL);
-                    events.ScheduleEvent(EVENT_FLASH_HEAL, 3s, 5s);
-                    return;
-                case EVENT_HEAL_DISPEL:
-                    if (Unit* target = urand(0, 1) ? SelectTarget(SelectTargetMethod::Random, 0, 30.0f, true) : me->DoFindLowestHPFriendlyInRange(40.0f))
-                        DoCast(target, SPELL_DISPEL);
-                    events.ScheduleEvent(EVENT_HEAL_DISPEL, 10s, 20s);
-                    return;
-                case EVENT_HEAL_PSYCHIC_SCREAM:
-                    if (EnemiesInRange(10.0f) >= 2)
-                        DoCastAOE(SPELL_PSYCHIC_SCREAM);
-                    events.ScheduleEvent(EVENT_HEAL_PSYCHIC_SCREAM, 10s, 25s);
-                    return;
-                case EVENT_MANA_BURN:
-                    if (Unit* target = SelectEnemyCaster(false))
-                        DoCast(target, SPELL_MANA_BURN);
-                    events.ScheduleEvent(EVENT_MANA_BURN, 15s, 30s);
-                    return;
-                case EVENT_PENANCE:
-                    if (Unit* target = me->DoFindLowestHPFriendlyInRange(40.0f))
-                        DoCast(target, SPELL_PENANCE);
-                    events.ScheduleEvent(EVENT_PENANCE, 10s, 20s);
-                    return;
-                default:
-                    return;
-            }
-        }
-    }
-};
-
-/********************************************************************
-                            RANGED
-********************************************************************/
-struct npc_toc_shadow_priest : public boss_faction_championsAI
-{
-    npc_toc_shadow_priest(Creature* creature) : boss_faction_championsAI(creature, AI_RANGED) { }
-
-    void Reset() override
-    {
-        boss_faction_championsAI::Reset();
-        events.ScheduleEvent(EVENT_SILENCE, 10s, 25s);
-        events.ScheduleEvent(EVENT_VAMPIRIC_TOUCH, 5s, 15s);
-        events.ScheduleEvent(EVENT_SW_PAIN, 3s, 10s);
-        events.ScheduleEvent(EVENT_MIND_BLAST, 5s, 15s);
-        events.ScheduleEvent(EVENT_HORROR, 10s, 25s);
-        events.ScheduleEvent(EVENT_DISPERSION, 20s, 40s);
-        events.ScheduleEvent(EVENT_DPS_DISPEL, 10s, 20s);
-        events.ScheduleEvent(EVENT_DPS_PSYCHIC_SCREAM, 10s, 30s);
-        SetEquipmentSlots(false, 50040, EQUIP_NO_CHANGE, EQUIP_NO_CHANGE);
-        DoCast(me, SPELL_SHADOWFORM);
-    }
-
-    void UpdateAI(uint32 diff) override
-    {
-        if (!UpdateVictim())
-            return;
-
-        events.Update(diff);
-        boss_faction_championsAI::UpdateAI(diff);
-
-        if (me->HasUnitState(UNIT_STATE_CASTING))
-            return;
-
-        while (uint32 eventId = events.ExecuteEvent())
-        {
-            switch (eventId)
-            {
-                case EVENT_SILENCE:
-                    if (Unit* target = SelectEnemyCaster(true))
-                        DoCast(target, SPELL_SILENCE);
-                    events.ScheduleEvent(EVENT_SILENCE, 10s, 25s);
-                    return;
-                case EVENT_VAMPIRIC_TOUCH:
-                    if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0, 30.0f, true))
-                        DoCast(target, SPELL_VAMPIRIC_TOUCH);
-                    events.ScheduleEvent(EVENT_VAMPIRIC_TOUCH, 10s, 35s);
-                    return;
-                case EVENT_SW_PAIN:
-                    if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0, 40.0f, true))
-                        DoCast(target, SPELL_SW_PAIN);
-                    events.ScheduleEvent(EVENT_SW_PAIN, 10s, 35s);
-                    return;
-                case EVENT_MIND_BLAST:
-                    DoCastVictim(SPELL_MIND_BLAST);
-                    events.ScheduleEvent(EVENT_MIND_BLAST, 10s, 20s);
-                    return;
-                case EVENT_HORROR:
-                    DoCastVictim(SPELL_HORROR);
-                    events.ScheduleEvent(EVENT_HORROR, 15s, 35s);
-                    return;
-                case EVENT_DISPERSION:
-                    if (HealthBelowPct(40))
-                    {
-                        DoCast(me, SPELL_DISPERSION);
-                        events.RescheduleEvent(EVENT_DISPERSION, 180s);
-                    }
-                    else
-                        events.RescheduleEvent(EVENT_DISPERSION, 5s);
-                    return;
-                case EVENT_DPS_DISPEL:
-                    if (Unit* target = urand(0, 1) ? SelectTarget(SelectTargetMethod::Random, 0, 30.0f, true) : me->DoFindLowestHPFriendlyInRange(40.0f))
-                        DoCast(target, SPELL_DISPEL);
-                    events.ScheduleEvent(EVENT_DPS_DISPEL, 10s, 20s);
-                    return;
-                case EVENT_DPS_PSYCHIC_SCREAM:
-                    if (EnemiesInRange(10.0f) >= 2)
-                        DoCastAOE(SPELL_PSYCHIC_SCREAM);
-                    events.ScheduleEvent(EVENT_DPS_PSYCHIC_SCREAM, 10s, 25s);
-                    return;
-                default:
-                    return;
-            }
-        }
-        DoSpellAttackIfReady(SPELL_MIND_FLAY);
-    }
-};
-
-struct npc_toc_warlock : public boss_faction_championsAI
-{
-    npc_toc_warlock(Creature* creature) : boss_faction_championsAI(creature, AI_RANGED) { }
-
-    void Reset() override
-    {
-        boss_faction_championsAI::Reset();
-        events.ScheduleEvent(EVENT_HELLFIRE, 10s, 30s);
-        events.ScheduleEvent(EVENT_CORRUPTION, 2s, 5s);
-        events.ScheduleEvent(EVENT_CURSE_OF_AGONY, 5s, 10s);
-        events.ScheduleEvent(EVENT_CURSE_OF_EXHAUSTION, 5s, 10s);
-        events.ScheduleEvent(EVENT_FEAR, 5s, 15s);
-        events.ScheduleEvent(EVENT_SEARING_PAIN, 5s, 12s);
-        events.ScheduleEvent(EVENT_UNSTABLE_AFFLICTION, 7s, 15s);
-        SetEquipmentSlots(false, 49992, EQUIP_NO_CHANGE, EQUIP_NO_CHANGE);
     }
 
     void JustEngagedWith(Unit* who) override
     {
-        boss_faction_championsAI::JustEngagedWith(who);
-        DoCast(SPELL_SUMMON_FELHUNTER);
-    }
-
-    void UpdateAI(uint32 diff) override
-    {
-        if (!UpdateVictim())
-            return;
-
-        events.Update(diff);
-        boss_faction_championsAI::UpdateAI(diff);
-
-        if (me->HasUnitState(UNIT_STATE_CASTING))
-            return;
-
-        while (uint32 eventId = events.ExecuteEvent())
+        npc_toc_combatantAI::JustEngagedWith(who);
+        if (IsHeroic())
         {
-            switch (eventId)
+            _scheduler.Schedule(1s, 3s, [this](TaskContext context)
             {
-                case EVENT_HELLFIRE:
-                    if (EnemiesInRange(10.0f) >= 2)
-                        DoCastAOE(SPELL_HELLFIRE);
-                    events.ScheduleEvent(EVENT_HELLFIRE, 10s, 30s);
+                if (!me->HasUnitState(UNIT_STATE_STUNNED | UNIT_STATE_CONFUSED | UNIT_STATE_FLEEING) || me->HasAura(SPELL_ICE_BLOCK))
+                {
+                    context.Repeat(1s, 3s);
                     return;
-                case EVENT_CORRUPTION:
-                    if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0, 30.0f))
-                        DoCast(target, SPELL_CORRUPTION);
-                    events.ScheduleEvent(EVENT_CORRUPTION, 15s, 25s);
-                    return;
-                case EVENT_CURSE_OF_AGONY:
-                    if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0, 30.0f))
-                        DoCast(target, SPELL_CURSE_OF_AGONY);
-                    events.ScheduleEvent(EVENT_CURSE_OF_AGONY, 20s, 35s);
-                    return;
-                case EVENT_CURSE_OF_EXHAUSTION:
-                    if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0, 30.0f))
-                        DoCast(target, SPELL_CURSE_OF_EXHAUSTION);
-                    events.ScheduleEvent(EVENT_CURSE_OF_EXHAUSTION, 20s, 35s);
-                    return;
-                case EVENT_FEAR:
-                    if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0, 20.0f, true))
-                        DoCast(target, SPELL_FEAR);
-                    events.ScheduleEvent(EVENT_FEAR, 5s, 20s);
-                    return;
-                case EVENT_SEARING_PAIN:
-                    DoCastVictim(SPELL_SEARING_PAIN);
-                    events.ScheduleEvent(EVENT_SEARING_PAIN, 10s, 25s);
-                    return;
-                case EVENT_UNSTABLE_AFFLICTION:
-                    if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0, 30.0f, true))
-                        DoCast(target, SPELL_UNSTABLE_AFFLICTION);
-                    events.ScheduleEvent(EVENT_UNSTABLE_AFFLICTION, 10s, 25s);
-                    return;
-                default:
-                    return;
-            }
+                }
+
+                if (DoCastSelf(SPELL_PVP_TRINKET) == SPELL_CAST_OK)
+                    context.Repeat(2min);
+                else
+                    context.Repeat(1s, 3s);
+            });
         }
-        DoSpellAttackIfReady(SPELL_SHADOW_BOLT);
     }
+
+    void EnterEvadeMode(EvadeReason why) override
+    {
+        if (why == EVADE_REASON_NO_HOSTILES)
+        {
+            DoZoneInCombat();
+            Unit const* target = me->GetThreatManager().GetCurrentVictim();
+            if (target && me->CanCreatureAttack(target))
+                return;
+        }
+
+        _instance->SetBossState(DATA_FACTION_CRUSADERS, FAIL);
+    }
+
+    void SetGUID(ObjectGuid const& guid, int32 id) override
+    {
+        if (id == DATA_JUMP_TARGET)
+            _jumpTargetGUID = guid;
+    }
+
+    void DoAction(int32 action) override
+    {
+        if (action != ACTION_CHAMPION_LEAP)
+            return;
+
+        Creature* jumpTarget = ObjectAccessor::GetCreature(*me, _jumpTargetGUID);
+        Creature* controller = _instance->GetCreature(DATA_FACTION_CRUSADERS);
+        if (jumpTarget && controller)
+        {
+            me->SetHomePosition(jumpTarget->GetPositionX(), jumpTarget->GetPositionY(), jumpTarget->GetPositionZ(), jumpTarget->GetAbsoluteAngle(controller));
+            DoCast(jumpTarget, SPELL_LEAP, true);
+        }
+
+        DoAddEvent(3s, [this](WorldObject* /*owner*/)
+        {
+            me->SetFacingTo(me->GetHomePosition().GetOrientation());
+            PrepareForCombat();
+            return true;
+        });
+        DoAddEvent(5s, [this](WorldObject* /*owner*/)
+        {
+            me->SetImmuneToPC(false);
+            me->SetReactState(REACT_DEFENSIVE);
+            return true;
+        });
+    }
+
+protected:
+    virtual void PrepareForCombat() { }
+
+    void SummonPet(uint32 spellId)
+    {
+        me->CastSpell(me, spellId, CastSpellExtraArgs(TRIGGERED_FULL_MASK).SetOriginalCaster(_jumpTargetGUID));
+    }
+
+private:
+    ObjectGuid _jumpTargetGUID;
 };
 
-struct npc_toc_mage : public boss_faction_championsAI
+struct npc_toc_healer_championAI : public npc_toc_championAI
 {
-    npc_toc_mage(Creature* creature) : boss_faction_championsAI(creature, AI_RANGED) { }
-
-    void Reset() override
-    {
-        boss_faction_championsAI::Reset();
-        events.ScheduleEvent(EVENT_ARCANE_BARRAGE, 1s, 5s);
-        events.ScheduleEvent(EVENT_ARCANE_BLAST, 3s, 5s);
-        events.ScheduleEvent(EVENT_ARCANE_EXPLOSION, 5s, 15s);
-        events.ScheduleEvent(EVENT_BLINK, 15s, 20s);
-        events.ScheduleEvent(EVENT_COUNTERSPELL, 10s, 20s);
-        events.ScheduleEvent(EVENT_FROST_NOVA, 5s, 20s);
-        events.ScheduleEvent(EVENT_ICE_BLOCK, 10s, 20s);
-        events.ScheduleEvent(EVENT_POLYMORPH, 5s, 15s);
-        SetEquipmentSlots(false, 47524, EQUIP_NO_CHANGE, EQUIP_NO_CHANGE);
-    }
-
-    void UpdateAI(uint32 diff) override
-    {
-        if (!UpdateVictim())
-            return;
-
-        events.Update(diff);
-        boss_faction_championsAI::UpdateAI(diff);
-
-        if (me->HasUnitState(UNIT_STATE_CASTING))
-            return;
-
-        while (uint32 eventId = events.ExecuteEvent())
-        {
-            switch (eventId)
-            {
-                case EVENT_ARCANE_BARRAGE:
-                    DoCastVictim(SPELL_ARCANE_BARRAGE);
-                    events.ScheduleEvent(EVENT_ARCANE_BARRAGE, 5s, 7s);
-                    return;
-                case EVENT_ARCANE_BLAST:
-                    DoCastVictim(SPELL_ARCANE_BLAST);
-                    events.ScheduleEvent(EVENT_ARCANE_BLAST, 5s, 15s);
-                    return;
-                case EVENT_ARCANE_EXPLOSION:
-                    if (EnemiesInRange(10.0f) >= 2)
-                        DoCastAOE(SPELL_ARCANE_EXPLOSION);
-                    events.ScheduleEvent(EVENT_ARCANE_EXPLOSION, 10s, 30s);
-                    return;
-                case EVENT_BLINK:
-                    if (EnemiesInRange(10.0f) >= 2)
-                        DoCast(SPELL_BLINK);
-                    events.ScheduleEvent(EVENT_BLINK, 10s, 30s);
-                    return;
-                case EVENT_COUNTERSPELL:
-                    if (Unit* target = SelectEnemyCaster(true))
-                        DoCast(target, SPELL_COUNTERSPELL);
-                    events.ScheduleEvent(EVENT_COUNTERSPELL, 24s);
-                    return;
-                case EVENT_FROST_NOVA:
-                    if (EnemiesInRange(10.0f) >= 2)
-                        DoCastAOE(SPELL_FROST_NOVA);
-                    events.ScheduleEvent(EVENT_FROST_NOVA, 25s);
-                    return;
-                case EVENT_ICE_BLOCK:
-                    if (HealthBelowPct(30))
-                    {
-                        DoCast(SPELL_ICE_BLOCK);
-                        events.RescheduleEvent(EVENT_ICE_BLOCK, 5min);
-                    }
-                    else
-                        events.RescheduleEvent(EVENT_ICE_BLOCK, 5s);
-                    return;
-                case EVENT_POLYMORPH:
-                    if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0, NonTankTargetSelector(me)))
-                        DoCast(target, SPELL_POLYMORPH);
-                    events.ScheduleEvent(EVENT_POLYMORPH, 10s, 30s);
-                    return;
-                default:
-                    return;
-            }
-        }
-        DoSpellAttackIfReady(SPELL_FROSTBOLT);
-    }
-};
-
-struct npc_toc_hunter : public boss_faction_championsAI
-{
-    npc_toc_hunter(Creature* creature) : boss_faction_championsAI(creature, AI_RANGED) { }
-
-    void Reset() override
-    {
-        boss_faction_championsAI::Reset();
-        events.ScheduleEvent(EVENT_AIMED_SHOT, 5s, 10s);
-        events.ScheduleEvent(EVENT_DETERRENCE, 10s, 20s);
-        events.ScheduleEvent(EVENT_DISENGAGE, 10s, 20s);
-        events.ScheduleEvent(EVENT_EXPLOSIVE_SHOT, 3s, 5s);
-        events.ScheduleEvent(EVENT_FROST_TRAP, 10s, 20s);
-        events.ScheduleEvent(EVENT_STEADY_SHOT, 5s, 10s);
-        events.ScheduleEvent(EVENT_WING_CLIP, 10s, 20s);
-        events.ScheduleEvent(EVENT_WYVERN_STING, 10s, 25s);
-        SetEquipmentSlots(false, 47156, EQUIP_NO_CHANGE, 48711);
-    }
+    npc_toc_healer_championAI(Creature* creature) : npc_toc_championAI(creature, SPELL_HEALER_EVALUATE_THREAT, CHAMPION_FLAG_HEALER) { }
 
     void JustEngagedWith(Unit* who) override
     {
-        boss_faction_championsAI::JustEngagedWith(who);
-        DoCast(SPELL_CALL_PET);
+        npc_toc_championAI::JustEngagedWith(who);
+        _scheduler.Schedule(1s, [this](TaskContext context)
+        {
+            Unit* ally = me->DoFindLowestHPFriendlyInRange({ .Range = 100.0f, .ExcludedEntries = TotemEntries, .MaxHealthPct = 99.0f });
+            if (ally && ally != me && ally->GetGUID() != _followedAllyGUID)
+            {
+                _followedAllyGUID = ally->GetGUID();
+                me->GetMotionMaster()->MoveChase(ally, 20.0f, false);
+            }
+            context.Repeat(2s);
+        });
     }
 
-    void UpdateAI(uint32 diff) override
+protected:
+    Unit* SelectHurtAlly()
     {
-        if (!UpdateVictim())
-            return;
+        return me->DoFindLowestHPFriendlyInRange({ .Range = IsHeroic() ? 60.0f : 40.0f, .ExcludedEntries = TotemEntries, .MaxHealthPct = 99.0f });
+    }
 
-        events.Update(diff);
-        boss_faction_championsAI::UpdateAI(diff);
+    Unit* SelectHurtAllyWithoutAura(uint32 spellId)
+    {
+        Unit* ally = SelectHurtAlly();
+        return ally && !ally->HasAura(sSpellMgr->GetSpellIdForDifficulty(spellId, me)) ? ally : nullptr;
+    }
 
-        if (me->HasUnitState(UNIT_STATE_CASTING))
-            return;
+private:
+    ObjectGuid _followedAllyGUID;
+};
 
-        while (uint32 eventId = events.ExecuteEvent())
+struct npc_toc_champion_petAI : public npc_toc_combatantAI
+{
+    npc_toc_champion_petAI(Creature* creature) : npc_toc_combatantAI(creature, SPELL_MELEE_EVALUATE_THREAT, CHAMPION_FLAG_MELEE_ATTACK) { }
+
+    void JustAppeared() override
+    {
+        me->SetFaction(me->GetCreatureTemplate()->faction);
+        npc_toc_combatantAI::JustAppeared();
+        me->SetReactState(REACT_DEFENSIVE);
+        me->SetImmuneToPC(true);
+        DoAddEvent(2s, [this](WorldObject* /*owner*/)
         {
-            switch (eventId)
-            {
-                case EVENT_AIMED_SHOT:
-                    DoCastVictim(SPELL_AIMED_SHOT);
-                    events.ScheduleEvent(EVENT_AIMED_SHOT, 10s, 15s);
-                    return;
-                case EVENT_DETERRENCE:
-                    if (HealthBelowPct(30))
-                    {
-                        DoCast(SPELL_DETERRENCE);
-                        events.RescheduleEvent(EVENT_DETERRENCE, 150s);
-                    }
-                    else
-                        events.RescheduleEvent(EVENT_DETERRENCE, 10s);
-                    return;
-                case EVENT_DISENGAGE:
-                    if (EnemiesInRange(10.0f) >= 2)
-                        DoCast(SPELL_DISENGAGE);
-                    events.ScheduleEvent(EVENT_DISENGAGE, 30s);
-                    return;
-                case EVENT_EXPLOSIVE_SHOT:
-                    DoCastVictim(SPELL_EXPLOSIVE_SHOT);
-                    events.ScheduleEvent(EVENT_EXPLOSIVE_SHOT, 6s, 10s);
-                    return;
-                case EVENT_FROST_TRAP:
-                    if (EnemiesInRange(10.0f) >= 2)
-                        DoCastAOE(SPELL_FROST_TRAP);
-                    events.ScheduleEvent(EVENT_FROST_TRAP, 30s);
-                    return;
-                case EVENT_STEADY_SHOT:
-                    DoCastVictim(SPELL_STEADY_SHOT);
-                    events.ScheduleEvent(EVENT_STEADY_SHOT, 5s, 15s);
-                    return;
-                case EVENT_WING_CLIP:
-                    if (Unit* target = me->GetVictim())
-                    {
-                        if (me->GetDistance2d(target) < 6.0f)
-                            DoCast(target, SPELL_WING_CLIP);
-                    }
-                    events.ScheduleEvent(EVENT_WING_CLIP, 15s, 25s);
-                    return;
-                case EVENT_WYVERN_STING:
-                    if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0, NonTankTargetSelector(me)))
-                        DoCast(target, SPELL_WYVERN_STING);
-                    events.ScheduleEvent(EVENT_WYVERN_STING, 10s, 30s);
-                    return;
-                default:
-                    return;
-            }
-        }
-        DoSpellAttackIfReady(SPELL_SHOOT);
+            me->SetImmuneToPC(false);
+            return true;
+        });
+    }
+
+    void EnterEvadeMode(EvadeReason /*why*/) override { }
+};
+
+struct npc_toc_druid : public npc_toc_healer_championAI
+{
+    npc_toc_druid(Creature* creature) : npc_toc_healer_championAI(creature) { }
+
+    void ScheduleAbilities() override
+    {
+        ScheduleAbility(1s, 5s, 5s, 20s, [this]
+        {
+            if (!SelectAlly({ .Range = 35.0f, .MinStacks = 95, .HealthBelowPct = 20 }))
+                return false;
+
+            return DoCastSelf(SPELL_TRANQUILITY) == SPELL_CAST_OK;
+        });
+        ScheduleAbility(1s, 5s, 1min, 1min, [this]
+        {
+            if (!IsFocused(me, 34) || !HealthBelowPct(50))
+                return false;
+
+            return DoCastSelf(SPELL_BARKSKIN) == SPELL_CAST_OK;
+        });
+        ScheduleAbility(1s, 8s, 62s, 80s, [this]
+        {
+            if (!me->HasAura(SPELL_BEING_ATTACKED_STACK))
+                return false;
+
+            return DoCastSelf(SPELL_NATURE_GRASP) == SPELL_CAST_OK;
+        });
+        ScheduleAbility(0s, 10s, 5s, 25s, [this]
+        {
+            return TryCast(SelectAlly({ .Range = 30.0f, .WithoutAura = SPELL_THORNS }), SPELL_THORNS);
+        });
+        ScheduleAbility(7s, 16s, 2s, 15s, [this]
+        {
+            return TryCast(SelectHurtAlly(), SPELL_LIFEBLOOM);
+        });
+        ScheduleAbility(1s, 16s, 3s, 14s, [this]
+        {
+            return TryCast(SelectHurtAllyWithoutAura(SPELL_REJUVENATION), SPELL_REJUVENATION);
+        });
+        ScheduleAbility(5s, 22s, 2s, 14s, [this]
+        {
+            return TryCast(SelectHurtAlly(), SPELL_NOURISH);
+        });
+        ScheduleAbility(12s, 19s, 2s, 14s, [this]
+        {
+            return TryCast(SelectHurtAlly(), SPELL_REGROWTH);
+        });
     }
 };
 
-struct npc_toc_boomkin : public boss_faction_championsAI
+struct npc_toc_shaman : public npc_toc_healer_championAI
 {
-    npc_toc_boomkin(Creature* creature) : boss_faction_championsAI(creature, AI_RANGED) { }
+    npc_toc_shaman(Creature* creature) : npc_toc_healer_championAI(creature) { }
 
-    void Reset() override
+    void ScheduleAbilities() override
     {
-        boss_faction_championsAI::Reset();
-        events.ScheduleEvent(EVENT_CYCLONE, 10s, 20s);
-        events.ScheduleEvent(EVENT_ENTANGLING_ROOTS, 10s, 20s);
-        events.ScheduleEvent(EVENT_FAERIE_FIRE, 2s, 5s);
-        events.ScheduleEvent(EVENT_FORCE_OF_NATURE, 20s, 30s);
-        events.ScheduleEvent(EVENT_INSECT_SWARM, 5s, 10s);
-        events.ScheduleEvent(EVENT_MOONFIRE, 10s, 20s);
-        events.ScheduleEvent(EVENT_STARFIRE, 10s, 20s);
-        events.ScheduleEvent(EVENT_DPS_BARKSKIN, 20s, 30s);
-
-        SetEquipmentSlots(false, 50966, EQUIP_NO_CHANGE, EQUIP_NO_CHANGE);
-    }
-
-    void UpdateAI(uint32 diff) override
-    {
-        if (!UpdateVictim())
-            return;
-
-        events.Update(diff);
-        boss_faction_championsAI::UpdateAI(diff);
-
-        if (me->HasUnitState(UNIT_STATE_CASTING))
-            return;
-
-        while (uint32 eventId = events.ExecuteEvent())
+        ScheduleAbility(16s, 25s, 10min, 10min, [this]
         {
-            switch (eventId)
-            {
-                case EVENT_CYCLONE:
-                    if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0, NonTankTargetSelector(me)))
-                        DoCast(target, SPELL_CYCLONE);
-                    events.ScheduleEvent(EVENT_CYCLONE, 10s, 20s);
-                    return;
-                case EVENT_ENTANGLING_ROOTS:
-                    if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0, 30.0f, true))
-                        DoCast(target, SPELL_ENTANGLING_ROOTS);
-                    events.ScheduleEvent(EVENT_ENTANGLING_ROOTS, 10s, 20s);
-                    return;
-                case EVENT_FAERIE_FIRE:
-                    DoCastVictim(SPELL_FAERIE_FIRE);
-                    events.ScheduleEvent(EVENT_FAERIE_FIRE, 30s, 40s);
-                    return;
-                case EVENT_FORCE_OF_NATURE:
-                    DoCastVictim(SPELL_FORCE_OF_NATURE);
-                    events.ScheduleEvent(EVENT_FORCE_OF_NATURE, 2min);
-                    return;
-                case EVENT_INSECT_SWARM:
-                    DoCastVictim(SPELL_INSECT_SWARM);
-                    events.ScheduleEvent(EVENT_INSECT_SWARM, 15s, 25s);
-                    return;
-                case EVENT_MOONFIRE:
-                    DoCastVictim(SPELL_MOONFIRE);
-                    events.ScheduleEvent(EVENT_MOONFIRE, 15s, 30s);
-                    return;
-                case EVENT_STARFIRE:
-                    DoCastVictim(SPELL_STARFIRE);
-                    events.ScheduleEvent(EVENT_STARFIRE, 15s, 30s);
-                    return;
-                case EVENT_DPS_BARKSKIN:
-                    if (HealthBelowPct(30))
-                    {
-                        DoCast(me, SPELL_BARKSKIN);
-                        events.RescheduleEvent(EVENT_DPS_BARKSKIN, 60s);
-                    }
-                    else
-                        events.RescheduleEvent(EVENT_DPS_BARKSKIN, 5s);
-                    return;
-                default:
-                    return;
-            }
-        }
-        DoSpellAttackIfReady(SPELL_WRATH);
+            uint32 const hasteSpell = _instance->GetData(DATA_TEAM) == ALLIANCE ? SPELL_BLOODLUST : SPELL_HEROISM;
+            if (me->HasAura(hasteSpell))
+                return true;
+
+            return DoCastSelf(hasteSpell) == SPELL_CAST_OK;
+        });
+        ScheduleAbility(0s, 2s, 38s, 50s, [this]
+        {
+            return DoCastSelf(SPELL_GROUNDING_TOTEM) == SPELL_CAST_OK;
+        });
+        ScheduleAbility(7s, 10s, 46s, 100s, [this]
+        {
+            return DoCastSelf(SPELL_WINDFURY_TOTEM) == SPELL_CAST_OK;
+        });
+        ScheduleAbility(14s, 21s, 60s, 105s, [this]
+        {
+            return DoCastSelf(SPELL_HEALING_STREAM_TOTEM) == SPELL_CAST_OK;
+        });
+        ScheduleAbility(21s, 27s, 31s, 40s, [this]
+        {
+            return DoCastSelf(SPELL_SEARING_TOTEM) == SPELL_CAST_OK;
+        });
+        ScheduleAbility(27s, 40s, 60s, 105s, [this]
+        {
+            return DoCastSelf(Is25ManRaid() ? SPELL_TREMOR_TOTEM : SPELL_STRENGTH_OF_EARTH_TOTEM) == SPELL_CAST_OK;
+        });
+        ScheduleAbility(6s, 11s, 13s, 26s, [this]
+        {
+            return TryCast(SelectPlayer({ .Range = 25.0f, .Casting = true }), SPELL_EARTH_SHOCK);
+        });
+        ScheduleAbility(17s, 47s, 73s, 100s, [this]
+        {
+            return TryCast(SelectPlayer({ .Range = 20.0f, .ExceptVictim = true }), SPELL_HEX);
+        });
+        ScheduleAbility(9s, 19s, 8s, 25s, [this]
+        {
+            return TryCast(SelectAlly({ .Range = 40.0f, .WithoutAura = SPELL_EARTH_SHIELD, .MinStacks = 3 }), SPELL_EARTH_SHIELD);
+        });
+        ScheduleAbility(12s, 23s, 2s, 10s, [this]
+        {
+            return TryCast(SelectAlly({ .Range = 40.0f, .DispelMask = (1 << DISPEL_POISON) | (1 << DISPEL_DISEASE) | (1 << DISPEL_CURSE) }), SPELL_CLEANSE_SPIRIT);
+        });
+        ScheduleAbility(10s, 18s, 6s, 16s, [this]
+        {
+            return TryCast(SelectHurtAlly(), SPELL_RIPTIDE);
+        });
+        ScheduleAbility(0s, 6s, 1s, 4s, [this]
+        {
+            return TryCast(SelectHurtAlly(), SPELL_LESSER_HEALING_WAVE);
+        });
     }
 };
 
-/********************************************************************
-                            MELEE
-********************************************************************/
-struct npc_toc_warrior : public boss_faction_championsAI
+struct npc_toc_paladin : public npc_toc_healer_championAI
 {
-    npc_toc_warrior(Creature* creature) : boss_faction_championsAI(creature, AI_MELEE) { }
+    npc_toc_paladin(Creature* creature) : npc_toc_healer_championAI(creature) { }
 
-    void Reset() override
+    void ScheduleAbilities() override
     {
-        boss_faction_championsAI::Reset();
-        events.ScheduleEvent(EVENT_BLADESTORM, 10s, 15s);
-        events.ScheduleEvent(EVENT_INTIMIDATING_SHOUT, 20s, 25s);
-        events.ScheduleEvent(EVENT_MORTAL_STRIKE, 5s, 20s);
-        events.ScheduleEvent(EVENT_WARR_CHARGE, 1s);
-        events.ScheduleEvent(EVENT_DISARM, 5s, 20s);
-        events.ScheduleEvent(EVENT_OVERPOWER, 10s, 20s);
-        events.ScheduleEvent(EVENT_SUNDER_ARMOR, 5s, 10s);
-        events.ScheduleEvent(EVENT_SHATTERING_THROW, 20s, 40s);
-        events.ScheduleEvent(EVENT_RETALIATION, 5s, 20s);
-        SetEquipmentSlots(false, 47427, 46964, EQUIP_NO_CHANGE);
-    }
-
-    void UpdateAI(uint32 diff) override
-    {
-        if (!UpdateVictim())
-            return;
-
-        events.Update(diff);
-        boss_faction_championsAI::UpdateAI(diff);
-
-        if (me->HasUnitState(UNIT_STATE_CASTING))
-            return;
-
-        while (uint32 eventId = events.ExecuteEvent())
+        ScheduleAbility(1s, 5s, 5min, 5min, [this]
         {
-            switch (eventId)
-            {
-                case EVENT_BLADESTORM:
-                    DoCastVictim(SPELL_BLADESTORM);
-                    events.ScheduleEvent(EVENT_BLADESTORM, 150s);
-                    return;
-                case EVENT_INTIMIDATING_SHOUT:
-                    DoCastAOE(SPELL_INTIMIDATING_SHOUT);
-                    events.ScheduleEvent(EVENT_INTIMIDATING_SHOUT, 120s);
-                    return;
-                case EVENT_MORTAL_STRIKE:
-                    DoCastVictim(SPELL_MORTAL_STRIKE);
-                    events.ScheduleEvent(EVENT_MORTAL_STRIKE, 10s, 25s);
-                    return;
-                case EVENT_WARR_CHARGE:
-                    DoCastVictim(SPELL_CHARGE);
-                    events.ScheduleEvent(EVENT_WARR_CHARGE, 10s, 20s);
-                    return;
-                case EVENT_DISARM:
-                    DoCastVictim(SPELL_DISARM);
-                    events.ScheduleEvent(EVENT_DISARM, 15s, 35s);
-                    return;
-                case EVENT_OVERPOWER:
-                    DoCastVictim(SPELL_OVERPOWER);
-                    events.ScheduleEvent(EVENT_OVERPOWER, 20s, 40s);
-                    return;
-                case EVENT_SUNDER_ARMOR:
-                    DoCastVictim(SPELL_SUNDER_ARMOR);
-                    events.ScheduleEvent(EVENT_SUNDER_ARMOR, 2s, 5s);
-                    return;
-                case EVENT_SHATTERING_THROW:
-                    if (Unit* target = me->GetVictim())
-                    {
-                        if (target->HasAuraWithMechanic(1 << MECHANIC_IMMUNE_SHIELD))
-                        {
-                            DoCast(target, SPELL_SHATTERING_THROW);
-                            events.RescheduleEvent(EVENT_SHATTERING_THROW, 5min);
-                            return;
-                        }
-                    }
-                    events.RescheduleEvent(EVENT_SHATTERING_THROW, 3s);
-                    return;
-                case EVENT_RETALIATION:
-                    if (HealthBelowPct(50))
-                    {
-                        DoCast(SPELL_RETALIATION);
-                        events.RescheduleEvent(EVENT_RETALIATION, 5min);
-                    }
-                    else
-                        events.RescheduleEvent(EVENT_RETALIATION, 5s);
-                    return;
-                default:
-                    return;
-            }
-        }
+            if (!HealthBelowPct(20) || me->HasAura(SPELL_FORBEARANCE))
+                return false;
+
+            return DoCastSelf(SPELL_DIVINE_SHIELD) == SPELL_CAST_OK;
+        });
+        ScheduleAbility(10s, 20s, 5min, 5min, [this]
+        {
+            return TryCast(SelectAlly({ .Range = 30.0f, .WithoutAura = SPELL_FORBEARANCE, .Healer = true, .MinStacks = 44, .HealthBelowPct = 25 }), SPELL_HAND_OF_PROTECTION);
+        });
+        ScheduleAbility(3s, 24s, 40s, 46s, [this]
+        {
+            return TryCast(SelectPlayer({ .Range = 15.0f, .ExceptVictim = true }), SPELL_HAMMER_OF_JUSTICE);
+        });
+        ScheduleAbility(11s, 17s, IsHeroic25() ? 15s : 25s, IsHeroic25() ? 40s : 50s, [this]
+        {
+            return TryCast(SelectAlly({ .Range = 30.0f, .MechanicMask = (1 << MECHANIC_ROOT) | (1 << MECHANIC_SNARE) }), SPELL_HAND_OF_FREEDOM);
+        });
+        ScheduleAbility(0s, 25s, 2s, 14s, [this]
+        {
+            return TryCast(SelectAlly({ .Range = 40.0f, .DispelMask = (1 << DISPEL_POISON) | (1 << DISPEL_DISEASE) | (1 << DISPEL_MAGIC) }), SPELL_CLEANSE);
+        });
+        ScheduleAbility(14s, 42s, 6s, 20s, [this]
+        {
+            return TryCast(SelectHurtAlly(), SPELL_HOLY_SHOCK);
+        });
+        ScheduleAbility(10s, 36s, 3s, 12s, [this]
+        {
+            return TryCast(SelectHurtAlly(), SPELL_FLASH_OF_LIGHT);
+        });
+        ScheduleAbility(0s, 6s, 2s, 6s, [this]
+        {
+            return TryCast(SelectHurtAlly(), SPELL_HOLY_LIGHT);
+        });
     }
 };
 
-struct npc_toc_dk : public boss_faction_championsAI
+struct npc_toc_priest : public npc_toc_healer_championAI
 {
-    npc_toc_dk(Creature* creature) : boss_faction_championsAI(creature, AI_MELEE) { }
+    npc_toc_priest(Creature* creature) : npc_toc_healer_championAI(creature) { }
 
-    void Reset() override
+    void ScheduleAbilities() override
     {
-        boss_faction_championsAI::Reset();
-        events.ScheduleEvent(EVENT_CHAINS_OF_ICE, 5s, 15s);
-        events.ScheduleEvent(EVENT_DEATH_COIL, 10s, 20s);
-        events.ScheduleEvent(EVENT_DEATH_GRIP, 15s, 25s);
-        events.ScheduleEvent(EVENT_FROST_STRIKE, 5s, 10s);
-        events.ScheduleEvent(EVENT_ICEBOUND_FORTITUDE, 25s, 35s);
-        events.ScheduleEvent(EVENT_ICY_TOUCH, 10s, 20s);
-        events.ScheduleEvent(EVENT_STRANGULATE, 5s, 25s);
-        SetEquipmentSlots(false, 47518, 51021, EQUIP_NO_CHANGE);
-    }
-
-    void UpdateAI(uint32 diff) override
-    {
-        if (!UpdateVictim())
-            return;
-
-        events.Update(diff);
-        boss_faction_championsAI::UpdateAI(diff);
-
-        if (me->HasUnitState(UNIT_STATE_CASTING))
-            return;
-
-        while (uint32 eventId = events.ExecuteEvent())
+        ScheduleAbility(15s, 30s, 31s, 52s, [this]
         {
-            switch (eventId)
-            {
-                case EVENT_CHAINS_OF_ICE:
-                    DoCastVictim(SPELL_CHAINS_OF_ICE);
-                    events.ScheduleEvent(EVENT_CHAINS_OF_ICE, 15s, 25s);
-                    return;
-                case EVENT_DEATH_COIL:
-                    DoCastVictim(SPELL_DEATH_COIL);
-                    events.ScheduleEvent(EVENT_DEATH_COIL, 5s, 15s);
-                    return;
-                case EVENT_DEATH_GRIP:
-                    if (Unit* target = me->GetVictim())
-                    {
-                        if (me->IsInRange(target, 5.0f, 30.0f, false))
-                        {
-                            DoCast(target, SPELL_DEATH_GRIP);
-                            events.RescheduleEvent(EVENT_DEATH_GRIP, 35s);
-                            return;
-                        }
-                    }
-                    events.RescheduleEvent(EVENT_DEATH_GRIP, 3s);
-                    return;
-                case EVENT_FROST_STRIKE:
-                    DoCastVictim(SPELL_FROST_STRIKE);
-                    events.ScheduleEvent(EVENT_FROST_STRIKE, 6s, 10s);
-                    return;
-                case EVENT_ICEBOUND_FORTITUDE:
-                    if (HealthBelowPct(50))
-                    {
-                        DoCast(SPELL_ICEBOUND_FORTITUDE);
-                        events.RescheduleEvent(EVENT_ICEBOUND_FORTITUDE, 60s);
-                    }
-                    else
-                        events.RescheduleEvent(EVENT_ICEBOUND_FORTITUDE, 5s);
-                    return;
-                case EVENT_ICY_TOUCH:
-                    DoCastVictim(SPELL_ICY_TOUCH);
-                    events.ScheduleEvent(EVENT_ICY_TOUCH, 10s, 15s);
-                    return;
-                case EVENT_STRANGULATE:
-                    if (Unit* target = SelectEnemyCaster(false))
-                    {
-                        DoCast(target, SPELL_STRANGULATE);
-                        events.RescheduleEvent(EVENT_STRANGULATE, 120s);
-                    }
-                    else
-                        events.RescheduleEvent(EVENT_STRANGULATE, 5s);
-                    return;
-                default:
-                    return;
-            }
-        }
+            if (GetEnemiesInRange(8.0f) < 2)
+                return false;
+
+            return DoCastSelf(SPELL_PSYCHIC_SCREAM) == SPELL_CAST_OK;
+        });
+        ScheduleAbility(15s, 30s, 15s, 30s, [this]
+        {
+            return TryCast(SelectTarget(SelectTargetMethod::Random, 0, PowerUsersSelector(me, POWER_MANA, 30.0f, true)), SPELL_MANA_BURN);
+        });
+        ScheduleAbility(10s, 20s, 3s, 20s, [this]
+        {
+            return TryCast(SelectAlly({ .Range = 40.0f, .DispelMask = 1 << DISPEL_MAGIC }), SPELL_DISPEL_MAGIC);
+        });
+        ScheduleAbility(5s, 10s, 15s, 25s, [this]
+        {
+            std::unordered_set<uint32> excludedEntries = TotemEntries;
+            excludedEntries.insert(me->GetEntry());
+            Unit* ally = me->DoFindLowestHPFriendlyInRange({ .Range = 40.0f, .IncludeSelf = false, .ExcludedEntries = excludedEntries, .MaxHealthPct = 99.0f });
+            if (!ally || ally->HasAura(sSpellMgr->GetSpellIdForDifficulty(SPELL_POWER_WORD_SHIELD, me)))
+                return false;
+
+            return TryCast(ally, SPELL_POWER_WORD_SHIELD);
+        });
+        ScheduleAbility(8s, 15s, 12s, 18s, [this]
+        {
+            return TryCast(SelectHurtAlly(), SPELL_PENANCE);
+        });
+        ScheduleAbility(3s, 10s, 3s, 8s, [this]
+        {
+            return TryCast(SelectHurtAllyWithoutAura(SPELL_RENEW), SPELL_RENEW);
+        });
+        ScheduleAbility(0s, 6s, 2s, 5s, [this]
+        {
+            return TryCast(SelectHurtAlly(), SPELL_FLASH_HEAL);
+        });
     }
 };
 
-struct npc_toc_rogue : public boss_faction_championsAI
+struct npc_toc_shadow_priest : public npc_toc_championAI
 {
-    npc_toc_rogue(Creature* creature) : boss_faction_championsAI(creature, AI_MELEE) { }
+    npc_toc_shadow_priest(Creature* creature) : npc_toc_championAI(creature, SPELL_NUKER_EVALUATE_THREAT, CHAMPION_FLAG_RANGED) { }
 
-    void Reset() override
+    void PrepareForCombat() override
     {
-        boss_faction_championsAI::Reset();
-        events.ScheduleEvent(EVENT_FAN_OF_KNIVES, 5s, 10s);
-        events.ScheduleEvent(EVENT_BLIND, 10s, 20s);
-        events.ScheduleEvent(EVENT_CLOAK, 20s, 30s);
-        events.ScheduleEvent(EVENT_BLADE_FLURRY, 10s, 20s);
-        events.ScheduleEvent(EVENT_SHADOWSTEP, 20s, 30s);
-        events.ScheduleEvent(EVENT_HEMORRHAGE, 3s, 10s);
-        events.ScheduleEvent(EVENT_EVISCERATE, 20s, 40s);
-        events.ScheduleEvent(EVENT_WOUND_POISON, 5s, 10s);
-        SetEquipmentSlots(false, 47422, 49982, EQUIP_NO_CHANGE);
+        DoCastSelf(SPELL_SHADOWFORM, true);
+    }
+
+    void ScheduleAbilities() override
+    {
+        ScheduleAbility(1s, 5s, 3min, 3min, [this]
+        {
+            if (!IsFocused(me, 6))
+                return false;
+
+            return DoCastSelf(SPELL_DISPERSION) == SPELL_CAST_OK;
+        });
+        ScheduleAbility(10s, 24s, 45s, 60s, [this]
+        {
+            return TryCast(SelectPlayer({ .Range = 30.0f, .Casting = true }), SPELL_SILENCE);
+        });
+        ScheduleAbility(13s, 57s, 31s, 60s, [this]
+        {
+            if (GetEnemiesInRange(8.0f) < 2)
+                return false;
+
+            return DoCastSelf(SPELL_PSYCHIC_SCREAM) == SPELL_CAST_OK;
+        });
+        ScheduleAbility(11s, 29s, 122s, 138s, [this]
+        {
+            return TryCast(SelectPlayer({ .Range = 30.0f, .ExceptVictim = true }), SPELL_PSYCHIC_HORROR);
+        });
+        ScheduleAbility(0s, 21s, 3s, 30s, [this]
+        {
+            return TryCast(SelectAlly({ .Range = 40.0f, .DispelMask = 1 << DISPEL_MAGIC }), SPELL_DISPEL_MAGIC);
+        });
+        ScheduleAbility(0s, 6s, 6s, 15s, [this]
+        {
+            return TryCast(SelectPlayer({ .Range = 40.0f, .WithoutAura = SPELL_SHADOW_WORD_PAIN }), SPELL_SHADOW_WORD_PAIN);
+        });
+        ScheduleAbility(2s, 6s, 2s, 12s, [this]
+        {
+            return TryCast(SelectPlayer({ .Range = 30.0f, .WithoutAura = SPELL_VAMPIRIC_TOUCH }), SPELL_VAMPIRIC_TOUCH);
+        });
+        ScheduleAbility(10s, 18s, 18s, 90s, [this]
+        {
+            return TryCast(me->GetVictim(), SPELL_MIND_BLAST);
+        });
+        ScheduleAbility(0s, 3s, 1s, 4s, [this]
+        {
+            return TryCast(me->GetVictim(), SPELL_MIND_FLAY);
+        });
+    }
+};
+
+struct npc_toc_warlock : public npc_toc_championAI
+{
+    npc_toc_warlock(Creature* creature) : npc_toc_championAI(creature, SPELL_NUKER_EVALUATE_THREAT, CHAMPION_FLAG_RANGED) { }
+
+    void PrepareForCombat() override
+    {
+        SummonPet(SPELL_SUMMON_FELHUNTER);
+    }
+
+    void ScheduleAbilities() override
+    {
+        ScheduleAbility(14s, 28s, 9s, 35s, [this]
+        {
+            return TryCast(SelectPlayer({ .Range = 20.0f, .ExceptVictim = true }), SPELL_FEAR);
+        });
+        ScheduleAbility(15s, 60s, 30s, 100s, [this]
+        {
+            if (GetEnemiesInRange(10.0f) < 3)
+                return false;
+
+            return DoCastSelf(SPELL_HELLFIRE) == SPELL_CAST_OK;
+        });
+        ScheduleAbility(1s, 9s, 2s, 10s, [this]
+        {
+            return TryCast(SelectPlayer({ .Range = 30.0f, .WithoutAura = SPELL_CURSE_OF_AGONY }), SPELL_CURSE_OF_AGONY);
+        });
+        ScheduleAbility(0s, 6s, 2s, 15s, [this]
+        {
+            return TryCast(SelectPlayer({ .Range = 30.0f, .WithoutAura = SPELL_CORRUPTION }), SPELL_CORRUPTION);
+        });
+        ScheduleAbility(4s, 36s, 2s, 15s, [this]
+        {
+            return TryCast(SelectPlayer({ .Range = 30.0f, .WithoutAura = SPELL_CURSE_OF_EXHAUSTION }), SPELL_CURSE_OF_EXHAUSTION);
+        });
+        ScheduleAbility(0s, 41s, 17s, 35s, [this]
+        {
+            return TryCast(SelectPlayer({ .Range = 30.0f, .WithoutAura = SPELL_UNSTABLE_AFFLICTION }), SPELL_UNSTABLE_AFFLICTION);
+        });
+        ScheduleAbility(10s, 30s, 5s, 40s, [this]
+        {
+            if (SelectPlayer({ .Range = 30.0f, .WithoutAura = SPELL_CORRUPTION }))
+                return false;
+
+            return TryCast(me->GetVictim(), SPELL_SEARING_PAIN);
+        });
+        ScheduleAbility(20s, 40s, 3s, 15s, [this]
+        {
+            if (SelectPlayer({ .Range = 30.0f, .WithoutAura = SPELL_CORRUPTION }))
+                return false;
+
+            return TryCast(me->GetVictim(), SPELL_SHADOW_BOLT);
+        });
+    }
+};
+
+struct npc_toc_mage : public npc_toc_championAI
+{
+    npc_toc_mage(Creature* creature) : npc_toc_championAI(creature, SPELL_NUKER_EVALUATE_THREAT, CHAMPION_FLAG_RANGED) { }
+
+    void ScheduleAbilities() override
+    {
+        ScheduleAbility(1s, 5s, 5min, 5min, [this]
+        {
+            if (!IsFocused(me, 34) || !HealthBelowPct(30))
+                return false;
+
+            return DoCastSelf(SPELL_ICE_BLOCK) == SPELL_CAST_OK;
+        });
+        ScheduleAbility(10s, 20s, 24s, 40s, [this]
+        {
+            return TryCast(SelectPlayer({ .Range = 30.0f, .Casting = true }), SPELL_COUNTERSPELL);
+        });
+        ScheduleAbility(5s, 15s, 15s, 30s, [this]
+        {
+            return TryCast(SelectPlayer({ .Range = 30.0f, .ExceptVictim = true }), SPELL_POLYMORPH);
+        });
+        ScheduleAbility(5s, 20s, 25s, 40s, [this]
+        {
+            if (GetEnemiesInRange(10.0f) < 2)
+                return false;
+
+            return DoCastSelf(SPELL_FROST_NOVA) == SPELL_CAST_OK;
+        });
+        ScheduleAbility(8s, 20s, 15s, 30s, [this]
+        {
+            if (!GetEnemiesInRange(8.0f))
+                return false;
+
+            return DoCastSelf(SPELL_BLINK) == SPELL_CAST_OK;
+        });
+        ScheduleAbility(5s, 15s, 6s, 12s, [this]
+        {
+            if (GetEnemiesInRange(10.0f) < 3)
+                return false;
+
+            return DoCastSelf(SPELL_ARCANE_EXPLOSION) == SPELL_CAST_OK;
+        });
+        ScheduleAbility(1s, 5s, 4s, 8s, [this]
+        {
+            return TryCast(SelectPlayer({ .Range = 30.0f }), SPELL_ARCANE_BARRAGE);
+        });
+        ScheduleAbility(3s, 5s, 5s, 12s, [this]
+        {
+            return TryCast(me->GetVictim(), SPELL_ARCANE_BLAST);
+        });
+        ScheduleAbility(0s, 3s, 1s, 4s, [this]
+        {
+            return TryCast(me->GetVictim(), SPELL_FROSTBOLT);
+        });
+    }
+};
+
+struct npc_toc_hunter : public npc_toc_championAI
+{
+    npc_toc_hunter(Creature* creature) : npc_toc_championAI(creature, SPELL_HUNTER_EVALUATE_THREAT, CHAMPION_FLAG_RANGED | CHAMPION_FLAG_MELEE_ATTACK) { }
+
+    void PrepareForCombat() override
+    {
+        SummonPet(SPELL_CALL_PET);
+    }
+
+    void ScheduleAbilities() override
+    {
+        ScheduleAbility(1s, 5s, 90s, 90s, [this]
+        {
+            if (!IsFocused(me, 34) || !HealthBelowPct(50))
+                return false;
+
+            return DoCastSelf(SPELL_DETERRENCE) == SPELL_CAST_OK;
+        });
+        ScheduleAbility(3s, 25s, 30s, 36s, [this]
+        {
+            if (!GetEnemiesInRange(10.0f))
+                return false;
+
+            return DoCastSelf(SPELL_DISENGAGE) == SPELL_CAST_OK;
+        });
+        ScheduleAbility(3s, 8s, 30s, 36s, [this]
+        {
+            if (!GetEnemiesInRange(10.0f))
+                return false;
+
+            return DoCastSelf(SPELL_FROST_TRAP) == SPELL_CAST_OK;
+        });
+        ScheduleAbility(8s, 11s, 60s, 71s, [this]
+        {
+            return TryCast(SelectPlayer({ .Range = 35.0f, .ExceptVictim = true }), SPELL_WYVERN_STING);
+        });
+        ScheduleAbility(1s, 7s, 6s, 16s, [this]
+        {
+            return TryCast(SelectPlayer({ .Range = 5.0f }), SPELL_WING_CLIP);
+        });
+        ScheduleAbility(0s, 5s, 6s, 9s, [this]
+        {
+            return TryCast(SelectPlayer({ .Range = 35.0f }), SPELL_EXPLOSIVE_SHOT);
+        });
+        ScheduleAbility(10s, 15s, 10s, 20s, [this]
+        {
+            return TryCast(SelectPlayer({ .Range = 35.0f }), SPELL_AIMED_SHOT);
+        });
+        ScheduleAbility(3s, 12s, 5s, 14s, [this]
+        {
+            return TryCast(me->GetVictim(), SPELL_STEADY_SHOT);
+        });
+        ScheduleAbility(0s, 1s, 3s, 9s, [this]
+        {
+            return TryCast(me->GetVictim(), SPELL_SHOOT);
+        });
+    }
+};
+
+struct npc_toc_boomkin : public npc_toc_championAI
+{
+    npc_toc_boomkin(Creature* creature) : npc_toc_championAI(creature, SPELL_NUKER_EVALUATE_THREAT, CHAMPION_FLAG_RANGED) { }
+
+    void ScheduleAbilities() override
+    {
+        ScheduleAbility(1s, 5s, 1min, 1min, [this]
+        {
+            if (!IsFocused(me, 34) || !HealthBelowPct(50))
+                return false;
+
+            return DoCastSelf(SPELL_BARKSKIN) == SPELL_CAST_OK;
+        });
+        ScheduleAbility(28s, 32s, 3min, 182s, [this]
+        {
+            return TryCast(me->GetVictim(), SPELL_FORCE_OF_NATURE);
+        });
+        ScheduleAbility(12s, 26s, 7s, 16s, [this]
+        {
+            return TryCast(SelectPlayer({ .Range = 20.0f, .ExceptVictim = true }), SPELL_CYCLONE);
+        });
+        ScheduleAbility(12s, 27s, 12s, 35s, [this]
+        {
+            return TryCast(SelectPlayer({ .Range = 30.0f, .ExceptVictim = true }), SPELL_ENTANGLING_ROOTS);
+        });
+        ScheduleAbility(0s, 4s, 2s, 10s, [this]
+        {
+            return TryCast(SelectPlayer({ .Range = 30.0f, .WithoutAura = SPELL_INSECT_SWARM }), SPELL_INSECT_SWARM);
+        });
+        ScheduleAbility(0s, 6s, 5s, 12s, [this]
+        {
+            return TryCast(SelectPlayer({ .Range = 30.0f, .WithoutAura = SPELL_MOONFIRE }), SPELL_MOONFIRE);
+        });
+        ScheduleAbility(8s, 17s, 2s, 12s, [this]
+        {
+            return TryCast(SelectPlayer({ .Range = 30.0f, .WithoutAura = SPELL_FAERIE_FIRE }), SPELL_FAERIE_FIRE);
+        });
+        ScheduleAbility(0s, 10s, 8s, 30s, [this]
+        {
+            if (SelectPlayer({ .Range = 30.0f, .WithoutAura = SPELL_INSECT_SWARM }))
+                return false;
+
+            return TryCast(me->GetVictim(), SPELL_STARFIRE);
+        });
+        ScheduleAbility(20s, 40s, 2s, 15s, [this]
+        {
+            if (SelectPlayer({ .Range = 30.0f, .WithoutAura = SPELL_INSECT_SWARM }))
+                return false;
+
+            return TryCast(me->GetVictim(), SPELL_WRATH);
+        });
+    }
+};
+
+struct npc_toc_warrior : public npc_toc_championAI
+{
+    npc_toc_warrior(Creature* creature) : npc_toc_championAI(creature, SPELL_MELEE_EVALUATE_THREAT, CHAMPION_FLAG_MELEE_ATTACK)
+    {
+        _scheduler.SetValidator([this]
+        {
+            return !me->HasUnitState(UNIT_STATE_CASTING) && !me->HasAura(SPELL_BLADESTORM);
+        });
+    }
+
+    void ScheduleAbilities() override
+    {
+        ScheduleAbility(0s, 1s, IsHeroic25() ? 10s : 15s, IsHeroic25() ? 17s : 22s, [this]
+        {
+            return TryCast(me->GetVictim(), SPELL_CHARGE);
+        });
+        ScheduleAbility(6s, 10s, 90s, 98s, [this]
+        {
+            return DoCastSelf(SPELL_BLADESTORM) == SPELL_CAST_OK;
+        });
+        ScheduleAbility(1s, 5s, 5min, 5min, [this]
+        {
+            if (!IsFocused(me, 42))
+                return false;
+
+            return DoCastSelf(SPELL_RETALIATION) == SPELL_CAST_OK;
+        });
+        ScheduleAbility(15s, 50s, 120s, 124s, [this]
+        {
+            return TryCast(SelectPlayer({ .Range = 8.0f }), SPELL_INTIMIDATING_SHOUT);
+        });
+        ScheduleAbility(20s, 40s, 5min, 5min, [this]
+        {
+            return TryCast(SelectTarget(SelectTargetMethod::Random, 0, [this](Unit const* target)
+            {
+                return target->GetTypeId() == TYPEID_PLAYER && target->HasAuraWithMechanic(1 << MECHANIC_IMMUNE_SHIELD) && me->IsWithinCombatRange(target, 30.0f);
+            }), SPELL_SHATTERING_THROW);
+        });
+        ScheduleAbility(1s, 3s, 62s, 76s, [this]
+        {
+            return TryCast(SelectPlayer({ .Range = 5.0f }), SPELL_DISARM);
+        });
+        ScheduleAbility(5s, 23s, 6s, 16s, [this]
+        {
+            return TryCast(me->GetVictim(), SPELL_MORTAL_STRIKE);
+        });
+        ScheduleAbility(1s, 7s, 6s, 14s, [this]
+        {
+            return TryCast(me->GetVictim(), SPELL_OVERPOWER);
+        });
+        ScheduleAbility(1s, 6s, 2s, 8s, [this]
+        {
+            return TryCast(me->GetVictim(), SPELL_SUNDER_ARMOR);
+        });
+    }
+};
+
+struct npc_toc_dk : public npc_toc_championAI
+{
+    npc_toc_dk(Creature* creature) : npc_toc_championAI(creature, SPELL_MELEE_EVALUATE_THREAT, CHAMPION_FLAG_MELEE_ATTACK) { }
+
+    void ScheduleAbilities() override
+    {
+        ScheduleAbility(1s, 5s, 1min, 1min, [this]
+        {
+            if (!IsFocused(me, 34))
+                return false;
+
+            return DoCastSelf(SPELL_ICEBOUND_FORTITUDE) == SPELL_CAST_OK;
+        });
+        ScheduleAbility(10s, 11s, IsHeroic25() ? 20s : 35s, IsHeroic25() ? 26s : 41s, [this]
+        {
+            return TryCast(SelectPlayer({ .Range = 30.0f, .ExceptVictim = true }), SPELL_DEATH_GRIP);
+        });
+        ScheduleAbility(5s, 11s, 122s, 132s, [this]
+        {
+            return TryCast(SelectPlayer({ .Range = 30.0f, .Casting = true }), SPELL_STRANGULATE);
+        });
+        ScheduleAbility(5s, 7s, 8s, 16s, [this]
+        {
+            return TryCast(SelectPlayer({ .Range = 25.0f, .ExceptVictim = true }), SPELL_CHAINS_OF_ICE);
+        });
+        ScheduleAbility(0s, 1s, 5s, 9s, [this]
+        {
+            return TryCast(SelectPlayer({ .Range = 30.0f }), SPELL_DEATH_COIL);
+        });
+        ScheduleAbility(2s, 6s, 8s, 11s, [this]
+        {
+            return TryCast(SelectPlayer({ .Range = 20.0f }), SPELL_ICY_TOUCH);
+        });
+        ScheduleAbility(7s, 22s, 6s, 9s, [this]
+        {
+            return TryCast(me->GetVictim(), SPELL_FROST_STRIKE);
+        });
+    }
+};
+
+struct npc_toc_rogue : public npc_toc_championAI
+{
+    npc_toc_rogue(Creature* creature) : npc_toc_championAI(creature, SPELL_MELEE_EVALUATE_THREAT, CHAMPION_FLAG_MELEE_ATTACK) { }
+
+    void JustAppeared() override
+    {
+        npc_toc_championAI::JustAppeared();
         me->SetPowerType(POWER_ENERGY);
         me->SetFullPower(POWER_ENERGY);
+        DoCastSelf(SPELL_WOUND_POISON, true);
     }
 
-    void UpdateAI(uint32 diff) override
+    void ScheduleAbilities() override
     {
-        if (!UpdateVictim())
-            return;
-
-        events.Update(diff);
-        boss_faction_championsAI::UpdateAI(diff);
-
-        if (me->HasUnitState(UNIT_STATE_CASTING))
-            return;
-
-        while (uint32 eventId = events.ExecuteEvent())
+        ScheduleAbility(5s, 10s, 90s, 91s, [this]
         {
-            switch (eventId)
-            {
-                case EVENT_FAN_OF_KNIVES:
-                    if (EnemiesInRange(10.0f) >= 2)
-                        DoCastAOE(SPELL_FAN_OF_KNIVES);
-                    events.ScheduleEvent(EVENT_FAN_OF_KNIVES, 10s, 20s);
-                    return;
-                case EVENT_BLIND:
-                    if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0, NonTankTargetSelector(me)))
-                        DoCast(target, SPELL_BLIND);
-                    events.ScheduleEvent(EVENT_BLIND, 10s, 30s);
-                    return;
-                case EVENT_CLOAK:
-                    if (HealthBelowPct(50))
-                    {
-                        DoCast(SPELL_CLOAK);
-                        events.RescheduleEvent(EVENT_CLOAK, 90s);
-                    }
-                    else
-                        events.RescheduleEvent(EVENT_CLOAK, 5s);
-                    return;
-                case EVENT_BLADE_FLURRY:
-                    if (EnemiesInRange(10.0f) >= 2)
-                    {
-                        DoCast(SPELL_BLADE_FLURRY);
-                        events.RescheduleEvent(EVENT_BLADE_FLURRY, 120s);
-                    }
-                    else
-                        events.RescheduleEvent(EVENT_BLADE_FLURRY, 5s);
-                    return;
-                case EVENT_SHADOWSTEP:
-                    if (Unit* target = me->GetVictim())
-                    {
-                        if (me->IsInRange(target, 10.0f, 40.0f, false))
-                        {
-                            DoCast(target, SPELL_SHADOWSTEP);
-                            events.RescheduleEvent(EVENT_SHADOWSTEP, 30s);
-                            return;
-                        }
-                    }
-                    events.RescheduleEvent(EVENT_SHADOWSTEP, 5s);
-                    return;
-                case EVENT_HEMORRHAGE:
-                    DoCastVictim(SPELL_HEMORRHAGE);
-                    events.ScheduleEvent(EVENT_HEMORRHAGE, 3s, 10s);
-                    return;
-                case EVENT_EVISCERATE:
-                    DoCastVictim(SPELL_EVISCERATE);
-                    events.ScheduleEvent(EVENT_EVISCERATE, 30s, 40s);
-                    return;
-                case EVENT_WOUND_POISON:
-                    DoCastVictim(SPELL_WOUND_POISON);
-                    events.ScheduleEvent(EVENT_WOUND_POISON, 10s, 20s);
-                    return;
-                default:
-                    return;
-            }
-        }
+            if (!IsFocused(me, 34))
+                return false;
+
+            return DoCastSelf(SPELL_CLOAK_OF_SHADOWS) == SPELL_CAST_OK;
+        });
+        ScheduleAbility(4s, 8s, 120s, 126s, [this]
+        {
+            return TryCast(SelectPlayer({ .Range = 20.0f, .ExceptVictim = true }), SPELL_BLIND);
+        });
+        ScheduleAbility(3s, 6s, IsHeroic25() ? 20s : 30s, IsHeroic25() ? 23s : 33s, [this]
+        {
+            return TryCast(me->GetVictim(), SPELL_SHADOWSTEP);
+        });
+        ScheduleAbility(0s, 2s, 120s, 122s, [this]
+        {
+            if (!GetEnemiesInRange(5.0f))
+                return false;
+
+            return DoCastSelf(SPELL_BLADE_FLURRY) == SPELL_CAST_OK;
+        });
+        ScheduleAbility(5s, 10s, 2s, 3s, [this]
+        {
+            if (GetEnemiesInRange(10.0f) < (Is25ManRaid() ? 7u : 4u))
+                return false;
+
+            return DoCastSelf(SPELL_FAN_OF_KNIVES) == SPELL_CAST_OK;
+        });
+        ScheduleAbility(8s, 12s, 10s, 20s, [this]
+        {
+            return TryCast(me->GetVictim(), SPELL_EVISCERATE);
+        });
+        ScheduleAbility(1s, 7s, 2s, 6s, [this]
+        {
+            return TryCast(me->GetVictim(), SPELL_HEMORRHAGE);
+        });
     }
 };
 
-struct npc_toc_enh_shaman : public boss_faction_championsAI
+struct npc_toc_enh_shaman : public npc_toc_championAI
 {
-    npc_toc_enh_shaman(Creature* creature) : boss_faction_championsAI(creature, AI_MELEE)
+    npc_toc_enh_shaman(Creature* creature) : npc_toc_championAI(creature, SPELL_MELEE_EVALUATE_THREAT, CHAMPION_FLAG_MELEE_ATTACK) { }
+
+    void JustAppeared() override
     {
-        Initialize();
+        npc_toc_championAI::JustAppeared();
+        DoCastSelf(SPELL_WINDFURY_WEAPON, true);
+        DoCastSelf(SPELL_FLAMETONGUE_WEAPON, true);
+        DoCastSelf(SPELL_MAELSTROM_WEAPON, true);
     }
 
-    void Initialize()
+    void ScheduleAbilities() override
     {
-        _totemCount = 0;
-        _totemOldCenterX = me->GetPositionX();
-        _totemOldCenterY = me->GetPositionY();
-    }
-
-    void Reset() override
-    {
-        boss_faction_championsAI::Reset();
-        events.ScheduleEvent(EVENT_DPS_EARTH_SHOCK, 5s, 10s);
-        events.ScheduleEvent(EVENT_LAVA_LASH, 3s, 5s);
-        events.ScheduleEvent(EVENT_STORMSTRIKE, 2s, 5s);
-        events.ScheduleEvent(EVENT_DPS_BLOODLUST_HEROISM, 20s);
-        events.ScheduleEvent(EVENT_DEPLOY_TOTEM, 1s);
-        events.ScheduleEvent(EVENT_WINDFURY, 20s, 50s);
-
-        Initialize();
-        SetEquipmentSlots(false, 51803, 48013, EQUIP_NO_CHANGE);
-        summons.DespawnAll();
-    }
-
-    void JustSummoned(Creature* summoned) override
-    {
-        summons.Summon(summoned);
-    }
-
-    void SummonedCreatureDespawn(Creature* /*pSummoned*/) override
-    {
-        --_totemCount;
-    }
-
-    void DeployTotem()
-    {
-        _totemCount = 4;
-        _totemOldCenterX = me->GetPositionX();
-        _totemOldCenterY = me->GetPositionY();
-        /*
-        -Windfury (16% melee haste)
-        -Grounding (redirects one harmful magic spell to the totem)
-
-        -Healing Stream (unable to find amount of healing in our logs)
-
-        -Tremor (prevents fear effects)
-        -Strength of Earth (155 strength and agil for the opposing team)
-
-        -Searing (average ~3500 damage on a random target every ~3.5 seconds)
-        */
-    }
-
-    void JustDied(Unit* killer) override
-    {
-        boss_faction_championsAI::JustDied(killer);
-        summons.DespawnAll();
-    }
-
-    void UpdateAI(uint32 diff) override
-    {
-        if (!UpdateVictim())
-            return;
-
-        events.Update(diff);
-        boss_faction_championsAI::UpdateAI(diff);
-
-        if (me->HasUnitState(UNIT_STATE_CASTING))
-            return;
-
-        while (uint32 eventId = events.ExecuteEvent())
+        ScheduleAbility(16s, 25s, 10min, 10min, [this]
         {
-            switch (eventId)
-            {
-                case EVENT_DPS_EARTH_SHOCK:
-                    if (Unit* target = SelectEnemyCaster(true))
-                        DoCast(target, SPELL_EARTH_SHOCK);
-                    events.ScheduleEvent(EVENT_DPS_EARTH_SHOCK, 10s, 15s);
-                    return;
-                case EVENT_LAVA_LASH:
-                    DoCastVictim(SPELL_LAVA_LASH);
-                    events.ScheduleEvent(EVENT_LAVA_LASH, 5s, 15s);
-                    return;
-                case EVENT_STORMSTRIKE:
-                    DoCastVictim(SPELL_STORMSTRIKE);
-                    events.ScheduleEvent(EVENT_STORMSTRIKE, 8s, 10s);
-                    return;
-                case EVENT_DPS_BLOODLUST_HEROISM:
-                    if (me->GetFaction()) //Am i alliance?
-                    {
-                        if (!me->HasAura(AURA_EXHAUSTION))
-                            DoCastAOE(SPELL_HEROISM);
-                    }
-                    else
-                    {
-                        if (!me->HasAura(AURA_SATED))
-                            DoCastAOE(SPELL_BLOODLUST);
-                    }
-                    events.ScheduleEvent(EVENT_DPS_BLOODLUST_HEROISM, 5min);
-                    return;
-                case EVENT_DEPLOY_TOTEM:
-                    if (_totemCount < 4 || me->GetDistance2d(_totemOldCenterX, _totemOldCenterY) > 20.0f)
-                        DeployTotem();
-                    events.ScheduleEvent(EVENT_DEPLOY_TOTEM, 1s);
-                    return;
-                case EVENT_WINDFURY:
-                    DoCastVictim(SPELL_WINDFURY);
-                    events.ScheduleEvent(EVENT_WINDFURY, 20s, 60s);
-                    return;
-                default:
-                    return;
-            }
-        }
-    }
-    private:
-        uint8  _totemCount;
-        float  _totemOldCenterX, _totemOldCenterY;
-};
+            uint32 const hasteSpell = _instance->GetData(DATA_TEAM) == ALLIANCE ? SPELL_BLOODLUST : SPELL_HEROISM;
+            if (me->HasAura(hasteSpell))
+                return true;
 
-struct npc_toc_retro_paladin : public boss_faction_championsAI
-{
-    npc_toc_retro_paladin(Creature* creature) : boss_faction_championsAI(creature, AI_MELEE) { }
-
-    void Reset() override
-    {
-        boss_faction_championsAI::Reset();
-        events.ScheduleEvent(EVENT_AVENGING_WRATH, 25s, 35s);
-        events.ScheduleEvent(EVENT_CRUSADER_STRIKE, 5s, 10s);
-        events.ScheduleEvent(EVENT_DIVINE_STORM, 10s, 20s);
-        events.ScheduleEvent(EVENT_HAMMER_OF_JUSTICE_RET, 10s, 30s);
-        events.ScheduleEvent(EVENT_JUDGEMENT_OF_COMMAND, 5s, 15s);
-        events.ScheduleEvent(EVENT_REPENTANCE, 15s, 30s);
-        events.ScheduleEvent(EVENT_DPS_HAND_OF_PROTECTION, 20s, 30s);
-        events.ScheduleEvent(EVENT_DPS_DIVINE_SHIELD, 20s, 30s);
-        SetEquipmentSlots(false, 47519, EQUIP_NO_CHANGE, EQUIP_NO_CHANGE);
-    }
-
-    void JustEngagedWith(Unit* who) override
-    {
-        boss_faction_championsAI::JustEngagedWith(who);
-        DoCast(SPELL_SEAL_OF_COMMAND);
-    }
-
-    void UpdateAI(uint32 diff) override
-    {
-        if (!UpdateVictim())
-            return;
-
-        events.Update(diff);
-        boss_faction_championsAI::UpdateAI(diff);
-
-        if (me->HasUnitState(UNIT_STATE_CASTING))
-            return;
-
-        while (uint32 eventId = events.ExecuteEvent())
+            return DoCastSelf(hasteSpell) == SPELL_CAST_OK;
+        });
+        ScheduleAbility(0s, 2s, 38s, 50s, [this]
         {
-            switch (eventId)
-            {
-                case EVENT_AVENGING_WRATH:
-                    DoCast(SPELL_AVENGING_WRATH);
-                    events.ScheduleEvent(EVENT_AVENGING_WRATH, 2min);
-                    return;
-                case EVENT_CRUSADER_STRIKE:
-                    DoCastVictim(SPELL_CRUSADER_STRIKE);
-                    events.ScheduleEvent(EVENT_CRUSADER_STRIKE, 10s, 15s);
-                    return;
-                case EVENT_DIVINE_STORM:
-                    if (EnemiesInRange(10.0f) >= 2)
-                        DoCast(SPELL_DIVINE_STORM);
-                    events.ScheduleEvent(EVENT_DIVINE_STORM, 10s, 20s);
-                    return;
-                case EVENT_HAMMER_OF_JUSTICE_RET:
-                    DoCastVictim(SPELL_HAMMER_OF_JUSTICE_RET);
-                    events.ScheduleEvent(EVENT_HAMMER_OF_JUSTICE_RET, 40s);
-                    return;
-                case EVENT_JUDGEMENT_OF_COMMAND:
-                    DoCastVictim(SPELL_JUDGEMENT_OF_COMMAND);
-                    events.ScheduleEvent(EVENT_JUDGEMENT_OF_COMMAND, 10s, 15s);
-                    return;
-                case EVENT_REPENTANCE:
-                    if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0, NonTankTargetSelector(me)))
-                        DoCast(target, SPELL_REPENTANCE);
-                    events.ScheduleEvent(EVENT_REPENTANCE, 1min);
-                    return;
-                case EVENT_DPS_HAND_OF_PROTECTION:
-                    if (Unit* target = me->DoFindLowestHPFriendlyInRange(30.0f))
-                    {
-                        if (!target->HasAura(SPELL_FORBEARANCE))
-                        {
-                            DoCast(target, SPELL_HAND_OF_PROTECTION);
-                            events.RescheduleEvent(EVENT_DPS_HAND_OF_PROTECTION, 5min);
-                        }
-                        else
-                            events.RescheduleEvent(EVENT_DPS_HAND_OF_PROTECTION, 5s);
-                    }
-                    else
-                        events.RescheduleEvent(EVENT_DPS_HAND_OF_PROTECTION, 5s);
-                    return;
-                case EVENT_DPS_DIVINE_SHIELD:
-                    if (HealthBelowPct(30) && !me->HasAura(SPELL_FORBEARANCE))
-                    {
-                        DoCast(me, SPELL_DIVINE_SHIELD);
-                        events.RescheduleEvent(EVENT_DPS_DIVINE_SHIELD, 5min);
-                    }
-                    else
-                        events.RescheduleEvent(EVENT_DPS_DIVINE_SHIELD, 5s);
-                    return;
-                default:
-                    return;
-            }
-        }
+            return DoCastSelf(SPELL_GROUNDING_TOTEM) == SPELL_CAST_OK;
+        });
+        ScheduleAbility(7s, 10s, 46s, 100s, [this]
+        {
+            return DoCastSelf(SPELL_WINDFURY_TOTEM) == SPELL_CAST_OK;
+        });
+        ScheduleAbility(14s, 21s, 31s, 40s, [this]
+        {
+            return DoCastSelf(SPELL_SEARING_TOTEM) == SPELL_CAST_OK;
+        });
+        ScheduleAbility(21s, 30s, 60s, 105s, [this]
+        {
+            return DoCastSelf(SPELL_STRENGTH_OF_EARTH_TOTEM) == SPELL_CAST_OK;
+        });
+        ScheduleAbility(6s, 11s, 13s, 26s, [this]
+        {
+            return TryCast(SelectPlayer({ .Range = 25.0f, .Casting = true }), SPELL_EARTH_SHOCK);
+        });
+        ScheduleAbility(2s, 5s, 8s, 11s, [this]
+        {
+            return TryCast(me->GetVictim(), SPELL_STORMSTRIKE);
+        });
+        ScheduleAbility(3s, 6s, 6s, 10s, [this]
+        {
+            return TryCast(me->GetVictim(), SPELL_LAVA_LASH);
+        });
+        ScheduleAbility(5s, 10s, 5s, 10s, [this]
+        {
+            if (me->GetAuraCount(SPELL_MAELSTROM_WEAPON_STACK) < 5)
+                return false;
+
+            if (!TryCast(SelectPlayer({ .Range = 40.0f }), SPELL_LIGHTNING_BOLT))
+                return false;
+
+            me->RemoveAurasDueToSpell(SPELL_MAELSTROM_WEAPON_STACK);
+            return true;
+        });
     }
 };
 
-struct npc_toc_pet_warlock : public boss_faction_championsAI
+struct npc_toc_retro_paladin : public npc_toc_championAI
 {
-    npc_toc_pet_warlock(Creature* creature) : boss_faction_championsAI(creature, AI_PET) { }
+    npc_toc_retro_paladin(Creature* creature) : npc_toc_championAI(creature, SPELL_MELEE_EVALUATE_THREAT, CHAMPION_FLAG_MELEE_ATTACK) { }
 
-    void Reset() override
+    void JustAppeared() override
     {
-        boss_faction_championsAI::Reset();
-        events.ScheduleEvent(EVENT_DEVOUR_MAGIC, 15s, 30s);
-        events.ScheduleEvent(EVENT_SPELL_LOCK, 15s, 30s);
+        npc_toc_championAI::JustAppeared();
+        DoCastSelf(SPELL_SEAL_OF_COMMAND, true);
     }
 
-    void UpdateAI(uint32 diff) override
+    void ScheduleAbilities() override
     {
-        if (!UpdateVictim())
-            return;
-
-        events.Update(diff);
-        boss_faction_championsAI::UpdateAI(diff);
-
-        if (me->HasUnitState(UNIT_STATE_CASTING))
-            return;
-
-        while (uint32 eventId = events.ExecuteEvent())
+        ScheduleAbility(1s, 5s, 5min, 5min, [this]
         {
-            switch (eventId)
-            {
-                case EVENT_DEVOUR_MAGIC:
-                    DoCastVictim(SPELL_DEVOUR_MAGIC);
-                    events.ScheduleEvent(EVENT_DEVOUR_MAGIC, 8s, 10s);
-                    return;
-                case EVENT_SPELL_LOCK:
-                    DoCast(SPELL_SPELL_LOCK);
-                    events.ScheduleEvent(EVENT_SPELL_LOCK, 24s, 30s);
-                    return;
-                default:
-                    return;
-            }
-        }
+            if (!IsFocused(me, 80) || !HealthBelowPct(50) || me->HasAura(SPELL_FORBEARANCE))
+                return false;
+
+            return DoCastSelf(SPELL_DIVINE_SHIELD) == SPELL_CAST_OK;
+        });
+        ScheduleAbility(17s, 21s, 5min, 5min, [this]
+        {
+            return TryCast(SelectAlly({ .Range = 30.0f, .WithoutAura = SPELL_FORBEARANCE, .Healer = true, .MinStacks = 44, .HealthBelowPct = 25 }), SPELL_HAND_OF_PROTECTION);
+        });
+        ScheduleAbility(7s, 10s, 3min, 3min, [this]
+        {
+            return DoCastSelf(SPELL_AVENGING_WRATH) == SPELL_CAST_OK;
+        });
+        ScheduleAbility(15s, 17s, 40s, 45s, [this]
+        {
+            return TryCast(me->GetVictim(), SPELL_HAMMER_OF_JUSTICE_RETRIBUTION);
+        });
+        ScheduleAbility(7s, 22s, 61s, 65s, [this]
+        {
+            return TryCast(SelectPlayer({ .Range = 20.0f, .ExceptVictim = true }), SPELL_REPENTANCE);
+        });
+        ScheduleAbility(0s, 1s, 8s, 11s, [this]
+        {
+            return TryCast(SelectPlayer({ .Range = 20.0f }), SPELL_JUDGEMENT_OF_COMMAND);
+        });
+        ScheduleAbility(10s, 34s, 10s, 13s, [this]
+        {
+            if (!GetEnemiesInRange(8.0f))
+                return false;
+
+            return DoCastSelf(SPELL_DIVINE_STORM) == SPELL_CAST_OK;
+        });
+        ScheduleAbility(3s, 12s, 6s, 9s, [this]
+        {
+            return TryCast(me->GetVictim(), SPELL_CRUSADER_STRIKE);
+        });
     }
 };
 
-struct npc_toc_pet_hunter : public boss_faction_championsAI
+struct npc_toc_pet_warlock : public npc_toc_champion_petAI
 {
-    npc_toc_pet_hunter(Creature* creature) : boss_faction_championsAI(creature, AI_PET)
+    npc_toc_pet_warlock(Creature* creature) : npc_toc_champion_petAI(creature) { }
+
+    void ScheduleAbilities() override
     {
-        Initialize();
+        ScheduleAbility(3s, 5s, 24s, 31s, [this]
+        {
+            return TryCast(SelectPlayer({ .Range = 30.0f, .Casting = true }), SPELL_SPELL_LOCK);
+        });
+        ScheduleAbility(0s, 1s, 8s, 10s, [this]
+        {
+            return TryCast(SelectPlayer({ .Range = 30.0f }), SPELL_DEVOUR_MAGIC);
+        });
+    }
+};
+
+struct npc_toc_pet_hunter : public npc_toc_champion_petAI
+{
+    npc_toc_pet_hunter(Creature* creature) : npc_toc_champion_petAI(creature) { }
+
+    void ScheduleAbilities() override
+    {
+        ScheduleAbility(0s, 1s, 2s, 8s, [this]
+        {
+            return TryCast(me->GetVictim(), SPELL_CLAW);
+        });
+    }
+};
+
+// 65480 - Analyze Raid Composition
+class EG_spell_faction_champion_analyze_raid_composition : public SpellScript
+{
+    PrepareSpellScript(EG_spell_faction_champion_analyze_raid_composition);
+
+    bool Validate(SpellInfo const* /*spellInfo*/) override
+    {
+        return ValidateSpellInfo({ SPELL_HIGH_ARMOR_TARGET, SPELL_MEDIUM_ARMOR_TARGET, SPELL_LOW_ARMOR_TARGET });
     }
 
-    void Initialize()
+    void HandleScript(SpellEffIndex /*effIndex*/)
     {
-        _clawTimer = urand(5 * IN_MILLISECONDS, 10 * IN_MILLISECONDS);
+        uint32 spellId = SPELL_LOW_ARMOR_TARGET;
+        switch (GetHitUnit()->GetClass())
+        {
+            case CLASS_WARRIOR:
+            case CLASS_PALADIN:
+            case CLASS_DEATH_KNIGHT:
+                spellId = SPELL_HIGH_ARMOR_TARGET;
+                break;
+            case CLASS_HUNTER:
+            case CLASS_ROGUE:
+            case CLASS_SHAMAN:
+            case CLASS_DRUID:
+                spellId = SPELL_MEDIUM_ARMOR_TARGET;
+                break;
+            default:
+                break;
+        }
+
+        GetCaster()->CastSpell(GetHitUnit(), spellId, true);
     }
 
-    void Reset() override
+    void Register() override
     {
-        boss_faction_championsAI::Reset();
-        Initialize();
+        OnEffectHitTarget += SpellEffectFn(EG_spell_faction_champion_analyze_raid_composition::HandleScript, EFFECT_0, SPELL_EFFECT_SCRIPT_EFFECT);
     }
+};
 
-    void UpdateAI(uint32 diff) override
+// 65776 - Nuker Evaluate Threat
+// 66202 - Hunter Evaluate Threat
+class EG_spell_faction_champion_evaluate_threat : public SpellScript
+{
+    PrepareSpellScript(EG_spell_faction_champion_evaluate_threat);
+
+    void HandleScript(SpellEffIndex /*effIndex*/)
     {
-        if (!UpdateVictim())
+        Unit* target = GetHitUnit();
+        ThreatManager& threatManager = GetCaster()->GetThreatManager();
+        if (!threatManager.IsThreatenedBy(target, true))
             return;
 
-        boss_faction_championsAI::UpdateAI(diff);
+        float threat = frand(690000.0f, 1610000.0f);
+        if (target->HasAura(SPELL_TARGETING_MARKER))
+            threat *= 1.35f;
+        if (target->HasAura(SPELL_HIGH_ARMOR_TARGET))
+            threat *= 1.1f;
 
-        if (_clawTimer <= diff)
-        {
-            DoCastVictim(SPELL_CLAW);
-            _clawTimer = urand(5*IN_MILLISECONDS, 10*IN_MILLISECONDS);
-        }
-        else
-            _clawTimer -= diff;
+        threatManager.ResetThreat(target);
+        threatManager.AddThreat(target, threat, nullptr, true, true);
     }
-    private:
-        uint32 _clawTimer;
+
+    void Register() override
+    {
+        OnEffectHitTarget += SpellEffectFn(EG_spell_faction_champion_evaluate_threat::HandleScript, EFFECT_0, SPELL_EFFECT_SCRIPT_EFFECT);
+    }
+};
+
+// 65789 - Melee Evaluate Threat
+class EG_spell_faction_champion_melee_evaluate_threat : public SpellScript
+{
+    PrepareSpellScript(EG_spell_faction_champion_melee_evaluate_threat);
+
+    void HandleScript(SpellEffIndex /*effIndex*/)
+    {
+        Unit* target = GetHitUnit();
+        ThreatManager& threatManager = GetCaster()->GetThreatManager();
+        if (!threatManager.IsThreatenedBy(target, true))
+            return;
+
+        float threat = frand(500000.0f, 1800000.0f) * 15.0f / (15.0f + GetCaster()->GetDistance(target));
+        if (target->HasAura(SPELL_TARGETING_MARKER))
+            threat *= 1.35f;
+        if (target->HasAura(SPELL_HIGH_ARMOR_TARGET))
+            threat *= 0.875f;
+
+        threatManager.ResetThreat(target);
+        threatManager.AddThreat(target, threat, nullptr, true, true);
+    }
+
+    void Register() override
+    {
+        OnEffectHitTarget += SpellEffectFn(EG_spell_faction_champion_melee_evaluate_threat::HandleScript, EFFECT_0, SPELL_EFFECT_SCRIPT_EFFECT);
+    }
+};
+
+// 66156 - Healer Evaluate Threat
+class EG_spell_faction_champion_healer_evaluate_threat : public SpellScript
+{
+    PrepareSpellScript(EG_spell_faction_champion_healer_evaluate_threat);
+
+    void HandleScript(SpellEffIndex /*effIndex*/)
+    {
+        ThreatManager& threatManager = GetCaster()->GetThreatManager();
+        if (threatManager.IsThreatenedBy(GetHitUnit(), true))
+            threatManager.ResetThreat(GetHitUnit());
+    }
+
+    void Register() override
+    {
+        OnEffectHitTarget += SpellEffectFn(EG_spell_faction_champion_healer_evaluate_threat::HandleScript, EFFECT_0, SPELL_EFFECT_SCRIPT_EFFECT);
+    }
+};
+
+// 65924 - Overpower
+class EG_spell_faction_champion_overpower : public AuraScript
+{
+    PrepareAuraScript(EG_spell_faction_champion_overpower);
+
+    bool Validate(SpellInfo const* /*spellInfo*/) override
+    {
+        return ValidateSpellInfo({ SPELL_UNRELENTING_ASSAULT });
+    }
+
+    void HandleApply(AuraEffect const* aurEff, AuraEffectHandleModes /*mode*/)
+    {
+        if (GetTarget()->HasUnitState(UNIT_STATE_CASTING))
+            GetTarget()->CastSpell(GetTarget(), SPELL_UNRELENTING_ASSAULT, CastSpellExtraArgs(aurEff).SetOriginalCaster(GetCasterGUID()));
+    }
+
+    void Register() override
+    {
+        AfterEffectApply += AuraEffectApplyFn(EG_spell_faction_champion_overpower::HandleApply, EFFECT_1, SPELL_AURA_DUMMY, AURA_EFFECT_HANDLE_REAL);
+    }
+};
+
+// 65940 - Shattering Throw
+class EG_spell_faction_champion_shattering_throw : public SpellScript
+{
+    PrepareSpellScript(EG_spell_faction_champion_shattering_throw);
+
+    bool Validate(SpellInfo const* /*spellInfo*/) override
+    {
+        return ValidateSpellInfo({ SPELL_SHATTERING_THROW_DISPEL });
+    }
+
+    void HandleCast()
+    {
+        GetCaster()->CastSpell(GetExplTargetUnit(), SPELL_SHATTERING_THROW_DISPEL, true);
+    }
+
+    void Register() override
+    {
+        OnCast += SpellCastFn(EG_spell_faction_champion_shattering_throw::HandleCast);
+    }
+};
+
+// 66010 - Divine Shield
+class EG_spell_faction_champion_divine_shield : public SpellScript
+{
+    PrepareSpellScript(EG_spell_faction_champion_divine_shield);
+
+    bool Validate(SpellInfo const* /*spellInfo*/) override
+    {
+        return ValidateSpellInfo({ SPELL_DIVINE_SHIELD_EXCLUDE_AURA, SPELL_AVENGING_WRATH_MARKER, SPELL_FORBEARANCE });
+    }
+
+    void HandleAfterCast()
+    {
+        GetCaster()->CastSpell(GetCaster(), SPELL_DIVINE_SHIELD_EXCLUDE_AURA, true);
+        GetCaster()->CastSpell(GetCaster(), SPELL_AVENGING_WRATH_MARKER, true);
+        GetCaster()->CastSpell(GetCaster(), SPELL_FORBEARANCE, true);
+    }
+
+    void Register() override
+    {
+        AfterCast += SpellCastFn(EG_spell_faction_champion_divine_shield::HandleAfterCast);
+    }
+};
+
+// 66011 - Avenging Wrath
+class EG_spell_faction_champion_avenging_wrath : public SpellScript
+{
+    PrepareSpellScript(EG_spell_faction_champion_avenging_wrath);
+
+    bool Validate(SpellInfo const* /*spellInfo*/) override
+    {
+        return ValidateSpellInfo({ SPELL_DIVINE_SHIELD_EXCLUDE_AURA, SPELL_AVENGING_WRATH_MARKER });
+    }
+
+    void HandleAfterCast()
+    {
+        GetCaster()->CastSpell(GetCaster(), SPELL_DIVINE_SHIELD_EXCLUDE_AURA, true);
+        GetCaster()->CastSpell(GetCaster(), SPELL_AVENGING_WRATH_MARKER, true);
+    }
+
+    void Register() override
+    {
+        AfterCast += SpellCastFn(EG_spell_faction_champion_avenging_wrath::HandleAfterCast);
+    }
+};
+
+// 65544 - Dispersion
+class EG_spell_faction_champion_dispersion : public AuraScript
+{
+    PrepareAuraScript(EG_spell_faction_champion_dispersion);
+
+    bool Validate(SpellInfo const* /*spellInfo*/) override
+    {
+        return ValidateSpellInfo({ SPELL_DISPERSION_MANA, SPELL_DISPERSION_IMMUNITY });
+    }
+
+    void HandleApply(AuraEffect const* aurEff, AuraEffectHandleModes /*mode*/)
+    {
+        GetTarget()->CastSpell(GetTarget(), SPELL_DISPERSION_MANA, aurEff);
+        GetTarget()->CastSpell(GetTarget(), SPELL_DISPERSION_IMMUNITY, aurEff);
+    }
+
+    void HandleRemove(AuraEffect const* /*aurEff*/, AuraEffectHandleModes /*mode*/)
+    {
+        GetTarget()->RemoveAurasDueToSpell(SPELL_DISPERSION_MANA);
+        GetTarget()->RemoveAurasDueToSpell(SPELL_DISPERSION_IMMUNITY);
+    }
+
+    void Register() override
+    {
+        AfterEffectApply += AuraEffectApplyFn(EG_spell_faction_champion_dispersion::HandleApply, EFFECT_0, SPELL_AURA_MOD_DAMAGE_PERCENT_TAKEN, AURA_EFFECT_HANDLE_REAL);
+        AfterEffectRemove += AuraEffectRemoveFn(EG_spell_faction_champion_dispersion::HandleRemove, EFFECT_0, SPELL_AURA_MOD_DAMAGE_PERCENT_TAKEN, AURA_EFFECT_HANDLE_REAL);
+    }
+};
+
+// 65871 - Deterrence
+class EG_spell_faction_champion_deterrence : public AuraScript
+{
+    PrepareAuraScript(EG_spell_faction_champion_deterrence);
+
+    bool Validate(SpellInfo const* /*spellInfo*/) override
+    {
+        return ValidateSpellInfo({ SPELL_SELF_ROOT_FOREVER });
+    }
+
+    void HandleApply(AuraEffect const* aurEff, AuraEffectHandleModes /*mode*/)
+    {
+        GetTarget()->CastSpell(GetTarget(), SPELL_SELF_ROOT_FOREVER, aurEff);
+    }
+
+    void HandleRemove(AuraEffect const* /*aurEff*/, AuraEffectHandleModes /*mode*/)
+    {
+        GetTarget()->RemoveAurasDueToSpell(SPELL_SELF_ROOT_FOREVER);
+    }
+
+    void Register() override
+    {
+        AfterEffectApply += AuraEffectApplyFn(EG_spell_faction_champion_deterrence::HandleApply, EFFECT_0, SPELL_AURA_MOD_PARRY_PERCENT, AURA_EFFECT_HANDLE_REAL);
+        AfterEffectRemove += AuraEffectRemoveFn(EG_spell_faction_champion_deterrence::HandleRemove, EFFECT_0, SPELL_AURA_MOD_PARRY_PERCENT, AURA_EFFECT_HANDLE_REAL);
+    }
+};
+
+// 65869 - Disengage
+class EG_spell_faction_champion_disengage : public SpellScript
+{
+    PrepareSpellScript(EG_spell_faction_champion_disengage);
+
+    bool Validate(SpellInfo const* /*spellInfo*/) override
+    {
+        return ValidateSpellInfo({ SPELL_DISENGAGE_LEAP });
+    }
+
+    void HandleDummy(SpellEffIndex /*effIndex*/)
+    {
+        GetCaster()->CastSpell(GetCaster(), SPELL_DISENGAGE_LEAP, true);
+    }
+
+    void Register() override
+    {
+        OnEffectHitTarget += SpellEffectFn(EG_spell_faction_champion_disengage::HandleDummy, EFFECT_0, SPELL_EFFECT_DUMMY);
+    }
+};
+
+// 65877 - Wyvern Sting
+class EG_spell_faction_champion_wyvern_sting : public AuraScript
+{
+    PrepareAuraScript(EG_spell_faction_champion_wyvern_sting);
+
+    bool Validate(SpellInfo const* /*spellInfo*/) override
+    {
+        return ValidateSpellInfo({ SPELL_WYVERN_STING_DAMAGE });
+    }
+
+    void HandleRemove(AuraEffect const* aurEff, AuraEffectHandleModes /*mode*/)
+    {
+        Unit* caster = GetCaster();
+        if (caster && GetTarget()->IsAlive())
+            caster->CastSpell(GetTarget(), SPELL_WYVERN_STING_DAMAGE, aurEff);
+    }
+
+    void Register() override
+    {
+        AfterEffectRemove += AuraEffectRemoveFn(EG_spell_faction_champion_wyvern_sting::HandleRemove, EFFECT_0, SPELL_AURA_MOD_STUN, AURA_EFFECT_HANDLE_REAL);
+    }
+};
+
+// 65932 - Retaliation
+class EG_spell_faction_champion_retaliation : public AuraScript
+{
+    PrepareAuraScript(EG_spell_faction_champion_retaliation);
+
+    bool Validate(SpellInfo const* /*spellInfo*/) override
+    {
+        return ValidateSpellInfo({ SPELL_RETALIATION_STRIKE });
+    }
+
+    bool CheckProc(ProcEventInfo& eventInfo)
+    {
+        return GetTarget()->isInFront(eventInfo.GetActor(), float(M_PI)) && !GetTarget()->HasUnitState(UNIT_STATE_STUNNED);
+    }
+
+    void HandleProc(AuraEffect const* aurEff, ProcEventInfo& eventInfo)
+    {
+        PreventDefaultAction();
+        GetTarget()->CastSpell(eventInfo.GetActor(), SPELL_RETALIATION_STRIKE, aurEff);
+    }
+
+    void Register() override
+    {
+        DoCheckProc += AuraCheckProcFn(EG_spell_faction_champion_retaliation::CheckProc);
+        OnEffectProc += AuraEffectProcFn(EG_spell_faction_champion_retaliation::HandleProc, EFFECT_0, SPELL_AURA_DUMMY);
+    }
+};
+
+// 66063 - Earth Shield
+class EG_spell_faction_champion_earth_shield : public AuraScript
+{
+    PrepareAuraScript(EG_spell_faction_champion_earth_shield);
+
+    bool Validate(SpellInfo const* /*spellInfo*/) override
+    {
+        return ValidateSpellInfo({ SPELL_EARTH_SHIELD_HEAL });
+    }
+
+    void HandleProc(AuraEffect const* aurEff, ProcEventInfo& /*eventInfo*/)
+    {
+        PreventDefaultAction();
+        GetTarget()->CastSpell(GetTarget(), SPELL_EARTH_SHIELD_HEAL, aurEff);
+    }
+
+    void Register() override
+    {
+        OnEffectProc += AuraEffectProcFn(EG_spell_faction_champion_earth_shield::HandleProc, EFFECT_0, SPELL_AURA_DUMMY);
+    }
 };
 
 // 65812, 68154, 68155, 68156 - Unstable Affliction
@@ -2095,11 +1765,7 @@ class spell_faction_champion_death_grip : public SpellScript
 
     void HandleDummy(SpellEffIndex /*effIndex*/)
     {
-        if (Unit* target = GetHitUnit())
-        {
-            if (Unit* caster = GetCaster())
-                target->CastSpell(caster, SPELL_DEATH_GRIP_PULL);
-        }
+        GetCaster()->CastSpell(GetHitUnit(), SPELL_DEATH_GRIP_PULL, true);
     }
 
     void Register() override
@@ -2108,67 +1774,8 @@ class spell_faction_champion_death_grip : public SpellScript
     }
 };
 
-// 65980 - Bloodlust
-class spell_toc_bloodlust : public SpellScript
-{
-    PrepareSpellScript(spell_toc_bloodlust);
-
-    bool Validate(SpellInfo const* /*spellInfo*/) override
-    {
-        return ValidateSpellInfo({ AURA_SATED });
-    }
-
-    void RemoveInvalidTargets(std::list<WorldObject*>& targets)
-    {
-        targets.remove_if(Trinity::UnitAuraCheck(true, AURA_SATED));
-    }
-
-    void ApplyDebuff()
-    {
-        if (Unit* target = GetHitUnit())
-            target->CastSpell(target, AURA_SATED, true);
-    }
-
-    void Register() override
-    {
-        OnObjectAreaTargetSelect += SpellObjectAreaTargetSelectFn(spell_toc_bloodlust::RemoveInvalidTargets, EFFECT_0, TARGET_UNIT_SRC_AREA_ALLY);
-        OnObjectAreaTargetSelect += SpellObjectAreaTargetSelectFn(spell_toc_bloodlust::RemoveInvalidTargets, EFFECT_1, TARGET_UNIT_SRC_AREA_ALLY);
-        AfterHit += SpellHitFn(spell_toc_bloodlust::ApplyDebuff);
-    }
-};
-
-// 65983 - Heroism
-class spell_toc_heroism : public SpellScript
-{
-    PrepareSpellScript(spell_toc_heroism);
-
-    bool Validate(SpellInfo const* /*spellInfo*/) override
-    {
-        return ValidateSpellInfo({ AURA_EXHAUSTION });
-    }
-
-    void RemoveInvalidTargets(std::list<WorldObject*>& targets)
-    {
-        targets.remove_if(Trinity::UnitAuraCheck(true, AURA_EXHAUSTION));
-    }
-
-    void ApplyDebuff()
-    {
-        if (Unit* target = GetHitUnit())
-            target->CastSpell(target, AURA_EXHAUSTION, true);
-    }
-
-    void Register() override
-    {
-        OnObjectAreaTargetSelect += SpellObjectAreaTargetSelectFn(spell_toc_heroism::RemoveInvalidTargets, EFFECT_0, TARGET_UNIT_SRC_AREA_ALLY);
-        OnObjectAreaTargetSelect += SpellObjectAreaTargetSelectFn(spell_toc_heroism::RemoveInvalidTargets, EFFECT_1, TARGET_UNIT_SRC_AREA_ALLY);
-        AfterHit += SpellHitFn(spell_toc_heroism::ApplyDebuff);
-    }
-};
-
 void AddSC_boss_faction_champions()
 {
-    RegisterTrialOfTheCrusaderCreatureAI(boss_toc_champion_controller);
     RegisterTrialOfTheCrusaderCreatureAI(npc_toc_druid);
     RegisterTrialOfTheCrusaderCreatureAI(npc_toc_shaman);
     RegisterTrialOfTheCrusaderCreatureAI(npc_toc_paladin);
@@ -2186,8 +1793,20 @@ void AddSC_boss_faction_champions()
     RegisterTrialOfTheCrusaderCreatureAI(npc_toc_pet_warlock);
     RegisterTrialOfTheCrusaderCreatureAI(npc_toc_pet_hunter);
 
+    RegisterSpellScript(EG_spell_faction_champion_analyze_raid_composition);
+    RegisterSpellScript(EG_spell_faction_champion_evaluate_threat);
+    RegisterSpellScript(EG_spell_faction_champion_melee_evaluate_threat);
+    RegisterSpellScript(EG_spell_faction_champion_healer_evaluate_threat);
+    RegisterSpellScript(EG_spell_faction_champion_overpower);
+    RegisterSpellScript(EG_spell_faction_champion_shattering_throw);
+    RegisterSpellScript(EG_spell_faction_champion_divine_shield);
+    RegisterSpellScript(EG_spell_faction_champion_avenging_wrath);
+    RegisterSpellScript(EG_spell_faction_champion_dispersion);
+    RegisterSpellScript(EG_spell_faction_champion_deterrence);
+    RegisterSpellScript(EG_spell_faction_champion_disengage);
+    RegisterSpellScript(EG_spell_faction_champion_wyvern_sting);
+    RegisterSpellScript(EG_spell_faction_champion_retaliation);
+    RegisterSpellScript(EG_spell_faction_champion_earth_shield);
     RegisterSpellScript(spell_faction_champion_warl_unstable_affliction);
     RegisterSpellScript(spell_faction_champion_death_grip);
-    RegisterSpellScript(spell_toc_bloodlust);
-    RegisterSpellScript(spell_toc_heroism);
 }

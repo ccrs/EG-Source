@@ -241,6 +241,10 @@ class TC_GAME_API Aura
         bool CheckAreaTarget(Unit* target);
         bool CanStackWith(Aura const* existingAura) const;
 
+        void AddGenerator(ObjectGuid generatorGuid); // EG
+        bool HasGenerators() const { return !_generatorGuids.empty(); } // EG
+        bool UpdateGenerators(); // EG
+
         bool IsProcOnCooldown(TimePoint now) const;
         void AddProcCooldown(TimePoint cooldownEnd);
         void ResetProcCooldown();
@@ -327,7 +331,7 @@ class TC_GAME_API Aura
         ApplicationMap m_applications;
 
         bool m_isRemoved;
-        bool m_isSingleTarget;                              // true if it's a single target spell and registered at caster - can change at spell steal for example
+        bool m_isSingleTarget;                              // true if it's a single target spell and registered at caster
         bool m_isUsingCharges;
 
         ChargeDropEvent* m_dropEvent;
@@ -336,6 +340,7 @@ class TC_GAME_API Aura
 
     private:
         std::vector<AuraApplication*> _removedApplications;
+        std::vector<ObjectGuid> _generatorGuids; // EG
 
         struct NoopAuraDeleter { void operator()(Aura*) const { /*noop - not managed*/ } };
         Trinity::unique_trackable_ptr<Aura> m_scriptRef;

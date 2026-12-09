@@ -1509,6 +1509,11 @@ void ScriptMgr::OnMapUpdate(Map* map, uint32 diff)
 {
     ASSERT(map);
 
+    // EG - WorldZoneScript update runs with the map its zones belong to
+    FOR_SCRIPTS(WorldZoneScript, itr, end)
+        if (itr->second->GetMapId() == map->GetId())
+            itr->second->OnUpdate(map, diff);
+
     SCR_MAP_BGN(WorldMapScript, map, itr, end, entry, IsWorldMap);
         itr->second->OnUpdate(map, diff);
     SCR_MAP_END;
@@ -1524,6 +1529,70 @@ void ScriptMgr::OnMapUpdate(Map* map, uint32 diff)
 
 #undef SCR_MAP_BGN
 #undef SCR_MAP_END
+
+ZoneScript* ScriptMgr::GetWorldZoneScript(uint32 mapId, uint32 zoneId, uint32 phaseMask)
+{
+    FOR_SCRIPTS(WorldZoneScript, itr, end)
+        if (itr->second->GetMapId() == mapId && (itr->second->GetPhaseMask() & phaseMask) && itr->second->HasZone(zoneId))
+            return itr->second.get();
+
+    return nullptr;
+}
+
+void ScriptMgr::OnPlayerEnterWorldZone(Player* player, uint32 zoneId)
+{
+    ASSERT(player);
+
+    FOR_SCRIPTS(WorldZoneScript, itr, end)
+        if (itr->second->GetMapId() == player->GetMapId() && itr->second->HasZone(zoneId) && player->InSamePhase(itr->second->GetPhaseMask()))
+            itr->second->HandlePlayerEnter(player, zoneId);
+}
+
+void ScriptMgr::OnPlayerLeaveWorldZone(Player* player, uint32 zoneId)
+{
+    ASSERT(player);
+
+    FOR_SCRIPTS(WorldZoneScript, itr, end)
+        if (itr->second->GetMapId() == player->GetMapId() && itr->second->HasZone(zoneId))
+            itr->second->HandlePlayerLeave(player, zoneId);
+}
+
+void ScriptMgr::OnPlayerChangeWorldZonePhase(Player* player, uint32 zoneId, uint32 areaId)
+{
+    ASSERT(player);
+
+    bool entered = false;
+    FOR_SCRIPTS(WorldZoneScript, itr, end)
+    {
+        WorldZoneScript* script = itr->second.get();
+        if (script->GetMapId() != player->GetMapId() || !script->HasZone(zoneId))
+            continue;
+
+        bool const inPhase = player->InSamePhase(script->GetPhaseMask());
+        if (inPhase == script->HasPlayer(player->GetGUID()))
+            continue;
+
+        if (inPhase)
+        {
+            script->HandlePlayerEnter(player, zoneId);
+            entered = true;
+        }
+        else
+            script->HandlePlayerLeave(player, zoneId);
+    }
+
+    if (entered)
+        player->SendInitWorldStates(zoneId, areaId);
+}
+
+void ScriptMgr::FillWorldZoneInitialWorldStates(Player* player, uint32 zoneId, WorldPackets::WorldState::InitWorldStates& packet)
+{
+    ASSERT(player);
+
+    FOR_SCRIPTS(WorldZoneScript, itr, end)
+        if (itr->second->HasZone(zoneId) && itr->second->HasPlayer(player->GetGUID()))
+            itr->second->FillInitialWorldStates(player, packet);
+}
 
 InstanceScript* ScriptMgr::CreateInstanceData(InstanceMap* map)
 {
@@ -2301,6 +2370,62 @@ WorldMapScript::WorldMapScript(char const* name, uint32 mapId)
     ScriptRegistry<WorldMapScript>::Instance()->AddScript(this);
 }
 
+// EG - WorldZoneScript
+WorldZoneScript::WorldZoneScript(char const* name, uint32 mapId, std::vector<uint32> zoneIds, uint32 phaseMask)
+    : ScriptObject(name), _mapId(mapId), _zoneIds(std::move(zoneIds)), _phaseMask(phaseMask)
+{
+    MapEntry const* mapEntry = sMapStore.LookupEntry(mapId);
+    if (!mapEntry)
+        TC_LOG_ERROR("scripts", "Invalid WorldZoneScript {} for {}; no such map ID.", name, mapId);
+    else if (mapEntry->Instanceable())
+        TC_LOG_ERROR("scripts", "WorldZoneScript {} for map {} is invalid, the map is instanceable.", name, mapId);
+
+    ScriptRegistry<WorldZoneScript>::Instance()->AddScript(this);
+}
+
+bool WorldZoneScript::HasZone(uint32 zoneId) const
+{
+    return std::find(_zoneIds.begin(), _zoneIds.end(), zoneId) != _zoneIds.end();
+}
+
+void WorldZoneScript::HandlePlayerEnter(Player* player, uint32 zoneId)
+{
+    if (!_players.insert(player->GetGUID()).second)
+        return;
+
+    OnPlayerEnter(player, zoneId);
+}
+
+void WorldZoneScript::HandlePlayerLeave(Player* player, uint32 zoneId)
+{
+    if (!_players.erase(player->GetGUID()))
+        return;
+
+    OnPlayerLeave(player, zoneId);
+    if (!player->GetSession()->PlayerLogout())
+        SendRemoveWorldStates(player);
+}
+
+void WorldZoneScript::OnPlayerEnter(Player* /*player*/, uint32 /*zoneId*/)
+{
+}
+
+void WorldZoneScript::OnPlayerLeave(Player* /*player*/, uint32 /*zoneId*/)
+{
+}
+
+void WorldZoneScript::FillInitialWorldStates(Player* /*player*/, WorldPackets::WorldState::InitWorldStates& /*packet*/)
+{
+}
+
+void WorldZoneScript::SendRemoveWorldStates(Player* /*player*/)
+{
+}
+
+void WorldZoneScript::OnUpdate(Map* /*map*/, uint32 /*diff*/)
+{
+}
+
 InstanceMapScript::InstanceMapScript(char const* name, uint32 mapId)
     : ScriptObject(name), MapScript(sMapStore.LookupEntry(mapId))
 {
@@ -2820,6 +2945,7 @@ template class TC_GAME_API ScriptRegistry<ServerScript>;
 template class TC_GAME_API ScriptRegistry<WorldScript>;
 template class TC_GAME_API ScriptRegistry<FormulaScript>;
 template class TC_GAME_API ScriptRegistry<WorldMapScript>;
+template class TC_GAME_API ScriptRegistry<WorldZoneScript>; // EG
 template class TC_GAME_API ScriptRegistry<InstanceMapScript>;
 template class TC_GAME_API ScriptRegistry<BattlegroundMapScript>;
 template class TC_GAME_API ScriptRegistry<ItemScript>;
