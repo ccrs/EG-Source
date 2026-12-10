@@ -1432,6 +1432,8 @@ class EG_spell_faction_champion_evaluate_threat : public SpellScript
             return;
 
         float threat = frand(690000.0f, 1610000.0f);
+        if (!target->IsPlayer())
+            threat *= 0.35f;
         if (target->HasAura(SPELL_TARGETING_MARKER))
             threat *= 1.35f;
         if (target->HasAura(SPELL_HIGH_ARMOR_TARGET))
@@ -1460,6 +1462,8 @@ class EG_spell_faction_champion_melee_evaluate_threat : public SpellScript
             return;
 
         float threat = frand(500000.0f, 1800000.0f) * 15.0f / (15.0f + GetCaster()->GetDistance(target));
+        if (!target->IsPlayer())
+            threat *= 0.35f;
         if (target->HasAura(SPELL_TARGETING_MARKER))
             threat *= 1.35f;
         if (target->HasAura(SPELL_HIGH_ARMOR_TARGET))
