@@ -4951,8 +4951,15 @@ void SpellMgr::LoadSpellInfoCorrections()
         spellInfo->_GetEffect(EFFECT_1).TriggerSpell    = 24870;
     });
 
-    // Fear (Bleeding Hollow Tormentor)
-    ApplySpellFix({ 33924 }, [](SpellInfo* spellInfo)
+    // Single Target Correction
+    ApplySpellFix({
+        33924, // Fear (Bleeding Hollow Tormentor)
+        42300, // Throw Mug
+        44188, // Harpoon Toss
+        52390, // Charm Drakuru Servant
+        55853, // Vortex (Eye of Eternity, vehicle entry)
+        62496  // Liquid Pyrite
+    }, [](SpellInfo* spellInfo)
     {
         spellInfo->_GetEffect(EFFECT_0).TargetA = SpellImplicitTargetInfo(TARGET_UNIT_TARGET_ANY);
     });
@@ -4980,13 +4987,6 @@ void SpellMgr::LoadSpellInfoCorrections()
     ApplySpellFix({ 37920 }, [](SpellInfo* spellInfo)
     {
         spellInfo->RecoveryTime = 30000;
-    });
-
-    // Charm Drakuru Servant
-    // Harpoon Toss
-    ApplySpellFix({ 52390, 44188 }, [](SpellInfo* spellInfo)
-    {
-        spellInfo->_GetEffect(EFFECT_0).TargetA = SpellImplicitTargetInfo(TARGET_UNIT_TARGET_ANY);
     });
 
     // Argent Cannon
@@ -5084,12 +5084,6 @@ void SpellMgr::LoadSpellInfoCorrections()
         spellInfo->AttributesEx |= SPELL_ATTR1_NO_THREAT;
     });
 
-    // 55853 Vortex - Eye of Eternity - vehicle-entry spell
-    ApplySpellFix({ 55853 }, [](SpellInfo* spellInfo)
-    {
-        spellInfo->_GetEffect(EFFECT_0).TargetA = SpellImplicitTargetInfo(TARGET_UNIT_TARGET_ANY);
-    });
-
     // 73040 Vortex - Eye of Eternity - landing teleport
     ApplySpellFix({ 73040 }, [](SpellInfo* spellInfo)
     {
@@ -5141,12 +5135,6 @@ void SpellMgr::LoadSpellInfoCorrections()
         spellInfo->_GetEffect(EFFECT_2).TargetA = SpellImplicitTargetInfo(TARGET_UNIT_TARGET_ANY);
     });
 
-    // Liquid Pyrite
-    ApplySpellFix({ 62496 }, [](SpellInfo* spellInfo)
-    {
-        spellInfo->_GetEffect(EFFECT_0).TargetA = SpellImplicitTargetInfo(TARGET_UNIT_TARGET_ANY);
-    });
-
     // Freya's Ward
     ApplySpellFix({ 62907, 62947 }, [](SpellInfo* spellInfo)
     {
@@ -5159,8 +5147,11 @@ void SpellMgr::LoadSpellInfoCorrections()
         spellInfo->_GetEffect(EFFECT_1).TargetB = SpellImplicitTargetInfo(TARGET_UNIT_DEST_AREA_ENEMY);
     });
 
-    // Activate Construct
-    ApplySpellFix({ 62488 }, [](SpellInfo* spellInfo)
+    // Unlimited Range
+    ApplySpellFix({
+        60523, // Bomb Blast
+        62488  // Activate Construct
+    }, [](SpellInfo* spellInfo)
     {
         spellInfo->RangeEntry = sSpellRangeStore.LookupEntry(13); // 50000yd
     });
@@ -5217,15 +5208,12 @@ void SpellMgr::LoadSpellInfoCorrections()
         spellInfo->_GetEffect(EFFECT_2).DieSides = 1580;
     });
 
-    // Unstable Sun Beam Summon
-    ApplySpellFix({ 62207, 62921 }, [](SpellInfo* spellInfo)
-    {
-        spellInfo->MaxAffectedTargets = 1;
-        spellInfo->AttributesEx3 |= SPELL_ATTR3_ONLY_TARGET_PLAYERS;
-    });
-
     // Unstable Sun Beam
-    ApplySpellFix({ 62450 }, [](SpellInfo* spellInfo)
+    ApplySpellFix({
+        62207, // Unstable Sun Beam Summon
+        62450, // Unstable Sun Beam
+        62921  // Unstable Sun Beam Summon
+    }, [](SpellInfo* spellInfo)
     {
         spellInfo->MaxAffectedTargets = 1;
         spellInfo->AttributesEx3 |= SPELL_ATTR3_ONLY_TARGET_PLAYERS;
@@ -5272,12 +5260,6 @@ void SpellMgr::LoadSpellInfoCorrections()
     ApplySpellFix({ 63993 }, [](SpellInfo* spellInfo)
     {
         spellInfo->RangeEntry = sSpellRangeStore.LookupEntry(3); // 20 yards
-    });
-
-    // Throw Mug
-    ApplySpellFix({ 42300 }, [](SpellInfo* spellInfo)
-    {
-        spellInfo->_GetEffect(EFFECT_0).TargetA = SpellImplicitTargetInfo(TARGET_UNIT_TARGET_ANY);
     });
 
     // Engineering dragonlings summon as guardians
@@ -5358,12 +5340,6 @@ void SpellMgr::LoadSpellInfoCorrections()
         spellInfo->Attributes |= SPELL_ATTR0_UNAFFECTED_BY_INVULNERABILITY;
     });
 
-    // Bomb Blast
-    ApplySpellFix({ 60523 }, [](SpellInfo* spellInfo)
-    {
-        spellInfo->RangeEntry = sSpellRangeStore.LookupEntry(13); // 50000yd
-    });
-
     // Assassinate
     ApplySpellFix({ 60046 }, [](SpellInfo* spellInfo)
     {
@@ -5396,14 +5372,11 @@ void SpellMgr::LoadSpellInfoCorrections()
         spellInfo->Speed = 0.0f;
     });
 
-    // Song of Sylvanas
-    ApplySpellFix({ 59756 }, [](SpellInfo* spellInfo)
-    {
-        spellInfo->AttributesEx3 &= ~SPELL_ATTR3_ONLY_TARGET_PLAYERS;
-    });
-
-    // Improved Brilliance Aura
-    ApplySpellFix({ 61011 }, [](SpellInfo* spellInfo)
+    // Target Non-Players
+    ApplySpellFix({
+        59756, // Song of Sylvanas
+        61011  // Improved Brilliance Aura
+    }, [](SpellInfo* spellInfo)
     {
         spellInfo->AttributesEx3 &= ~SPELL_ATTR3_ONLY_TARGET_PLAYERS;
     });
@@ -5424,6 +5397,15 @@ void SpellMgr::LoadSpellInfoCorrections()
     ApplySpellFix({ 66092 }, [](SpellInfo* spellInfo)
     {
         spellInfo->_GetEffect(EFFECT_2).BasePoints = -1;
+    });
+
+    // Encounter Clean-up Spells
+    ApplySpellFix({
+        63122, // Clear Insane (Voice of Yogg-Saron)
+        67547  // Clear Val'kyr Essence (Fjola Lightbane)
+    }, [](SpellInfo* spellInfo)
+    {
+        spellInfo->AttributesEx2 |= SPELL_ATTR2_CAN_TARGET_DEAD;
     });
 
     for (uint32 i = 0; i < GetSpellInfoStoreSize(); ++i)
