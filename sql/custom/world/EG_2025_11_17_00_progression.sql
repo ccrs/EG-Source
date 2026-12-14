@@ -354,9 +354,28 @@ INSERT INTO `disables` (`sourceType`, `entry`, `flags`, `params_0`, `params_1`, 
 (3, 10, 0, '', '', 'Dalaran Sewers'),
 (3, 11, 0, '', '', 'The Ring of Valor');
 
--- Arena vendors
-DELETE FROM `creature` WHERE `guid` IN (125693, 125691, 125689, 133917, 133919, 133920);
-DELETE FROM `creature_addon` WHERE `guid` IN (125693, 125691, 125689, 133917, 133919, 133920);
+-- Honor armor quartermasters of arena season 8, on the spots of the season 5 ones
+DELETE FROM `creature` WHERE `guid` IN (125689, 125691, 125693, 133917, 133919, 133920);
+INSERT INTO `creature` (`guid`, `id`, `map`, `zoneId`, `areaId`, `spawnMask`, `phaseMask`, `modelid`, `equipment_id`, `position_x`, `position_y`, `position_z`, `orientation`, `spawntimesecs`, `wander_distance`, `currentwaypoint`, `curhealth`, `curmana`, `MovementType`, `npcflag`, `unit_flags`, `dynamicflags`, `VerifiedBuild`) VALUES
+(125689, 34060, 1, 0, 0, 1, 1, 0, 0, 1673.07, -4201.89, 56.3826, 3.62927, 25, 0, 0, 55888, 0, 0, 0, 0, 0, 0),
+(125691, 34063, 1, 0, 0, 1, 1, 0, 1, 1670.17, -4199.26, 56.3827, 3.98664, 300, 0, 0, 11828, 0, 0, 0, 0, 0, 0),
+(125693, 34038, 1, 0, 0, 1, 1, 0, 1, 1669.09, -4196.78, 56.3827, 4.10416, 300, 0, 0, 11828, 0, 0, 0, 0, 0, 0),
+(133917, 40607, 0, 0, 0, 1, 1, 0, 1, -8775.85, 423.96, 105.233, 5.73298, 300, 0, 0, 11828, 0, 0, 0, 0, 0, 0),
+(133919, 34078, 0, 0, 0, 1, 1, 0, 1, -8773.78, 425.804, 105.233, 4.80621, 300, 0, 0, 11828, 0, 0, 0, 0, 0, 0),
+(133920, 34075, 0, 0, 0, 1, 1, 0, 1, -8781.18, 419.883, 105.233, 6.18459, 300, 0, 0, 7048, 0, 0, 0, 0, 0, 0);
+DELETE FROM `creature_addon` WHERE `guid` IN (133917, 133919, 133920);
+INSERT INTO `creature_addon` (`guid`, `path_id`, `mount`, `MountCreatureID`, `StandState`, `AnimTier`, `VisFlags`, `SheathState`, `PvPFlags`, `emote`, `visibilityDistanceType`, `auras`) VALUES
+(133917, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, NULL),
+(133919, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, NULL),
+(133920, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, NULL);
+DELETE FROM `game_event_creature` WHERE `guid` IN (125689, 125691, 125693, 133917, 133919, 133920);
+INSERT INTO `game_event_creature` (`eventEntry`, `guid`) VALUES
+(60, 125689),
+(60, 125691),
+(60, 125693),
+(60, 133917),
+(60, 133919),
+(60, 133920);
 
 -- Kirin Tor rings
 DELETE FROM `npc_vendor` WHERE `entry` = 32172;
