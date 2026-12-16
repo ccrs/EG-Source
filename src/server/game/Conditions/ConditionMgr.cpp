@@ -128,7 +128,8 @@ ConditionMgr::ConditionTypeInfo const ConditionMgr::StaticConditionTypeData[COND
     { "Private Object",           false, false, false, false },
     { "String ID",                false, false, false,  true },
     { "Label",                    false, false, false, false },
-    { "Group status",              true, false, false, false }
+    { "Group status",              true, false, false, false },
+    { "In LFG Group",             false, false, false, false } // EG
 };
 
 static bool MeetsGroupStatusCondition(Player const* player, GroupStatusCondition status)
@@ -575,6 +576,13 @@ bool Condition::Meets(ConditionSourceInfo& sourceInfo) const
                 condMeets = MeetsGroupStatusCondition(player, GroupStatusCondition(ConditionValue1));
             break;
         }
+        case CONDITION_IN_LFG_GROUP: // EG
+        {
+            if (Player const* player = object->ToPlayer())
+                if (Group const* group = player->GetGroup())
+                    condMeets = group->isLFGGroup();
+            break;
+        }
         default:
             condMeets = false;
             break;
@@ -778,6 +786,9 @@ uint32 Condition::GetSearcherTypeMaskForCondition() const
             mask |= GRID_MAP_TYPE_MASK_CREATURE | GRID_MAP_TYPE_MASK_GAMEOBJECT;
             break;
         case CONDITION_GROUP_STATUS:
+            mask |= GRID_MAP_TYPE_MASK_PLAYER;
+            break;
+        case CONDITION_IN_LFG_GROUP: // EG
             mask |= GRID_MAP_TYPE_MASK_PLAYER;
             break;
         default:
@@ -2443,6 +2454,7 @@ bool ConditionMgr::isConditionTypeValid(Condition* cond) const
         case CONDITION_TAXI:
         case CONDITION_GAMEMASTER:
         case CONDITION_STRING_ID:
+        case CONDITION_IN_LFG_GROUP: // EG
         default:
             break;
         case CONDITION_BATTLE_PET_COUNT:
