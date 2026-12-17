@@ -5167,8 +5167,6 @@ void SpellMgr::LoadSpellInfoCorrections()
     ApplySpellFix({ 57948, 58853 }, [](SpellInfo* spellInfo)
     {
         spellInfo->AuraInterruptFlags |= AURA_INTERRUPT_FLAG_CHANGE_MAP;
-        spellInfo->_GetEffect(EFFECT_1).TargetA = SpellImplicitTargetInfo(TARGET_UNIT_CASTER);
-        spellInfo->_GetEffect(EFFECT_1).TargetB = SpellImplicitTargetInfo();
     });
 
     // Dominate Mind
@@ -5429,12 +5427,22 @@ void SpellMgr::LoadSpellInfoCorrections()
     ApplySpellFix({ 57935, 58835 }, [](SpellInfo* spellInfo)
     {
         spellInfo->AuraInterruptFlags |= AURA_INTERRUPT_FLAG_CHANGE_MAP;
+        spellInfo->_GetEffect(EFFECT_0).TargetA = SpellImplicitTargetInfo(TARGET_UNIT_TARGET_ENEMY);
+        spellInfo->_GetEffect(EFFECT_0).TargetB = SpellImplicitTargetInfo();
+        spellInfo->_GetEffect(EFFECT_1).TargetA = SpellImplicitTargetInfo(TARGET_UNIT_TARGET_ENEMY);
+        spellInfo->_GetEffect(EFFECT_1).TargetB = SpellImplicitTargetInfo();
     });
 
     // Summon Twilight Whelp (Twilight Egg)
     ApplySpellFix({ 58035, 58826 }, [](SpellInfo* spellInfo)
     {
         spellInfo->_GetEffect(EFFECT_0).TargetA = SpellImplicitTargetInfo(TARGET_DEST_CASTER);
+    });
+
+    // Twilight Torment (Vesperon Controller)
+    ApplySpellFix({ 57988 }, [](SpellInfo* spellInfo)
+    {
+        spellInfo->IgnoredTakenModifierAuras.insert(61248); // Power of Tenebron
     });
 
     for (uint32 i = 0; i < GetSpellInfoStoreSize(); ++i)
