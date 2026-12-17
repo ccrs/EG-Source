@@ -5163,13 +5163,12 @@ void SpellMgr::LoadSpellInfoCorrections()
         spellInfo->RangeEntry = sSpellRangeStore.LookupEntry(36); // 45yd
     });
 
-    // Twilight Torment
+    // Twilight Torment (Vesperon Controller)
     ApplySpellFix({ 57948, 58853 }, [](SpellInfo* spellInfo)
     {
-        spellInfo->AttributesEx &= ~(SPELL_ATTR1_CHANNELED_1 | SPELL_ATTR1_CHANNELED_2);
-        spellInfo->AttributesEx |= SPELL_ATTR1_NO_THREAT;
-        spellInfo->AttributesEx2 |= SPELL_ATTR2_CAN_TARGET_NOT_IN_LOS;
-        spellInfo->_GetEffect(EFFECT_1).Effect = SPELL_EFFECT_NONE;
+        spellInfo->AuraInterruptFlags |= AURA_INTERRUPT_FLAG_CHANGE_MAP;
+        spellInfo->_GetEffect(EFFECT_1).TargetA = SpellImplicitTargetInfo(TARGET_UNIT_CASTER);
+        spellInfo->_GetEffect(EFFECT_1).TargetB = SpellImplicitTargetInfo();
     });
 
     // Dominate Mind
@@ -5406,6 +5405,36 @@ void SpellMgr::LoadSpellInfoCorrections()
     }, [](SpellInfo* spellInfo)
     {
         spellInfo->AttributesEx2 |= SPELL_ATTR2_CAN_TARGET_DEAD;
+    });
+
+    // Twilight Shift (Twilight Portal)
+    ApplySpellFix({ 57620, 57874 }, [](SpellInfo* spellInfo)
+    {
+        spellInfo->AttributesCu |= SPELL_ATTR0_CU_AURA_CANNOT_BE_SAVED;
+    });
+
+    // Pyrobuffet (Sartharion)
+    ApplySpellFix({ 57557 }, [](SpellInfo* spellInfo)
+    {
+        spellInfo->ExcludeTargetAuraSpell = 56911;
+    });
+
+    // Lava Strike (Fire Cyclone)
+    ApplySpellFix({ 57578 }, [](SpellInfo* spellInfo)
+    {
+        spellInfo->MaxAffectedTargets = 1;
+    });
+
+    // Twilight Torment (Vesperon Controller)
+    ApplySpellFix({ 57935, 58835 }, [](SpellInfo* spellInfo)
+    {
+        spellInfo->AuraInterruptFlags |= AURA_INTERRUPT_FLAG_CHANGE_MAP;
+    });
+
+    // Summon Twilight Whelp (Twilight Egg)
+    ApplySpellFix({ 58035, 58826 }, [](SpellInfo* spellInfo)
+    {
+        spellInfo->_GetEffect(EFFECT_0).TargetA = SpellImplicitTargetInfo(TARGET_DEST_CASTER);
     });
 
     for (uint32 i = 0; i < GetSpellInfoStoreSize(); ++i)

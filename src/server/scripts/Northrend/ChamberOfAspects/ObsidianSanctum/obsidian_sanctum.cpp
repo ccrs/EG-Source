@@ -16,330 +16,328 @@
  */
 
 #include "obsidian_sanctum.h"
-#include "CellImpl.h"
-#include "GridNotifiersImpl.h"
+#include "G3DPosition.hpp"
+#include "GameObjectData.h"
 #include "InstanceScript.h"
 #include "MotionMaster.h"
+#include "MoveSplineInit.h"
 #include "ObjectAccessor.h"
+#include "Random.h"
 #include "ScriptedCreature.h"
 #include "ScriptMgr.h"
+#include "SpellAuraEffects.h"
+#include "SpellHistory.h"
+#include "SpellInfo.h"
+#include "SpellMgr.h"
+#include "SpellScript.h"
 #include "TemporarySummon.h"
+#include <array>
 
-enum Enums
+enum ObsidianSanctumCreaturesMisc
 {
-    //Mini bosses common spells
-    SPELL_TWILIGHT_RESIDUE                      = 61885,    // makes immune to shadow damage, applied when leave phase
+    SPELL_TWILIGHT_RESIDUE = 61885,
+    SPELL_SHADOW_BREATH = 57570,
+    SPELL_SHADOW_FISSURE = 57579,
+    SPELL_POWER_OF_VESPERON = 61251,
+    SPELL_POWER_OF_SHADRON = 58105,
+    SPELL_POWER_OF_TENEBRON = 61248,
+    SPELL_FULL_HEAL = 43978,
+    SPELL_TWILIGHT_TORMENT_VESPERON = 57948,
+    SPELL_TWILIGHT_TORMENT_SARTHARION = 58853,
+    SPELL_TWILIGHT_TORMENT_DAMAGE = 57988,
+    SPELL_GIFT_OF_TWILIGHT_SHADRON = 57835,
+    SPELL_GIFT_OF_TWILIGHT_SARTHARION = 58766,
+    SPELL_VOID_BLAST = 57581,
+    SPELL_VOID_ZONE_PRE_VISUAL = 46265,
+    SPELL_VOID_ZONE_VISUAL = 69422,
+    SPELL_TWILIGHT_REVENGE = 60639,
+    SPELL_HATCH_EGGS = 58542,
+    SPELL_HATCH_EGGS_EFFECT = 58685,
+    SPELL_HATCH_EGGS_SARTHARION = 58793,
+    SPELL_SUMMON_TWILIGHT_WHELP = 58035,
+    SPELL_SUMMON_SARTHARION_TWILIGHT_WHELP = 58826,
+    SPELL_TWILIGHT_SHIFT_ENTER = 57620,
+    SPELL_TWILIGHT_SHIFT = 57874,
+    SPELL_FADE_ARMOR = 60708,
+    SPELL_FLAME_TSUNAMI_DAMAGE_AURA = 57492,
+    SPELL_SUPER_SHRINK = 37963,
 
-    //Miniboses (Vesperon, Shadron, Tenebron)
-    SPELL_SHADOW_BREATH                         = 57570,    // Inflicts 6938 to 8062 Fire damage to enemies in a cone in front of the caster.
-    SPELL_SHADOW_FISSURE                        = 57579,    // Deals 6188 to 8812 Shadow damage to any enemy within the Shadow fissure after 5 sec.
+    NPC_TWILIGHT_EGG = 30882,
 
-    //Vesperon
-    //In portal is a disciple, when disciple killed remove Power_of_vesperon, portal open multiple times
-    NPC_ACOLYTE_OF_VESPERON                     = 31219,    // Acolyte of Vesperon
-    SPELL_POWER_OF_VESPERON                     = 61251,    // Vesperon's presence decreases the maximum health of all enemies by 25%.
-    SPELL_TWILIGHT_TORMENT_VESP                 = 57948,    // (Shadow only) trigger 57935 then 57988
-    SPELL_TWILIGHT_TORMENT_VESP_ACO             = 58853,    // (Fire and Shadow) trigger 58835 then 57988
+    SUMMON_GROUP_REALM_CONTROLLER = 0,
+    SUMMON_GROUP_EGGS = 0,
+    SUMMON_GROUP_DISCIPLE_OF_SHADRON = 1,
+    SUMMON_GROUP_DISCIPLE_OF_VESPERON = 2,
+    SUMMON_GROUP_ACOLYTE_OF_SHADRON = 3,
+    SUMMON_GROUP_ACOLYTE_OF_VESPERON = 4,
 
-    //Shadron
-    //In portal is a disciple, when disciple killed remove Power_of_vesperon, portal open multiple times
-    NPC_ACOLYTE_OF_SHADRON                      = 31218,    // Acolyte of Shadron
-    SPELL_POWER_OF_SHADRON                      = 58105,    // Shadron's presence increases Fire damage taken by all enemies by 100%.
-    SPELL_GIFT_OF_TWILIGTH_SHA                  = 57835,    // TARGET_SCRIPT shadron
-    SPELL_GIFT_OF_TWILIGTH_SAR                  = 58766,    // TARGET_SCRIPT sartharion
-    SPELL_VOID_BLAST                            = 57581,    // Twilight Fissure
-    SPELL_VOID_ZONE_PRE_VISUAL                  = 46265,    // Void Zone Pre-effect Visual
-    SPELL_VOID_ZONE_VISUAL                      = 69422,    // Void Zone Visual
+    PHASEMASK_TWILIGHT_REALM = 16,
 
-    //Tenebron
-    //in the portal spawns 6 eggs, if not killed in time (approx. 20s)  they will hatch,  whelps can cast 60708
-    SPELL_POWER_OF_TENEBRON                     = 61248,    // Tenebron's presence increases Shadow damage taken by all enemies by 100%.
-    //Tenebron, dummy spell
-    SPELL_SUMMON_TWILIGHT_WHELP                 = 58035,    // doesn't work, will spawn NPC_TWILIGHT_WHELP
-    SPELL_SUMMON_SARTHARION_TWILIGHT_WHELP      = 58826,    // doesn't work, will spawn NPC_SHARTHARION_TWILIGHT_WHELP
-    SPELL_TWILIGHT_REVENGE                      = 60639,
-    SPELL_WILL_OF_SARTHARION                    = 61254,    // Sartharion's presence bolsters the resolve of the Twilight Drakes
-    SPELL_HATCH_EGGS_H                          = 59189,
-    SPELL_HATCH_EGGS                            = 58542,
-    SPELL_HATCH_EGGS_EFFECT_H                   = 59190,
-    SPELL_HATCH_EGGS_EFFECT                     = 58685,
-    NPC_TWILIGHT_EGG                            = 30882,
-    NPC_SARTHARION_TWILIGHT_EGG                 = 31204,
+    SAY_AGGRO = 0,
+    SAY_SLAY,
+    SAY_DEATH,
+    SAY_BREATH,
+    SAY_RESPOND,
+    SAY_SPECIAL,
+    EMOTE_OPEN_PORTAL,
+    EMOTE_REALM_ADDS,
+    SAY_SPECIAL_SOLO,
 
-    SPELL_TWILIGHT_SHIFT_ENTER                  = 57620,    // enter phase. Player get this when click GO
-    SPELL_TWILIGHT_SHIFT                        = 57874,    // Twilight Shift Aura
-    SPELL_TWILIGHT_SHIFT_REMOVAL                = 61187,    // leave phase
-    SPELL_TWILIGHT_SHIFT_REMOVAL_ALL            = 61190,    // leave phase (probably version to make all leave)
+    GROUP_ENCOUNTER_CHECK = 1,
 
-    //Whelps
-    NPC_TWILIGHT_WHELP                          = 30890,
-    NPC_SARTHARION_TWILIGHT_WHELP              = 31214,
-    SPELL_FADE_ARMOR                            = 60708,    // Reduces the armor of an enemy by 1500 for 15s
-
-    //flame tsunami
-    SPELL_FLAME_TSUNAMI                         = 57494,    // the visual dummy
-    SPELL_FLAME_TSUNAMI_LEAP                    = 60241,    // SPELL_EFFECT_138 some leap effect, causing caster to move in direction
-
-    SPELL_FLAME_TSUNAMI_DMG_AURA                = 57491,    // periodic damage, npc has this aura
-    SPELL_FLAME_TSUNAMI_BUFF                    = 60430,
-
-    //using these custom points for dragons start and end
-    POINT_ID_INIT                               = 100,
-    POINT_ID_LAND                               = 200
+    POINT_TAKEOFF = 1,
+    POINT_CIRCUIT,
+    POINT_LAND_APPROACH,
+    POINT_LAND
 };
 
-#define MAX_WAYPOINT 6
-//points around raid "isle", counter clockwise. should probably be adjusted to be more alike
-Position const dragonCommon[MAX_WAYPOINT]=
+static Position const TenebronPortalPosition(3240.1614f, 684.15216f, 90.1206f, 0.76794386f);
+static QuaternionData const TenebronPortalRotation(0.0f, 0.0f, 0.37460613f, 0.92718405f);
+static Position const ShadronPortalPosition(3355.9114f, 515.2172f, 99.09382f, -0.76794386f);
+static QuaternionData const ShadronPortalRotation(0.0f, 0.0f, -0.37460613f, 0.92718405f);
+static Position const VesperonPortalPosition(3134.188f, 506.13245f, 88.48307f, 2.0769393f);
+static QuaternionData const VesperonPortalRotation(0.0f, 0.0f, 0.86162853f, 0.5075394f);
+static Position const SartharionPortalPosition(3240.123f, 520.5353f, 58.89487f, -1.2566359f);
+static QuaternionData const SartharionPortalRotation(0.0f, 0.0f, -0.58778477f, 0.80901736f);
+
+static Position const TenebronLandingPosition(3249.57f, 567.826f, 58.289764f);
+static Position const ShadronLandingPosition(3229.69f, 533.195f, 58.595776f);
+static Position const VesperonLandingPosition(3269.7075f, 532.8013f, 58.56343f);
+
+static std::array<Position, 8> const TenebronCircuit =
 {
-    { 3214.012f, 468.932f, 98.652f, 0.0f },
-    { 3244.950f, 468.427f, 98.652f, 0.0f },
-    { 3283.520f, 496.869f, 98.652f, 0.0f },
-    { 3287.316f, 555.875f, 98.652f, 0.0f },
-    { 3250.479f, 585.827f, 98.652f, 0.0f },
-    { 3209.969f, 566.523f, 98.652f, 0.0f }
+    {
+        { 3232.0261f, 569.16376f, 97.53158f },
+        { 3203.6875f, 548.84595f, 98.50729f },
+        { 3206.0713f, 513.54425f, 99.3684f },
+        { 3234.5671f, 489.96832f, 99.47933f },
+        { 3265.446f, 490.026f, 98.423836f },
+        { 3287.5674f, 503.39835f, 97.645226f },
+        { 3288.8157f, 549.16187f, 96.70078f },
+        { 3264.5164f, 568.97516f, 95.97868f }
+    }
 };
 
-Position const AcolyteofShadron   = { 3363.92f, 534.703f, 97.2683f, 0.0f };
-Position const AcolyteofShadron2  = { 3246.57f, 551.263f, 58.6164f, 0.0f };
-Position const AcolyteofVesperon  = { 3145.68f, 520.71f,  89.7f,    0.0f };
-Position const AcolyteofVesperon2 = { 3246.57f, 551.263f, 58.6164f, 0.0f };
-
-Position const TwilightEggs[] =
+static std::array<Position, 8> const ShadronCircuit =
 {
-    { 3219.28f, 669.121f, 88.5549f, 0.0f },
-    { 3221.55f, 682.852f, 90.5361f, 0.0f },
-    { 3239.77f, 685.94f,  90.3168f, 0.0f },
-    { 3250.33f, 669.749f, 88.7637f, 0.0f },
-    { 3246.6f,  642.365f, 84.8752f, 0.0f },
-    { 3233.68f, 653.117f, 85.7051f, 0.0f }
+    {
+        { 3196.095f, 548.7049f, 115.83286f },
+        { 3224.809f, 573.8922f, 116.08303f },
+        { 3270.8267f, 572.1468f, 112.77744f },
+        { 3295.5364f, 547.12506f, 109.66705f },
+        { 3296.5833f, 503.22397f, 106.95133f },
+        { 3254.0688f, 489.25906f, 108.92368f },
+        { 3223.111f, 488.90338f, 110.53484f },
+        { 3197.9263f, 511.4375f, 113.22937f }
+    }
 };
 
-Position const TwilightEggsSarth[] =
+static std::array<Position, 8> const VesperonCircuit =
 {
-    { 3252.73f, 515.762f, 58.5501f, 0.0f },
-    { 3256.56f, 521.119f, 58.6061f, 0.0f },
-    { 3255.63f, 527.513f, 58.7568f, 0.0f },
-    { 3264.90f, 525.865f, 58.6436f, 0.0f },
-    { 3264.26f, 516.364f, 58.8011f, 0.0f },
-    { 3257.54f, 502.285f, 58.2077f, 0.0f }
+    {
+        { 3296.785f, 555.0555f, 87.29027f },
+        { 3266.8242f, 575.95245f, 89.76242f },
+        { 3227.2224f, 577.1228f, 89.87349f },
+        { 3197.2644f, 553.5248f, 88.651405f },
+        { 3195.9875f, 507.7954f, 87.45695f },
+        { 3224.5435f, 481.11807f, 84.70684f },
+        { 3265.2356f, 481.7216f, 83.595764f },
+        { 3299.8765f, 506.4301f, 83.87355f }
+    }
 };
 
-enum ObsidianSanctumSharedTextIds
+struct DrakeData
 {
-    SAY_AGGRO                      = 0,
-    SAY_SLAY                       = 1,
-    SAY_DEATH                      = 2,
-    SAY_BREATH                     = 3,
-    SAY_RESPOND                    = 4,
-    SAY_SPECIAL                    = 5,
-    WHISPER_OPEN_PORTAL            = 6,
-    WHISPER_OPENED_PORTAL          = 7
+    uint32 DataId;
+    uint32 PowerSpellId;
+    Position const& PortalPosition;
+    QuaternionData const& PortalRotation;
+    std::array<Position, 8> const& Circuit;
+    Position const& LandingPosition;
 };
 
-enum ObsidianSanctumDragonEvents
-{
-    // Shared Events
-    EVENT_FREE_MOVEMENT            = 1,
-    EVENT_SHADOW_FISSURE           = 2,
-    EVENT_SHADOW_BREATH            = 3,
+static DrakeData const TenebronData = { DATA_TENEBRON, SPELL_POWER_OF_TENEBRON, TenebronPortalPosition, TenebronPortalRotation, TenebronCircuit, TenebronLandingPosition };
+static DrakeData const ShadronData = { DATA_SHADRON, SPELL_POWER_OF_SHADRON, ShadronPortalPosition, ShadronPortalRotation, ShadronCircuit, ShadronLandingPosition };
+static DrakeData const VesperonData = { DATA_VESPERON, SPELL_POWER_OF_VESPERON, VesperonPortalPosition, VesperonPortalRotation, VesperonCircuit, VesperonLandingPosition };
 
-    // Tenebron
-    EVENT_HATCH_EGGS               = 4,
-
-    // Shadron
-    EVENT_ACOLYTE_SHADRON          = 5,
-
-    // Vesperon
-    EVENT_ACOLYTE_VESPERON         = 6
-};
-
-// to control each dragons common abilities
 struct dummy_dragonAI : public ScriptedAI
 {
-    dummy_dragonAI(Creature* creature) : ScriptedAI(creature), _summons(creature)
+    dummy_dragonAI(Creature* creature, DrakeData const& data) : ScriptedAI(creature), Instance(creature->GetInstanceScript()), _data(data), _encounterRole(false), _called(false)
     {
-        Initialize();
-        instance = creature->GetInstanceScript();
-    }
-
-    void Initialize()
-    {
-        waypointId = 0;
-        portalRespawnTime = 30000;
-        _canMoveFree = false;
-        _canLoot = true;
-        _acolyteGuid.Clear();
-    }
-
-    void EndAcolytePortal()
-    {
-        if (Creature* acolyte = ObjectAccessor::GetCreature(*me, _acolyteGuid))
-            acolyte->AI()->DoAction(ACTION_END_PORTAL);
-        _acolyteGuid.Clear();
-    }
-
-    void Reset() override
-    {
-        me->SetImmuneToAll(false);
-        me->SetReactState(REACT_AGGRESSIVE);
-        me->RemoveUnitFlag(UNIT_FLAG_NON_ATTACKABLE_2);
-
-        switch (me->GetEntry())
+        Scheduler.SetValidator([this]
         {
-            case NPC_TENEBRON:
-                me->RemoveAurasDueToSpell(SPELL_POWER_OF_TENEBRON);
-                break;
-            case NPC_SHADRON:
-                me->RemoveAurasDueToSpell(SPELL_POWER_OF_SHADRON);
-                EndAcolytePortal();
-                break;
-            case NPC_VESPERON:
-                me->RemoveAurasDueToSpell(SPELL_POWER_OF_VESPERON);
-                EndAcolytePortal();
-                break;
-        }
-
-        me->ResetLootMode();
-        _summons.DespawnAll();
-        events.Reset();
-        Initialize();
+            return !me->HasUnitState(UNIT_STATE_CASTING);
+        });
     }
 
     void JustEngagedWith(Unit* /*who*/) override
     {
-        Talk(SAY_AGGRO);
+        if (!_encounterRole)
+            Talk(SAY_AGGRO);
         DoZoneInCombat();
 
-        events.ScheduleEvent(EVENT_SHADOW_FISSURE, 5s);
-        events.ScheduleEvent(EVENT_SHADOW_BREATH, 20s);
+        Scheduler.Schedule(7s, [this](TaskContext context)
+        {
+            if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0, 0.0f, true))
+                DoCast(target, SPELL_SHADOW_FISSURE);
+            context.Repeat(5s, 9s);
+        })
+        .Schedule(12s, 14s, [this](TaskContext context)
+        {
+            if (DoCastVictim(SPELL_SHADOW_BREATH) == SPELL_CAST_OK)
+                if (roll_chance_i(14))
+                    Talk(SAY_BREATH);
+            context.Repeat(11s, 21s);
+        });
     }
 
-    void EnterEvadeMode(EvadeReason why) override
+    void EnterEvadeMode(EvadeReason /*why*/) override
     {
-        if (Creature* sartharion = ObjectAccessor::GetCreature(*me, instance->GetGuidData(DATA_SARTHARION)))
-            if (sartharion->IsAlive() && sartharion->IsInCombat())
+        if (_encounterRole && Instance->GetCreature(DATA_SARTHARION) && Instance->GetBossState(DATA_SARTHARION) == IN_PROGRESS)
+        {
+            if (!me->IsEngaged())
                 return;
 
-        ScriptedAI::EnterEvadeMode(why);
+            me->AttackStop();
+            DoZoneInCombat();
+            return;
+        }
+
+        uint32 const realmOwner = Instance->GetData(DATA_REALM_OWNER);
+        if (me->IsEngaged() && (!realmOwner || realmOwner == _data.DataId))
+            DoCastAOE(SPELL_TWILIGHT_SHIFT_REMOVAL_ALL, true);
+
+        DespawnForRespawn();
     }
 
     void DoAction(int32 action) override
     {
         switch (action)
         {
-            case ACTION_CANCEL_FREE_MOVEMENT:
-                events.CancelEvent(EVENT_FREE_MOVEMENT);
+            case ACTION_JOIN_ENCOUNTER:
+                _encounterRole = true;
+                me->SetLootMode(0);
+                me->SetReactState(REACT_PASSIVE);
+                me->SetUnitFlag(UNIT_FLAG_UNINTERACTIBLE);
+                DoCastSelf(SPELL_FULL_HEAL, true);
+                DoCastSelf(_data.PowerSpellId, true);
+                me->GetMotionMaster()->MoveTakeoff(POINT_TAKEOFF, { me->GetPositionX(), me->GetPositionY(), me->GetPositionZ() + 2.0f });
+                Scheduler.Schedule(1s, GROUP_ENCOUNTER_CHECK, [this](TaskContext context)
+                {
+                    if (!Instance->GetCreature(DATA_SARTHARION) || Instance->GetBossState(DATA_SARTHARION) != IN_PROGRESS)
+                    {
+                        DespawnForRespawn();
+                        return;
+                    }
+
+                    context.Repeat();
+                });
+                break;
+            case ACTION_ENCOUNTER_RESET:
+                DespawnForRespawn();
+                break;
+            case ACTION_CALL_DRAKE:
+                if (_called)
+                    break;
+
+                _called = true;
+                me->StopMoving();
+                Scheduler.Schedule(4s, [this](TaskContext /*context*/)
+                {
+                    Talk(SAY_RESPOND);
+                    me->GetMotionMaster()->MovePoint(POINT_LAND_APPROACH, { .Destination = { _data.LandingPosition.GetPositionX(), _data.LandingPosition.GetPositionY(), _data.LandingPosition.GetPositionZ() + 1.0f }, .GeneratePath = false, .Velocity = 15.0f });
+                });
                 break;
         }
+    }
+
+    uint32 GetData(uint32 type) const override
+    {
+        if (type == DATA_ENCOUNTER_ROLE)
+            return _encounterRole;
+        return 0;
+    }
+
+    void DespawnForRespawn()
+    {
+        Scheduler.CancelAll();
+        Instance->SetData(DATA_REALM_CLOSE_REQUEST, _data.DataId);
+        me->DespawnOrUnsummon(0s, 30s);
     }
 
     void MovementInform(uint32 type, uint32 pointId) override
     {
-        if (!me->IsAlive() || !instance || type != POINT_MOTION_TYPE)
-            return;
-
-        if (instance->GetBossState(DATA_SARTHARION) != IN_PROGRESS)
+        switch (pointId)
         {
-            EnterEvadeMode(EVADE_REASON_NO_HOSTILES);
-            return;
+            case POINT_TAKEOFF:
+                if (type != EFFECT_MOTION_TYPE)
+                    break;
+
+                me->SetDisableGravity(true);
+                if (_called)
+                    break;
+
+                me->GetMotionMaster()->LaunchMoveSpline([this](Movement::MoveSplineInit& init)
+                {
+                    Movement::PointsArray path;
+                    path.push_back(PositionToVector3(me->GetPosition()));
+                    for (Position const& point : _data.Circuit)
+                        path.push_back(PositionToVector3(point));
+                    init.MovebyPath(path);
+                    init.SetCyclic();
+                    init.SetFly();
+                    init.SetVelocity(11.0f);
+                }, POINT_CIRCUIT, MOTION_PRIORITY_NORMAL, POINT_MOTION_TYPE);
+                break;
+            case POINT_LAND_APPROACH:
+                if (type == POINT_MOTION_TYPE)
+                    me->GetMotionMaster()->MoveLand(POINT_LAND, _data.LandingPosition);
+                break;
+            case POINT_LAND:
+                if (type != EFFECT_MOTION_TYPE)
+                    break;
+
+                me->SetDisableGravity(false);
+                me->RemoveUnitFlag(UNIT_FLAG_UNINTERACTIBLE);
+                Scheduler.CancelGroup(GROUP_ENCOUNTER_CHECK);
+                Scheduler.Schedule(5s, 7s, [this](TaskContext /*context*/)
+                {
+                    me->SetReactState(REACT_AGGRESSIVE);
+                    DoZoneInCombat();
+                });
+                break;
+            default:
+                break;
         }
-
-        // this is end, if we reach this, don't do much
-        if (pointId == POINT_ID_LAND)
-        {
-            events.CancelEvent(EVENT_FREE_MOVEMENT);
-            me->SetImmuneToAll(false);
-            me->SetReactState(REACT_AGGRESSIVE);
-            me->RemoveUnitFlag(UNIT_FLAG_NON_ATTACKABLE_2);
-            me->SetLootMode(0);
-            _canLoot = false;
-            DoZoneInCombat();
-
-            _canMoveFree = false;
-            return;
-        }
-
-        // increase
-        waypointId = pointId + 1;
-
-        // if we have reached a point bigger or equal to count, it mean we must reset to point 0
-        if (waypointId >= MAX_WAYPOINT)
-        {
-            if (!_canMoveFree)
-                _canMoveFree = true;
-
-            waypointId = 0;
-        }
-
-        events.ScheduleEvent(EVENT_FREE_MOVEMENT, 500ms);
     }
 
-    // "opens" the portal and does the "opening" whisper
-    void OpenPortal()
+    void ScheduleRealmOpening(Seconds firstOpening, Seconds repeatMin, Seconds repeatMax)
     {
-        // there are 4 portal spawn locations, each are expected to be spawned with negative spawntimesecs in database
-
-        // using a grid search here seem to be more efficient than caching all four guids
-        // in instance script and calculate range to each.
-        GameObject* portal = me->FindNearestGameObject(GO_TWILIGHT_PORTAL, 50.0f, false);
-
-        switch (me->GetEntry())
+        Scheduler.Schedule(firstOpening, [this, repeatMin, repeatMax](TaskContext context)
         {
-            case NPC_TENEBRON:
+            if (Instance->GetData(DATA_REALM_OWNER))
             {
-                if (instance->GetBossState(DATA_SARTHARION) != IN_PROGRESS)
-                {
-                    for (uint32 i = 0; i < 6; ++i)
-                        me->SummonCreature(NPC_TWILIGHT_EGG, TwilightEggs[i], TEMPSUMMON_CORPSE_TIMED_DESPAWN, 20s);
-                }
-                else
-                {
-                    for (uint32 i = 0; i < 6; ++i)
-                        me->SummonCreature(NPC_SARTHARION_TWILIGHT_EGG, TwilightEggsSarth[i], TEMPSUMMON_CORPSE_TIMED_DESPAWN, 20s);
-                }
-                break;
+                context.Repeat(10s);
+                return;
             }
-            case NPC_SHADRON:
-            {
-                if (instance->GetBossState(DATA_SARTHARION) != IN_PROGRESS)
-                    me->SummonCreature(NPC_ACOLYTE_OF_SHADRON, AcolyteofShadron, TEMPSUMMON_CORPSE_TIMED_DESPAWN, 28s);
-                else
-                    me->SummonCreature(NPC_ACOLYTE_OF_SHADRON, AcolyteofShadron2, TEMPSUMMON_CORPSE_TIMED_DESPAWN, 28s);
 
-                break;
-            }
-            case NPC_VESPERON:
-            {
-                if (instance->GetBossState(DATA_SARTHARION) != IN_PROGRESS)
-                    me->SummonCreature(NPC_ACOLYTE_OF_VESPERON, AcolyteofVesperon, TEMPSUMMON_CORPSE_TIMED_DESPAWN, 20s);
-                else
-                    me->SummonCreature(NPC_ACOLYTE_OF_VESPERON, AcolyteofVesperon2, TEMPSUMMON_CORPSE_TIMED_DESPAWN, 20s);
-
-                break;
-            }
-        }
-
-        Talk(WHISPER_OPEN_PORTAL);
-        if (me->GetEntry() != NPC_TENEBRON)
-            Talk(WHISPER_OPENED_PORTAL);
-
-        // By using SetRespawnTime() we will actually "spawn" the object with our defined time.
-        // Once time is up, portal will disappear again.
-        if (portal && !portal->isSpawned())
-            portal->SetRespawnTime(portalRespawnTime);
-
-        // Unclear what are expected to happen if one drake has a portal open already
-        // Refresh respawnTime so time again are set to 30secs?
+            Instance->SetData(_encounterRole ? DATA_REALM_OPEN_ENCOUNTER : DATA_REALM_OPEN_SOLO, _data.DataId);
+            me->SummonGameObject(GO_TWILIGHT_PORTAL, _encounterRole ? SartharionPortalPosition : _data.PortalPosition, _encounterRole ? SartharionPortalRotation : _data.PortalRotation, 1h, GO_SUMMON_TIMED_DESPAWN);
+            Talk(EMOTE_OPEN_PORTAL);
+            RealmOpened();
+            context.Repeat(repeatMin, repeatMax);
+        });
     }
 
-    void JustSummoned(Creature* summon) override
+    virtual void RealmOpened()
     {
-        _summons.Summon(summon);
-        if (summon->GetEntry() == NPC_ACOLYTE_OF_SHADRON || summon->GetEntry() == NPC_ACOLYTE_OF_VESPERON)
-            _acolyteGuid = summon->GetGUID();
-        if (me->IsInCombat())
-            DoZoneInCombat(summon);
+        if (!_encounterRole)
+            me->SummonCreatureGroup(SUMMON_GROUP_REALM_CONTROLLER);
+
+        Scheduler.Schedule(2s, [this](TaskContext /*context*/)
+        {
+            Talk(EMOTE_REALM_ADDS);
+        });
     }
 
     void KilledUnit(Unit* who) override
@@ -350,679 +348,314 @@ struct dummy_dragonAI : public ScriptedAI
 
     void JustDied(Unit* /*killer*/) override
     {
-        if (!_canLoot)
+        Scheduler.CancelAll();
+
+        if (_encounterRole)
         {
             me->SetLootRecipient(nullptr);
             me->RemoveDynamicFlag(UNIT_DYNFLAG_LOOTABLE);
         }
+        else
+            Instance->SetBossState(_data.DataId, DONE);
 
-        uint32 spellId = 0;
-
-        switch (me->GetEntry())
-        {
-            case NPC_TENEBRON:
-                spellId = SPELL_POWER_OF_TENEBRON;
-                if (instance->GetBossState(DATA_SARTHARION) != IN_PROGRESS)
-                    instance->SetBossState(DATA_TENEBRON, DONE);
-                break;
-            case NPC_SHADRON:
-                spellId = SPELL_POWER_OF_SHADRON;
-                if (instance->GetBossState(DATA_SARTHARION) != IN_PROGRESS)
-                    instance->SetBossState(DATA_SHADRON, DONE);
-                EndAcolytePortal();
-                break;
-            case NPC_VESPERON:
-                spellId = SPELL_POWER_OF_VESPERON;
-                if (instance->GetBossState(DATA_SARTHARION) != IN_PROGRESS)
-                    instance->SetBossState(DATA_VESPERON, DONE);
-                EndAcolytePortal();
-                break;
-        }
+        uint32 const realmOwner = Instance->GetData(DATA_REALM_OWNER);
+        if (!realmOwner || realmOwner == _data.DataId)
+            DoCastAOE(SPELL_TWILIGHT_SHIFT_REMOVAL_ALL, true);
+        Instance->SetData(DATA_REALM_CLOSE_REQUEST, _data.DataId);
 
         Talk(SAY_DEATH);
-        _summons.DespawnAll();
-        me->RemoveAurasDueToSpell(spellId);
 
-        instance->DoRemoveAurasDueToSpellOnPlayers(spellId);
-
-        // not if solo mini-boss fight
-        if (instance->GetBossState(DATA_SARTHARION) != IN_PROGRESS)
+        if (!_encounterRole)
             return;
 
-        if (Unit* sartharion = ObjectAccessor::GetUnit(*me, instance->GetGuidData(DATA_SARTHARION)))
-        {
-            if (sartharion->IsAlive())
-            {
-                DoCast(sartharion, SPELL_TWILIGHT_REVENGE, true);
+        Creature* sartharion = Instance->GetCreature(DATA_SARTHARION);
+        if (!sartharion || !sartharion->IsAlive())
+            return;
 
-                if (sartharion->HasAura(SPELL_WILL_OF_SARTHARION))
-                {
-                    Creature* tenebron = ObjectAccessor::GetCreature(*me, instance->GetGuidData(DATA_TENEBRON));
-                    Creature* shadron = ObjectAccessor::GetCreature(*me, instance->GetGuidData(DATA_SHADRON));
-                    Creature* vesperon = ObjectAccessor::GetCreature(*me, instance->GetGuidData(DATA_VESPERON));
-                    if (!(tenebron && tenebron->IsAlive()) && !(shadron && shadron->IsAlive()) && !(vesperon && vesperon->IsAlive()))
-                        sartharion->RemoveAurasDueToSpell(SPELL_WILL_OF_SARTHARION);
-                }
-            }
-        }
+        DoCast(sartharion, SPELL_TWILIGHT_REVENGE, true);
     }
 
     void UpdateAI(uint32 diff) override
     {
-        events.Update(diff);
-
-        while (uint32 eventId = events.ExecuteEvent())
+        if (!UpdateVictim())
         {
-            if (eventId == EVENT_FREE_MOVEMENT)
-            {
-                if (_canMoveFree && waypointId < MAX_WAYPOINT && me->HasUnitFlag(UNIT_FLAG_NON_ATTACKABLE_2))
-                    me->GetMotionMaster()->MovePoint(waypointId, dragonCommon[waypointId]);
-            }
-            else
-                ExecuteEvent(eventId);
+            Scheduler.Update(diff);
+            return;
         }
+
+        Scheduler.Update(diff, [this]
+        {
+            DoMeleeAttackIfReady();
+        });
     }
 
-    void ExecuteEvent(uint32 eventId)
+protected:
+    InstanceScript* Instance;
+    TaskScheduler Scheduler;
+
+private:
+    DrakeData const& _data;
+    bool _encounterRole;
+    bool _called;
+};
+
+struct npc_tenebron : public dummy_dragonAI
+{
+    npc_tenebron(Creature* creature) : dummy_dragonAI(creature, TenebronData) { }
+
+    void JustEngagedWith(Unit* who) override
     {
-        switch (eventId)
+        dummy_dragonAI::JustEngagedWith(who);
+        ScheduleRealmOpening(17s, 60s, 60s);
+
+        if (!GetData(DATA_ENCOUNTER_ROLE))
+            return;
+
+        Scheduler.Schedule(9s, 15s, [this](TaskContext /*context*/)
         {
-            case EVENT_SHADOW_FISSURE:
-                if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0, 0.0f, true))
-                    DoCast(target, SPELL_SHADOW_FISSURE);
-                events.ScheduleEvent(eventId, 15s, 20s);
+            Talk(SAY_SPECIAL);
+        });
+    }
+
+    void RealmOpened() override
+    {
+        Talk(EMOTE_REALM_ADDS);
+
+        if (GetData(DATA_ENCOUNTER_ROLE))
+        {
+            DoCastAOE(SPELL_HATCH_EGGS_SARTHARION);
+            return;
+        }
+
+        Talk(SAY_SPECIAL_SOLO);
+        DoCastAOE(SPELL_HATCH_EGGS);
+    }
+};
+
+struct npc_shadron : public dummy_dragonAI
+{
+    npc_shadron(Creature* creature) : dummy_dragonAI(creature, ShadronData) { }
+
+    void JustEngagedWith(Unit* who) override
+    {
+        dummy_dragonAI::JustEngagedWith(who);
+        ScheduleRealmOpening(17s, 60s, 65s);
+    }
+};
+
+struct npc_vesperon : public dummy_dragonAI
+{
+    npc_vesperon(Creature* creature) : dummy_dragonAI(creature, VesperonData) { }
+
+    void JustEngagedWith(Unit* who) override
+    {
+        dummy_dragonAI::JustEngagedWith(who);
+        ScheduleRealmOpening(20s, 60s, 70s);
+    }
+};
+
+struct EG_npc_twilight_realm_controller : public ScriptedAI
+{
+    EG_npc_twilight_realm_controller(Creature* creature) : ScriptedAI(creature), _instance(creature->GetInstanceScript()), _summons(creature), _realm(0)
+    {
+        me->SetReactState(REACT_PASSIVE);
+        SetCombatMovement(false);
+    }
+
+    void IsSummonedBy(WorldObject* summoner) override
+    {
+        _summonerGUID = summoner->GetGUID();
+        DoAction(ACTION_OPEN_REALM);
+
+        _scheduler.Schedule(1s, [this](TaskContext context)
+        {
+            Creature* drake = ObjectAccessor::GetCreature(*me, _summonerGUID);
+            if (!drake || !drake->IsAlive() || _instance->GetData(DATA_REALM_OWNER) != _realm)
+            {
+                CloseRealm();
+                return;
+            }
+
+            context.Repeat();
+        });
+    }
+
+    void DoAction(int32 action) override
+    {
+        switch (action)
+        {
+            case ACTION_OPEN_REALM:
+                _realm = _instance->GetData(DATA_REALM_OWNER);
+                switch (_realm)
+                {
+                    case DATA_TENEBRON:
+                        me->SummonCreatureGroup(SUMMON_GROUP_EGGS);
+                        _scheduler.Schedule(me->GetEntry() == NPC_TENEBRON_EGG_CONTROLLER ? 24500ms : 18500ms, [this](TaskContext /*context*/)
+                        {
+                            for (ObjectGuid const& guid : _liveEggGUIDs)
+                                if (Creature* egg = ObjectAccessor::GetCreature(*me, guid))
+                                    egg->AI()->DoAction(ACTION_HATCH_EGG);
+                        })
+                        .Schedule(me->GetEntry() == NPC_TENEBRON_EGG_CONTROLLER ? 24600ms : 19800ms, [this](TaskContext /*context*/)
+                        {
+                            CloseRealm();
+                        });
+                        break;
+                    case DATA_SHADRON:
+                        me->SummonCreatureGroup(me->GetSpawnId() ? SUMMON_GROUP_ACOLYTE_OF_SHADRON : SUMMON_GROUP_DISCIPLE_OF_SHADRON);
+                        _scheduler.Schedule(1s, [this](TaskContext /*context*/)
+                        {
+                            DoCastAOE(me->GetSpawnId() ? SPELL_GIFT_OF_TWILIGHT_SARTHARION : SPELL_GIFT_OF_TWILIGHT_SHADRON);
+                        });
+                        break;
+                    case DATA_VESPERON:
+                        me->SummonCreatureGroup(me->GetSpawnId() ? SUMMON_GROUP_ACOLYTE_OF_VESPERON : SUMMON_GROUP_DISCIPLE_OF_VESPERON);
+                        _scheduler.Schedule(2s, [this](TaskContext context)
+                        {
+                            me->InterruptNonMeleeSpells(false);
+                            DoCastAOE(me->GetSpawnId() ? SPELL_TWILIGHT_TORMENT_SARTHARION : SPELL_TWILIGHT_TORMENT_VESPERON);
+                            context.Repeat(3500ms, 4s);
+                        });
+                        break;
+                    default:
+                        break;
+                }
                 break;
-            case EVENT_SHADOW_BREATH:
-                Talk(SAY_BREATH);
-                DoCastVictim(SPELL_SHADOW_BREATH);
-                events.ScheduleEvent(eventId, 20s, 25s);
+            case ACTION_CLOSE_REALM:
+                CloseRealm();
                 break;
             default:
                 break;
         }
     }
 
-protected:
-    InstanceScript* instance;
-    EventMap events;
-    uint32   waypointId;
-    int32    portalRespawnTime;
-    bool     _canMoveFree;
-    bool     _canLoot;
+    void JustSummoned(Creature* summon) override
+    {
+        _summons.Summon(summon);
+        if (_realm == DATA_TENEBRON)
+            _liveEggGUIDs.insert(summon->GetGUID());
+    }
+
+    void SummonedCreatureDies(Creature* summon, Unit* /*killer*/) override
+    {
+        if (_realm != DATA_TENEBRON)
+        {
+            _scheduler.Schedule(2s, [this](TaskContext /*context*/)
+            {
+                CloseRealm();
+            });
+            return;
+        }
+
+        _liveEggGUIDs.erase(summon->GetGUID());
+        if (_liveEggGUIDs.empty())
+            CloseRealm();
+    }
+
+    void CloseRealm()
+    {
+        _scheduler.CancelAll();
+        me->InterruptNonMeleeSpells(false);
+        DoCastAOE(SPELL_TWILIGHT_SHIFT_REMOVAL_ALL, true);
+        _summons.DespawnAll();
+        _liveEggGUIDs.clear();
+        _instance->SetData(DATA_REALM_CLOSED, _realm);
+        _realm = 0;
+
+        if (!me->GetSpawnId())
+            me->DespawnOrUnsummon();
+    }
+
+    void UpdateAI(uint32 diff) override
+    {
+        _scheduler.Update(diff);
+    }
+
+private:
+    InstanceScript* _instance;
+    TaskScheduler _scheduler;
     SummonList _summons;
-    ObjectGuid _acolyteGuid;
+    GuidUnorderedSet _liveEggGUIDs;
+    ObjectGuid _summonerGUID;
+    uint32 _realm;
 };
 
-/*######
-## Tenebron
-######*/
-
-struct npc_tenebron : public dummy_dragonAI
+struct EG_npc_twilight_disciple : public ScriptedAI
 {
-    npc_tenebron(Creature* creature) : dummy_dragonAI(creature), _eggCount(0) { }
-
-    void Reset() override
+    EG_npc_twilight_disciple(Creature* creature) : ScriptedAI(creature)
     {
-        _eggCount = 0;
-        dummy_dragonAI::Reset();
-
-        std::list<Creature*> whelps;
-        me->GetCreatureListWithEntryInGrid(whelps, NPC_TWILIGHT_WHELP, 500.0f);
-        for (Creature* whelp : whelps)
-            whelp->DespawnOrUnsummon();
-    }
-
-    void Cleanup()
-    {
-        if (Creature* sartharion = ObjectAccessor::GetCreature(*me, instance->GetGuidData(DATA_SARTHARION)))
-            if (sartharion->IsAlive() && sartharion->HasAura(SPELL_GIFT_OF_TWILIGTH_SAR))
-                return;
-
-        instance->SetData(DATA_PORTAL_OPEN, 0);
-
-        Map::PlayerList const& players = me->GetMap()->GetPlayers();
-        for (Map::PlayerList::const_iterator i = players.begin(); i != players.end(); ++i)
-        {
-            Player* player = i->GetSource();
-            if (player->IsAlive() && player->HasAura(SPELL_TWILIGHT_SHIFT))
-            {
-                player->CastSpell(player, SPELL_TWILIGHT_SHIFT_REMOVAL_ALL, true);
-                player->CastSpell(player, SPELL_TWILIGHT_RESIDUE, true);
-                player->RemoveAurasDueToSpell(SPELL_TWILIGHT_SHIFT);
-                player->RemoveAurasDueToSpell(SPELL_TWILIGHT_SHIFT_ENTER);
-            }
-        }
-    }
-
-    void DoAction(int32 action) override
-    {
-        dummy_dragonAI::DoAction(action);
-
-        if (action == ACTION_EGG_DIED)
-            if (_eggCount > 0 && --_eggCount == 0)
-                Cleanup();
-    }
-
-    void JustDied(Unit* killer) override
-    {
-        dummy_dragonAI::JustDied(killer);
-        Cleanup();
-    }
-
-    void JustEngagedWith(Unit* who) override
-    {
-        dummy_dragonAI::JustEngagedWith(who);
-
-        events.ScheduleEvent(EVENT_HATCH_EGGS, 30s);
-    }
-
-    void UpdateAI(uint32 diff) override
-    {
-        // if no target, update dummy and return
-        if (!UpdateVictim())
-        {
-            dummy_dragonAI::UpdateAI(diff);
-            return;
-        }
-
-        events.Update(diff);
-
-        while (uint32 eventId = events.ExecuteEvent())
-        {
-            switch (eventId)
-            {
-                case EVENT_HATCH_EGGS:
-                    if (instance->GetData(DATA_PORTAL_OPEN) != 0)
-                        events.ScheduleEvent(EVENT_HATCH_EGGS, 10s);
-                    else
-                    {
-                        OpenPortal();
-                        _eggCount = 6;
-                        instance->SetData(DATA_PORTAL_OPEN, 1);
-                        events.ScheduleEvent(EVENT_HATCH_EGGS, 30s);
-                    }
-                    break;
-                default:
-                    dummy_dragonAI::ExecuteEvent(eventId);
-                    break;
-            }
-        }
-
-        DoMeleeAttackIfReady();
-    }
-
-private:
-    uint32 _eggCount;
-};
-
-/*######
-## Shadron
-######*/
-
-struct npc_shadron : public dummy_dragonAI
-{
-    npc_shadron(Creature* creature) : dummy_dragonAI(creature) { }
-
-    void Reset() override
-    {
-        dummy_dragonAI::Reset();
-
-        if (me->HasAura(SPELL_GIFT_OF_TWILIGTH_SHA))
-            me->RemoveAurasDueToSpell(SPELL_GIFT_OF_TWILIGTH_SHA);
-
-        instance->SetData(DATA_PORTAL_OPEN, 0);
-    }
-
-    void JustEngagedWith(Unit* who) override
-    {
-        dummy_dragonAI::JustEngagedWith(who);
-
-        events.ScheduleEvent(EVENT_ACOLYTE_SHADRON, 1min);
-    }
-
-    void UpdateAI(uint32 diff) override
-    {
-        // if no target, update dummy and return
-        if (!UpdateVictim())
-        {
-            dummy_dragonAI::UpdateAI(diff);
-            return;
-        }
-
-        events.Update(diff);
-
-        while (uint32 eventId = events.ExecuteEvent())
-        {
-            switch (eventId)
-            {
-                case EVENT_ACOLYTE_SHADRON:
-                    if (instance->GetData(DATA_PORTAL_OPEN) != 0)
-                        events.ScheduleEvent(EVENT_ACOLYTE_SHADRON, 10s);
-                    else
-                    {
-                        if (me->HasAura(SPELL_GIFT_OF_TWILIGTH_SHA))
-                        {
-                            events.ScheduleEvent(EVENT_ACOLYTE_SHADRON, 10s);
-                            break;
-                        }
-
-                        OpenPortal();
-
-                        instance->SetData(DATA_PORTAL_OPEN, 1);
-
-                        events.ScheduleEvent(EVENT_ACOLYTE_SHADRON, 60s, 65s);
-                    }
-                    break;
-                default:
-                    dummy_dragonAI::ExecuteEvent(eventId);
-                    break;
-            }
-        }
-
-        DoMeleeAttackIfReady();
-    }
-};
-
-/*######
-## Vesperon
-######*/
-
-struct npc_vesperon : public dummy_dragonAI
-{
-    npc_vesperon(Creature* creature) : dummy_dragonAI(creature) { }
-
-    void Reset() override
-    {
-        dummy_dragonAI::Reset();
-
-        instance->SetData(DATA_PORTAL_OPEN, 0);
-    }
-
-    void JustEngagedWith(Unit* who) override
-    {
-        dummy_dragonAI::JustEngagedWith(who);
-
-        events.ScheduleEvent(EVENT_ACOLYTE_VESPERON, 1min);
-    }
-
-    void UpdateAI(uint32 diff) override
-    {
-        // if no target, update dummy and return
-        if (!UpdateVictim())
-        {
-            dummy_dragonAI::UpdateAI(diff);
-            return;
-        }
-
-        events.Update(diff);
-
-        while (uint32 eventId = events.ExecuteEvent())
-        {
-            switch (eventId)
-            {
-                case EVENT_ACOLYTE_VESPERON:
-                    if (instance->GetData(DATA_PORTAL_OPEN) != 0)
-                        events.ScheduleEvent(EVENT_ACOLYTE_VESPERON, 10s);
-                    else
-                    {
-                        OpenPortal();
-                        instance->SetData(DATA_PORTAL_OPEN, 1);
-                        DoCast(me, SPELL_TWILIGHT_TORMENT_VESP);
-                        events.ScheduleEvent(EVENT_ACOLYTE_VESPERON, 60s, 70s);
-                    }
-                    break;
-                default:
-                    dummy_dragonAI::ExecuteEvent(eventId);
-                    break;
-            }
-        }
-
-        DoMeleeAttackIfReady();
-    }
-};
-
-/*######
-## Acolyte of Shadron
-######*/
-
-struct npc_acolyte_of_shadron : public ScriptedAI
-{
-    npc_acolyte_of_shadron(Creature* creature) : ScriptedAI(creature)
-    {
-        instance = creature->GetInstanceScript();
-    }
-
-    void Reset() override
-    {
-        //if not solo fight, buff main boss, else place debuff on mini-boss. both spells TARGET_SCRIPT
-        if (instance->GetBossState(DATA_SARTHARION) == IN_PROGRESS)
-        {
-            if (Creature* sartharion = ObjectAccessor::GetCreature(*me, instance->GetGuidData(DATA_SARTHARION)))
-                sartharion->AddAura(SPELL_GIFT_OF_TWILIGTH_SAR, sartharion);
-        }
-        else
-        {
-            if (Creature* shadron = ObjectAccessor::GetCreature(*me, instance->GetGuidData(DATA_SHADRON)))
-                shadron->AddAura(SPELL_GIFT_OF_TWILIGTH_SHA, shadron);
-        }
-
-        me->AddAura(SPELL_TWILIGHT_SHIFT_ENTER, me);
-        me->SetRegenerateHealth(false);
-    }
-
-    void EnterEvadeMode(EvadeReason /*why*/) override
-    {
-        if (me->IsInEvadeMode() || !me->IsAlive())
-            return;
-
-        me->SetTarget(ObjectGuid::Empty);
-        me->GetMotionMaster()->MoveTargetedHome();
-    }
-
-    void Cleanup()
-    {
-        instance->SetData(DATA_PORTAL_OPEN, 0);
-
-        Map::PlayerList const& PlayerList = me->GetMap()->GetPlayers();
-        for (Map::PlayerList::const_iterator i = PlayerList.begin(); i != PlayerList.end(); ++i)
-        {
-            if (i->GetSource()->IsAlive() && i->GetSource()->HasAura(SPELL_TWILIGHT_SHIFT))
-            {
-                i->GetSource()->CastSpell(i->GetSource(), SPELL_TWILIGHT_SHIFT_REMOVAL_ALL, true);
-                i->GetSource()->CastSpell(i->GetSource(), SPELL_TWILIGHT_RESIDUE, true);
-                i->GetSource()->RemoveAurasDueToSpell(SPELL_TWILIGHT_SHIFT);
-                i->GetSource()->RemoveAurasDueToSpell(SPELL_TWILIGHT_SHIFT_ENTER);
-            }
-        }
-
-        if (Creature* debuffTarget = ObjectAccessor::GetCreature(*me, instance->GetGuidData(DATA_SARTHARION)))
-            if (debuffTarget->IsAlive() && debuffTarget->HasAura(SPELL_GIFT_OF_TWILIGTH_SAR))
-                debuffTarget->RemoveAurasDueToSpell(SPELL_GIFT_OF_TWILIGTH_SAR);
-
-        if (Creature* debuffTarget = ObjectAccessor::GetCreature(*me, instance->GetGuidData(DATA_SHADRON)))
-            if (debuffTarget->IsAlive() && debuffTarget->HasAura(SPELL_GIFT_OF_TWILIGTH_SHA))
-                debuffTarget->RemoveAurasDueToSpell(SPELL_GIFT_OF_TWILIGTH_SHA);
-    }
-
-    void EndPortal()
-    {
-        Cleanup();
-        me->DespawnOrUnsummon();
-    }
-
-    void DoAction(int32 action) override
-    {
-        if (action == ACTION_END_PORTAL)
-            EndPortal();
+        me->SetPhaseMask(PHASEMASK_TWILIGHT_REALM, false);
     }
 
     void JustDied(Unit* /*killer*/) override
     {
-        Cleanup();
+        DoCastAOE(SPELL_TWILIGHT_SHIFT_REMOVAL_ALL, true);
     }
-
-    void UpdateAI(uint32 /*diff*/) override
-    {
-        Creature* shadron = ObjectAccessor::GetCreature(*me, instance->GetGuidData(DATA_SHADRON));
-        if (!shadron || !shadron->IsAlive())
-        {
-            EndPortal();
-            return;
-        }
-
-        if (!UpdateVictim())
-            return;
-
-        DoMeleeAttackIfReady();
-    }
-
-private:
-    InstanceScript* instance;
-};
-
-/*######
-## Acolyte of Vesperon
-######*/
-
-struct npc_acolyte_of_vesperon : public ScriptedAI
-{
-    npc_acolyte_of_vesperon(Creature* creature) : ScriptedAI(creature)
-    {
-        instance = creature->GetInstanceScript();
-    }
-
-    void Reset() override
-    {
-        me->AddAura(SPELL_TWILIGHT_SHIFT_ENTER, me);
-        DoCast(me, SPELL_TWILIGHT_TORMENT_VESP_ACO);
-        me->SetRegenerateHealth(false);
-    }
-
-    void EnterEvadeMode(EvadeReason /*why*/) override
-    {
-        if (me->IsInEvadeMode() || !me->IsAlive())
-            return;
-
-        me->SetTarget(ObjectGuid::Empty);
-        me->GetMotionMaster()->MoveTargetedHome();
-    }
-
-    void Cleanup()
-    {
-        me->RemoveAurasDueToSpell(SPELL_TWILIGHT_TORMENT_VESP_ACO);
-
-        instance->SetData(DATA_PORTAL_OPEN, 0);
-
-        Map::PlayerList const& PlayerList = me->GetMap()->GetPlayers();
-        for (Map::PlayerList::const_iterator i = PlayerList.begin(); i != PlayerList.end(); ++i)
-        {
-            if (i->GetSource()->IsAlive() && i->GetSource()->HasAura(SPELL_TWILIGHT_SHIFT))
-            {
-                i->GetSource()->CastSpell(i->GetSource(), SPELL_TWILIGHT_SHIFT_REMOVAL_ALL, true);
-                i->GetSource()->CastSpell(i->GetSource(), SPELL_TWILIGHT_RESIDUE, true);
-                i->GetSource()->RemoveAurasDueToSpell(SPELL_TWILIGHT_SHIFT);
-                i->GetSource()->RemoveAurasDueToSpell(SPELL_TWILIGHT_SHIFT_ENTER);
-            }
-        }
-
-        instance->DoRemoveAurasDueToSpellOnPlayers(SPELL_TWILIGHT_TORMENT_VESP, true, true);
-        instance->DoRemoveAurasDueToSpellOnPlayers(SPELL_TWILIGHT_TORMENT_VESP_ACO, true, true);
-        instance->DoRemoveAurasDueToSpellOnPlayers(57935, true, true);
-        instance->DoRemoveAurasDueToSpellOnPlayers(58835, true, true); // Components of spell Twilight Torment
-    }
-
-    void EndPortal()
-    {
-        Cleanup();
-        me->DespawnOrUnsummon();
-    }
-
-    void DoAction(int32 action) override
-    {
-        if (action == ACTION_END_PORTAL)
-            EndPortal();
-    }
-
-    void JustDied(Unit* /*killer*/) override
-    {
-        Cleanup();
-    }
-
-    void UpdateAI(uint32 /*diff*/) override
-    {
-        Creature* vesperon = ObjectAccessor::GetCreature(*me, instance->GetGuidData(DATA_VESPERON));
-        if (!vesperon || !vesperon->IsAlive())
-        {
-            EndPortal();
-            return;
-        }
-
-        if (!UpdateVictim())
-            return;
-
-        DoMeleeAttackIfReady();
-    }
-
-private:
-    InstanceScript* instance;
-};
-
-/*######
-## Twilight Eggs
-######*/
-
-enum TwilightEggs
-{
-    EVENT_TWILIGHT_EGGS           = 11
 };
 
 struct npc_twilight_eggs : public ScriptedAI
 {
-    npc_twilight_eggs(Creature* creature) : ScriptedAI(creature)
+    npc_twilight_eggs(Creature* creature) : ScriptedAI(creature), _armed(false)
     {
+        me->SetPhaseMask(PHASEMASK_TWILIGHT_REALM, false);
+        me->SetReactState(REACT_PASSIVE);
         SetCombatMovement(false);
-        instance = creature->GetInstanceScript();
-        creature->SetReactState(REACT_PASSIVE);
     }
 
-    void Reset() override
+    void SpellHit(WorldObject* /*caster*/, SpellInfo const* spellInfo) override
     {
-        events.Reset();
-        me->AddAura(SPELL_TWILIGHT_SHIFT_ENTER, me);
-        events.ScheduleEvent(EVENT_TWILIGHT_EGGS, 20s);
+        if (spellInfo->Id == SPELL_HATCH_EGGS_EFFECT || spellInfo->Id == SPELL_HATCH_EGGS_SARTHARION)
+            _armed = true;
     }
 
-    void JustDied(Unit* /*killer*/) override
+    void DoAction(int32 action) override
     {
-        events.CancelEvent(EVENT_TWILIGHT_EGGS);
+        if (action != ACTION_HATCH_EGG || !_armed)
+            return;
 
-        if (Creature* tenebron = ObjectAccessor::GetCreature(*me, instance->GetGuidData(DATA_TENEBRON)))
-            tenebron->AI()->DoAction(ACTION_EGG_DIED);
-    }
-
-    void EndPortal()
-    {
-        if (Creature* sartharion = ObjectAccessor::GetCreature(*me, instance->GetGuidData(DATA_SARTHARION)))
-            if (sartharion->IsAlive() && sartharion->HasAura(SPELL_GIFT_OF_TWILIGTH_SAR))
-            {
-                me->DespawnOrUnsummon();
-                return;
-            }
-
-        instance->SetData(DATA_PORTAL_OPEN, 0);
-
-        Map::PlayerList const& players = me->GetMap()->GetPlayers();
-        for (Map::PlayerList::const_iterator i = players.begin(); i != players.end(); ++i)
-        {
-            Player* player = i->GetSource();
-            if (player->IsAlive() && player->HasAura(SPELL_TWILIGHT_SHIFT))
-            {
-                player->CastSpell(player, SPELL_TWILIGHT_SHIFT_REMOVAL_ALL, true);
-                player->CastSpell(player, SPELL_TWILIGHT_RESIDUE, true);
-                player->RemoveAurasDueToSpell(SPELL_TWILIGHT_SHIFT);
-                player->RemoveAurasDueToSpell(SPELL_TWILIGHT_SHIFT_ENTER);
-            }
-        }
-
+        DoCastSelf(me->GetEntry() == NPC_TWILIGHT_EGG ? SPELL_SUMMON_TWILIGHT_WHELP : SPELL_SUMMON_SARTHARION_TWILIGHT_WHELP, true);
         me->DespawnOrUnsummon();
     }
 
-    void SpawnWhelps()
+    void JustSummoned(Creature* summon) override
     {
-        if (instance->GetBossState(DATA_SARTHARION) != IN_PROGRESS)
-            me->SummonCreature(NPC_TWILIGHT_WHELP, *me, TEMPSUMMON_TIMED_OR_CORPSE_DESPAWN, 1min);
-        else
-            me->SummonCreature(NPC_SARTHARION_TWILIGHT_WHELP, *me, TEMPSUMMON_TIMED_OR_CORPSE_DESPAWN, 1min);
-        me->KillSelf();
+        summon->SetPhaseMask(PHASEMASK_NORMAL, true);
+        DoZoneInCombat(summon);
     }
 
-    void JustSummoned(Creature* who) override
-    {
-        who->SetPhaseMask(1, true);
-        DoZoneInCombat(who);
-    }
-
-    void MoveInLineOfSight(Unit*) override { }
-    void AttackStart(Unit*) override { }
-
-    void UpdateAI(uint32 diff) override
-    {
-        Creature* tenebron = ObjectAccessor::GetCreature(*me, instance->GetGuidData(DATA_TENEBRON));
-        if (!tenebron || !tenebron->IsAlive())
-        {
-            EndPortal();
-            return;
-        }
-
-        events.Update(diff);
-
-        if (events.ExecuteEvent() == EVENT_TWILIGHT_EGGS)
-            SpawnWhelps();
-    }
+    void MoveInLineOfSight(Unit* /*who*/) override { }
+    void AttackStart(Unit* /*who*/) override { }
+    void UpdateAI(uint32 /*diff*/) override { }
 
 private:
-    InstanceScript* instance;
-    EventMap events;
-};
-
-/*######
-## Flame Tsunami
-######*/
-
-enum FlameTsunami
-{
-    EVENT_TSUNAMI_TIMER           = 12,
-    EVENT_TSUNAMI_BUFF            = 13
+    bool _armed;
 };
 
 struct npc_flame_tsunami : public ScriptedAI
 {
     npc_flame_tsunami(Creature* creature) : ScriptedAI(creature)
     {
-        me->SetDisplayId(11686);
-        me->AddAura(SPELL_FLAME_TSUNAMI, me);
-    }
-
-    void Reset() override
-    {
         me->SetReactState(REACT_PASSIVE);
-        events.ScheduleEvent(EVENT_TSUNAMI_TIMER, 100ms);
-        events.ScheduleEvent(EVENT_TSUNAMI_BUFF, 1s);
-        me->SetUnitFlag(UNIT_FLAG_NON_ATTACKABLE | UNIT_FLAG_UNINTERACTIBLE | UNIT_FLAG_NON_ATTACKABLE_2);
+
+        _scheduler.Schedule(4s, [this](TaskContext /*context*/)
+        {
+            DoCastSelf(SPELL_FLAME_TSUNAMI_DAMAGE_AURA, true);
+            me->GetMotionMaster()->MovePoint(0, 6497.0f - me->GetPositionX(), me->GetPositionY(), me->GetPositionZ(), false);
+        })
+        .Schedule(11s, [this](TaskContext /*context*/)
+        {
+            me->RemoveAurasDueToSpell(SPELL_FLAME_TSUNAMI_DAMAGE_AURA);
+            DoCastSelf(SPELL_SUPER_SHRINK, true);
+        });
     }
 
     void UpdateAI(uint32 diff) override
     {
-        events.Update(diff);
-
-        while (uint32 eventId = events.ExecuteEvent())
-        {
-            switch (eventId)
-            {
-                case EVENT_TSUNAMI_TIMER:
-                    DoCast(me, SPELL_FLAME_TSUNAMI_DMG_AURA);
-                    events.ScheduleEvent(EVENT_TSUNAMI_TIMER, 500ms);
-                    break;
-                case EVENT_TSUNAMI_BUFF:
-                    if (Unit* lavaBlaze = GetClosestCreatureWithEntry(me, NPC_LAVA_BLAZE, 10.0f, true))
-                        lavaBlaze->CastSpell(lavaBlaze, SPELL_FLAME_TSUNAMI_BUFF, true);
-                    events.ScheduleEvent(EVENT_TSUNAMI_BUFF, 1s);
-                    break;
-            }
-        }
+        _scheduler.Update(diff);
     }
 
 private:
-    EventMap events;
-};
-
-/*######
-## Twilight Fissure
-######*/
-
-enum TwilightFissure
-{
-    EVENT_VOID_BLAST              = 14
+    TaskScheduler _scheduler;
 };
 
 struct npc_twilight_fissure : public ScriptedAI
@@ -1034,49 +667,49 @@ struct npc_twilight_fissure : public ScriptedAI
 
     void Reset() override
     {
-        me->SetUnitFlag(UNIT_FLAG_NON_ATTACKABLE | UNIT_FLAG_UNINTERACTIBLE | UNIT_FLAG_NON_ATTACKABLE_2);
-        me->AddAura(SPELL_VOID_ZONE_PRE_VISUAL, me);
-        me->AddAura(SPELL_VOID_ZONE_VISUAL, me);
-        events.ScheduleEvent(EVENT_VOID_BLAST, 5s);
-    }
-
-    void UpdateAI(uint32 diff) override
-    {
-        events.Update(diff);
-
-        if (events.ExecuteEvent() == EVENT_VOID_BLAST)
+        DoCastSelf(SPELL_VOID_ZONE_PRE_VISUAL, true);
+        DoCastSelf(SPELL_VOID_ZONE_VISUAL, true);
+        _scheduler.Schedule(5s, [this](TaskContext /*context*/)
         {
             DoCastAOE(SPELL_VOID_BLAST);
             me->RemoveAllAuras();
             me->KillSelf();
-        }
+        });
+    }
+
+    void UpdateAI(uint32 diff) override
+    {
+        _scheduler.Update(diff);
     }
 
 private:
-    EventMap events;
-};
-
-/*######
-## Twilight Whelps
-######*/
-
-enum TwilightWhelps
-{
-    EVENT_FADE_ARMOR              = 15
+    TaskScheduler _scheduler;
 };
 
 struct npc_twilight_whelp : public ScriptedAI
 {
-    npc_twilight_whelp(Creature* creature) : ScriptedAI(creature)
+    npc_twilight_whelp(Creature* creature) : ScriptedAI(creature) { }
+
+    void JustAppeared() override
     {
+        ScriptedAI::JustAppeared();
+        me->SetDisableGravity(true, false);
     }
 
     void Reset() override
     {
-        events.Reset();
+        _scheduler.CancelAll();
         me->RemoveAllAuras();
         DoZoneInCombat();
-        events.ScheduleEvent(EVENT_FADE_ARMOR, 1s);
+    }
+
+    void JustEngagedWith(Unit* /*who*/) override
+    {
+        _scheduler.Schedule(6s, 10s, [this](TaskContext context)
+        {
+            DoCastVictim(SPELL_FADE_ARMOR);
+            context.Repeat(5s, 10s);
+        });
     }
 
     void UpdateAI(uint32 diff) override
@@ -1084,19 +717,112 @@ struct npc_twilight_whelp : public ScriptedAI
         if (!UpdateVictim())
             return;
 
-        events.Update(diff);
-
-        if (events.ExecuteEvent() == EVENT_FADE_ARMOR)
+        _scheduler.Update(diff, [this]
         {
-            DoCastVictim(SPELL_FADE_ARMOR);
-            events.ScheduleEvent(EVENT_FADE_ARMOR, 5s, 10s);
-        }
-
-        DoMeleeAttackIfReady();
+            DoMeleeAttackIfReady();
+        });
     }
 
 private:
-    EventMap events;
+    TaskScheduler _scheduler;
+};
+
+// 61190 - Twilight Shift
+class EG_spell_obsidian_sanctum_twilight_shift_removal : public AuraScript
+{
+    PrepareAuraScript(EG_spell_obsidian_sanctum_twilight_shift_removal);
+
+    bool Validate(SpellInfo const* /*spellInfo*/) override
+    {
+        return ValidateSpellInfo({ SPELL_TWILIGHT_SHIFT_ENTER, SPELL_TWILIGHT_SHIFT, SPELL_TWILIGHT_RESIDUE });
+    }
+
+    void HandleApply(AuraEffect const* /*aurEff*/, AuraEffectHandleModes /*mode*/)
+    {
+        Unit* target = GetTarget();
+        if (!target->HasAura(SPELL_TWILIGHT_SHIFT_ENTER))
+            return;
+
+        target->RemoveAurasDueToSpell(SPELL_TWILIGHT_SHIFT_ENTER);
+        target->CastSpell(target, SPELL_TWILIGHT_RESIDUE, true);
+        target->RemoveAurasDueToSpell(SPELL_TWILIGHT_SHIFT);
+    }
+
+    void Register() override
+    {
+        AfterEffectApply += AuraEffectApplyFn(EG_spell_obsidian_sanctum_twilight_shift_removal::HandleApply, EFFECT_0, SPELL_AURA_DUMMY, AURA_EFFECT_HANDLE_REAL);
+    }
+};
+
+// 58542 - Hatch Eggs
+class EG_spell_obsidian_sanctum_hatch_eggs : public SpellScript
+{
+    PrepareSpellScript(EG_spell_obsidian_sanctum_hatch_eggs);
+
+    bool Validate(SpellInfo const* /*spellInfo*/) override
+    {
+        return ValidateSpellInfo({ SPELL_HATCH_EGGS_EFFECT });
+    }
+
+    void HandleDummy(SpellEffIndex /*effIndex*/)
+    {
+        GetHitUnit()->CastSpell(nullptr, SPELL_HATCH_EGGS_EFFECT, true);
+    }
+
+    void Register() override
+    {
+        OnEffectHitTarget += SpellEffectFn(EG_spell_obsidian_sanctum_hatch_eggs::HandleDummy, EFFECT_0, SPELL_EFFECT_DUMMY);
+    }
+};
+
+// 57948 - Twilight Torment
+// 58853 - Twilight Torment
+class EG_spell_obsidian_sanctum_twilight_torment : public AuraScript
+{
+    PrepareAuraScript(EG_spell_obsidian_sanctum_twilight_torment);
+
+    bool Validate(SpellInfo const* spellInfo) override
+    {
+        return ValidateSpellInfo({ spellInfo->GetEffect(EFFECT_1).TriggerSpell });
+    }
+
+    void HandleRemove(AuraEffect const* /*aurEff*/, AuraEffectHandleModes /*mode*/)
+    {
+        GetTarget()->RemoveAurasDueToSpell(GetSpellInfo()->GetEffect(EFFECT_1).TriggerSpell, GetCasterGUID());
+    }
+
+    void Register() override
+    {
+        AfterEffectRemove += AuraEffectRemoveFn(EG_spell_obsidian_sanctum_twilight_torment::HandleRemove, EFFECT_0, SPELL_AURA_DUMMY, AURA_EFFECT_HANDLE_REAL);
+    }
+};
+
+// 57935 - Twilight Torment
+// 58835 - Twilight Torment
+class EG_spell_obsidian_sanctum_twilight_torment_proc : public AuraScript
+{
+    PrepareAuraScript(EG_spell_obsidian_sanctum_twilight_torment_proc);
+
+    bool Validate(SpellInfo const* /*spellInfo*/) override
+    {
+        return ValidateSpellInfo({ SPELL_TWILIGHT_TORMENT_DAMAGE });
+    }
+
+    bool CheckProc(ProcEventInfo& /*eventInfo*/)
+    {
+        return !GetTarget()->GetSpellHistory()->HasCooldown(SPELL_TWILIGHT_TORMENT_DAMAGE);
+    }
+
+    void HandleAfterProc(ProcEventInfo& /*eventInfo*/)
+    {
+        GetTarget()->GetSpellHistory()->AddCooldown(SPELL_TWILIGHT_TORMENT_DAMAGE, 0, sSpellMgr->GetSpellProcEntry(GetId())->Cooldown);
+    }
+
+    void Register() override
+    {
+        DoCheckProc += AuraCheckProcFn(EG_spell_obsidian_sanctum_twilight_torment_proc::CheckProc);
+        AfterProc += AuraProcFn(EG_spell_obsidian_sanctum_twilight_torment_proc::HandleAfterProc);
+    }
 };
 
 class achievement_twilight_assist : public AchievementCriteriaScript
@@ -1137,12 +863,16 @@ void AddSC_obsidian_sanctum()
     RegisterObsidianSanctumCreatureAI(npc_vesperon);
     RegisterObsidianSanctumCreatureAI(npc_shadron);
     RegisterObsidianSanctumCreatureAI(npc_tenebron);
-    RegisterObsidianSanctumCreatureAI(npc_acolyte_of_shadron);
-    RegisterObsidianSanctumCreatureAI(npc_acolyte_of_vesperon);
+    RegisterObsidianSanctumCreatureAI(EG_npc_twilight_realm_controller);
+    RegisterObsidianSanctumCreatureAI(EG_npc_twilight_disciple);
     RegisterObsidianSanctumCreatureAI(npc_twilight_eggs);
     RegisterObsidianSanctumCreatureAI(npc_flame_tsunami);
     RegisterObsidianSanctumCreatureAI(npc_twilight_fissure);
     RegisterObsidianSanctumCreatureAI(npc_twilight_whelp);
+    RegisterSpellScript(EG_spell_obsidian_sanctum_twilight_shift_removal);
+    RegisterSpellScript(EG_spell_obsidian_sanctum_hatch_eggs);
+    RegisterSpellScript(EG_spell_obsidian_sanctum_twilight_torment);
+    RegisterSpellScript(EG_spell_obsidian_sanctum_twilight_torment_proc);
     new achievement_twilight_assist();
     new achievement_twilight_duo();
     new achievement_twilight_zone();

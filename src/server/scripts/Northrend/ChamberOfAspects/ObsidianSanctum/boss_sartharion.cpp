@@ -16,111 +16,47 @@
  */
 
 #include "obsidian_sanctum.h"
-#include "CellImpl.h"
-#include "Containers.h"
-#include "GridNotifiersImpl.h"
 #include "InstanceScript.h"
-#include "MotionMaster.h"
-#include "ObjectAccessor.h"
+#include "Map.h"
+#include "Random.h"
 #include "ScriptedCreature.h"
 #include "ScriptMgr.h"
+#include "SpellInfo.h"
+#include "SpellScript.h"
 #include "TemporarySummon.h"
+#include <algorithm>
 
-enum SartharionEnums
+enum SartharionMisc
 {
-    //Sartharion Yell
-    SAY_SARTHARION_AGGRO                        = 0,
-    SAY_SARTHARION_BERSERK                      = 1,
-    SAY_SARTHARION_BREATH                       = 2,
-    SAY_SARTHARION_CALL_SHADRON                 = 3,
-    SAY_SARTHARION_CALL_TENEBRON                = 4,
-    SAY_SARTHARION_CALL_VESPERON                = 5,
-    SAY_SARTHARION_DEATH                        = 6,
-    SAY_SARTHARION_SPECIAL                      = 7,
-    SAY_SARTHARION_SLAY                         = 8,
-    WHISPER_LAVA_CHURN                          = 9,
+    SAY_SARTHARION_AGGRO = 0,
+    SAY_SARTHARION_SOFT_ENRAGE,
+    SAY_SARTHARION_BURN,
+    SAY_SARTHARION_CALL_SHADRON,
+    SAY_SARTHARION_CALL_TENEBRON,
+    SAY_SARTHARION_CALL_VESPERON,
+    SAY_SARTHARION_DEATH,
+    SAY_SARTHARION_CYCLONE,
+    SAY_SARTHARION_SLAY,
+    EMOTE_LAVA_CHURN,
+    SAY_SARTHARION_TSUNAMI,
 
-    //Sartharion Spells
-    SPELL_BERSERK                               = 61632,    // Increases the caster's attack speed by 150% and all damage it deals by 500% for 5 min.
-    SPELL_CLEAVE                                = 56909,    // Inflicts 35% weapon damage to an enemy and its nearest allies, affecting up to 10 targets.
-    SPELL_FLAME_BREATH                          = 56908,    // Inflicts 8750 to 11250 Fire damage to enemies in a cone in front of the caster.
-    SPELL_TAIL_LASH                             = 56910,    // A sweeping tail strike hits all enemies behind the caster, inflicting 3063 to 3937 damage and stunning them for 2 sec.
-    SPELL_WILL_OF_SARTHARION                    = 61254,    // Sartharion's presence bolsters the resolve of the Twilight Drakes, increasing their total health by 25%. This effect also increases Sartharion's health by 25%.
-    SPELL_LAVA_STRIKE                           = 57571,    // (Real spell cast should be 57578) 57571 then trigger visual missile, then summon Lava Blaze on impact(spell 57572)
-    SPELL_TWILIGHT_REVENGE                      = 60639,
-    NPC_FIRE_CYCLONE                            = 30648,
+    SPELL_BERSERK = 61632,
+    SPELL_CLEAVE = 56909,
+    SPELL_FLAME_BREATH = 56908,
+    SPELL_TAIL_LASH = 56910,
+    SPELL_WILL_OF_SARTHARION = 61254,
+    SPELL_PYROBUFFET = 56916,
+    SPELL_PYROBUFFET_ENRAGE = 58907,
+    SPELL_FLAME_TSUNAMI_VISUAL = 57494,
+    SPELL_FLAME_TSUNAMI_LEAP = 60241,
 
-    SPELL_PYROBUFFET                            = 56916,    // currently used for hard enrage after 15 minutes
-    SPELL_PYROBUFFET_RANGE                      = 58907,    // possibly used when player get too far away from dummy creatures (2x Creature entry 30494)
+    SUMMON_GROUP_TSUNAMI_WEST_CENTRES = 1,
+    SUMMON_GROUP_TSUNAMI_WEST_SIDES = 2,
+    SUMMON_GROUP_TSUNAMI_EAST_CENTRES = 3,
+    SUMMON_GROUP_TSUNAMI_EAST_SIDES = 4,
 
-    //Vesperon
-    //In portal is a disciple, when disciple killed remove Power_of_vesperon, portal open multiple times
-    NPC_ACOLYTE_OF_VESPERON                     = 31219,    // Acolyte of Vesperon
-    SPELL_POWER_OF_VESPERON                     = 61251,    // Vesperon's presence decreases the maximum health of all enemies by 25%.
-
-    //Shadron
-    //In portal is a disciple, when disciple killed remove Power_of_vesperon, portal open multiple times
-    NPC_ACOLYTE_OF_SHADRON                      = 31218,    // Acolyte of Shadron
-    SPELL_POWER_OF_SHADRON                      = 58105,    // Shadron's presence increases Fire damage taken by all enemies by 100%.
-    SPELL_GIFT_OF_TWILIGTH_SAR                  = 58766,    // damage-immunity granted to Sartharion by an alive Acolyte of Shadron
-
-    //Tenebron
-    //in the portal spawns 6 eggs, if not killed in time (approx. 20s)  they will hatch,  whelps can cast 60708
-    SPELL_POWER_OF_TENEBRON                     = 61248,    // Tenebron's presence increases Shadow damage taken by all enemies by 100%.
-
-    NPC_FLAME_TSUNAMI                           = 30616,    // for the flame waves
-
-    //using these custom points for dragons start and end
-    POINT_ID_INIT                               = 100,
-    POINT_ID_LAND                               = 200
+    GROUP_DRAKE_CALLS = 1
 };
-
-Position const FlameRight1Spawn     = { 3200.00f, 573.211f, 57.1551f, 0.0f };
-Position const FlameRight1Direction = { 3289.28f, 573.211f, 57.1551f, 0.0f };
-Position const FlameRight2Spawn     = { 3200.00f, 532.211f, 57.1551f, 0.0f };
-Position const FlameRight2Direction = { 3289.28f, 532.211f, 57.1551f, 0.0f };
-Position const FlameRight3Spawn     = { 3200.00f, 491.211f, 57.1551f, 0.0f };
-Position const FlameRight3Direction = { 3289.28f, 491.211f, 57.1551f, 0.0f };
-Position const FlameLeft1Spawn      = { 3289.28f, 511.711f, 57.1551f, 0.0f };
-Position const FlameLeft1Direction  = { 3200.00f, 511.711f, 57.1551f, 0.0f };
-Position const FlameLeft2Spawn      = { 3289.28f, 552.711f, 57.1551f, 0.0f };
-Position const FlameLeft2Direction  = { 3200.00f, 552.711f, 57.1551f, 0.0f };
-
-//each dragons special points. First where fly to before connect to connon, second where land point is.
-Position const TenebronPositions[] =
-{
-    { 3212.854f, 575.597f, 109.856f, 0.0f }, // init
-    { 3246.425f, 565.367f, 61.249f,  0.0f }  // end
-};
-
-Position const ShadronPositions[] =
-{
-    { 3293.238f, 472.223f, 106.968f, 0.0f },
-    { 3271.669f, 526.907f, 61.931f,  0.0f }
-};
-
-Position const VesperonPositions[] =
-{
-    { 3193.310f, 472.861f, 102.697f, 0.0f },
-    { 3227.268f, 533.238f, 59.995f,  0.0f }
-};
-
-enum SartharionEvents
-{
-    EVENT_HARD_ENRAGE      = 1,
-    EVENT_FLAME_TSUNAMI    = 2,
-    EVENT_FLAME_BREATH     = 3,
-    EVENT_TAIL_SWEEP       = 4,
-    EVENT_CLEAVE_ATTACK    = 5,
-    EVENT_LAVA_STRIKE      = 6,
-    EVENT_CALL_TENEBRON    = 7,
-    EVENT_CALL_SHADRON     = 8,
-    EVENT_CALL_VESPERON    = 9
-};
-
-/*######
-## Boss Sartharion
-######*/
 
 struct boss_sartharion : public BossAI
 {
@@ -131,34 +67,31 @@ struct boss_sartharion : public BossAI
 
     void Initialize()
     {
+        _drakesForced = false;
         _isBerserk = false;
         _isSoftEnraged = false;
-        _isHardEnraged = false;
-        _tenebronInEncounter = false;
-        _shadronInEncounter = false;
-        _vesperonInEncounter = false;
-        drakeCount = 0;
+        _fetchedDrakes.clear();
+        _calledDrakes.clear();
     }
 
     void Reset() override
     {
-        DrakeRespawn();
+        _Reset();
         Initialize();
-
-        me->RemoveAurasDueToSpell(SPELL_TWILIGHT_REVENGE);
-        me->RemoveAurasDueToSpell(SPELL_WILL_OF_SARTHARION);
-        me->RemoveAurasDueToSpell(SPELL_GIFT_OF_TWILIGTH_SAR);
-
-        me->SetHomePosition(3246.57f, 551.263f, 58.6164f, 4.66003f);
-
-        _EncounterCleanup();
-        instance->SetData(DATA_PORTAL_OPEN, 0);
     }
 
-    void JustReachedHome() override
+    void JustAppeared() override
     {
-        _Reset();
-        _JustReachedHome();
+        BossAI::JustAppeared();
+
+        std::vector<uint32> drakes;
+        if (instance->GetBossState(DATA_TENEBRON) != DONE)
+            drakes.push_back(NPC_TENEBRON);
+        if (instance->GetBossState(DATA_SHADRON) != DONE)
+            drakes.push_back(NPC_SHADRON);
+        if (instance->GetBossState(DATA_VESPERON) != DONE)
+            drakes.push_back(NPC_VESPERON);
+        instance->ForceRespawnQueuedCreaturesByEntry(drakes);
     }
 
     void JustEngagedWith(Unit* who) override
@@ -166,70 +99,130 @@ struct boss_sartharion : public BossAI
         Talk(SAY_SARTHARION_AGGRO);
         BossAI::JustEngagedWith(who);
 
-        FetchDragons();
+        FetchDragon(DATA_TENEBRON);
+        FetchDragon(DATA_SHADRON);
+        FetchDragon(DATA_VESPERON);
 
-        for (auto const& pair : me->GetMap()->GetCreatureBySpawnIdStore())
+        instance->SetData(DATA_ENGAGE_TRASH, 0);
+
+        scheduler.Schedule(3s, [this](TaskContext /*context*/)
         {
-            Creature* trash = pair.second;
-            if (!trash || !trash->IsAlive() || trash->IsInCombat())
-                continue;
-
-            switch (trash->GetEntry())
+            DoCastSelf(SPELL_PYROBUFFET, true);
+            if (!_fetchedDrakes.empty())
+                DoCastSelf(SPELL_WILL_OF_SARTHARION, true);
+        })
+        .Schedule(16s, 22s, [this](TaskContext context)
+        {
+            Talk(SAY_SARTHARION_CYCLONE);
+            context.Schedule(1s, [this](TaskContext /*context*/)
             {
-                case NPC_SARTHARION:
-                case NPC_TENEBRON:
-                case NPC_SHADRON:
-                case NPC_VESPERON:
-                case NPC_FIRE_CYCLONE:
-                    continue;
-                default:
-                    break;
-            }
+                instance->SetData(DATA_LAVA_STRIKE, LAVA_STRIKE_SINGLE);
+            })
+            .Repeat(25s, 26s);
+        })
+        .Schedule(10s, 15s, [this](TaskContext context)
+        {
+            DoCastVictim(SPELL_CLEAVE);
+            context.Repeat(8s, 15s);
+        })
+        .Schedule(8s, 14s, [this](TaskContext context)
+        {
+            DoCastVictim(SPELL_FLAME_BREATH);
+            context.Repeat(10s, 25s);
+        })
+        .Schedule(7s, 16s, [this](TaskContext context)
+        {
+            DoCastVictim(SPELL_TAIL_LASH);
+            context.Repeat(12s, 25s);
+        })
+        .Schedule(26s, 35s, [this](TaskContext context)
+        {
+            Talk(EMOTE_LAVA_CHURN);
+            Talk(SAY_SARTHARION_TSUNAMI);
 
-            if (who->IsValidAttackTarget(trash))
-                trash->EngageWithTarget(who);
+            bool const west = urand(0, 1) == 1;
+            std::list<TempSummon*> centres;
+            me->SummonCreatureGroup(west ? SUMMON_GROUP_TSUNAMI_WEST_CENTRES : SUMMON_GROUP_TSUNAMI_EAST_CENTRES, &centres);
+            for (TempSummon* centre : centres)
+                centre->CastSpell(centre, SPELL_FLAME_TSUNAMI_VISUAL, true);
+            me->SummonCreatureGroup(west ? SUMMON_GROUP_TSUNAMI_WEST_SIDES : SUMMON_GROUP_TSUNAMI_EAST_SIDES);
+
+            context.Repeat(28s, 34s);
+        })
+        .Schedule(15min, [this](TaskContext /*context*/)
+        {
+            DoCastSelf(SPELL_PYROBUFFET_ENRAGE, true);
+        });
+
+        if (IsFetched(DATA_TENEBRON))
+        {
+            scheduler.Schedule(20s, GROUP_DRAKE_CALLS, [this](TaskContext /*context*/)
+            {
+                CallDragon(DATA_TENEBRON);
+            });
         }
 
-        events.ScheduleEvent(EVENT_LAVA_STRIKE, 5s);
-        events.ScheduleEvent(EVENT_CLEAVE_ATTACK, 7s);
-        events.ScheduleEvent(EVENT_FLAME_BREATH, 20s);
-        events.ScheduleEvent(EVENT_TAIL_SWEEP, 20s);
-        events.ScheduleEvent(EVENT_FLAME_TSUNAMI, 30s);
-        if (_tenebronInEncounter)
-            events.ScheduleEvent(EVENT_CALL_TENEBRON, 30s);
-        if (_shadronInEncounter)
-            events.ScheduleEvent(EVENT_CALL_SHADRON, 75s);
-        if (_vesperonInEncounter)
-            events.ScheduleEvent(EVENT_CALL_VESPERON, 120s);
-        events.ScheduleEvent(EVENT_HARD_ENRAGE, 15min);
+        if (IsFetched(DATA_SHADRON))
+        {
+            scheduler.Schedule(65s, GROUP_DRAKE_CALLS, [this](TaskContext /*context*/)
+            {
+                CallDragon(DATA_SHADRON);
+            });
+        }
+
+        if (IsFetched(DATA_VESPERON))
+        {
+            scheduler.Schedule(120s, GROUP_DRAKE_CALLS, [this](TaskContext /*context*/)
+            {
+                CallDragon(DATA_VESPERON);
+            });
+        }
+    }
+
+    void EnterEvadeMode(EvadeReason /*why*/) override
+    {
+        if (!me->IsInWorld())
+            return;
+
+        if (me->IsEngaged())
+            DoCastAOE(SPELL_TWILIGHT_SHIFT_REMOVAL_ALL, true);
+
+        for (uint32 dataId : _fetchedDrakes)
+            if (Creature* drake = instance->GetCreature(dataId))
+                drake->AI()->DoAction(ACTION_ENCOUNTER_RESET);
+
+        instance->SetData(DATA_DESPAWN_ENCOUNTER_ADDS, 0);
+        _DespawnAtEvade(30s);
     }
 
     void JustDied(Unit* /*killer*/) override
     {
         Talk(SAY_SARTHARION_DEATH);
+        DoCastAOE(SPELL_TWILIGHT_SHIFT_REMOVAL_ALL, true);
+
+        uint32 const realmOwner = instance->GetData(DATA_REALM_OWNER);
+        if (IsFetched(realmOwner))
+            instance->SetData(DATA_REALM_CLOSE_REQUEST, realmOwner);
+
+        for (uint32 dataId : _fetchedDrakes)
+        {
+            Creature* drake = instance->GetCreature(dataId);
+            bool const alive = drake && drake->IsAlive();
+            if (alive)
+                instance->UpdateEncounterStateForKilledCreature(drake->GetEntry(), me);
+            instance->SetBossState(dataId, DONE);
+            if (alive)
+                drake->DespawnOrUnsummon(0s, 7_days);
+        }
+
+        instance->SetData(DATA_DESPAWN_ENCOUNTER_ADDS, 0);
         _JustDied();
-        _EncounterCleanup();
+    }
 
-        if (Creature* tenebron = ObjectAccessor::GetCreature(*me, instance->GetGuidData(DATA_TENEBRON)))
-            if (tenebron->IsAlive())
-            {
-                instance->SetBossState(DATA_TENEBRON, DONE);
-                tenebron->DespawnOrUnsummon(0s, 7_days);
-            }
-
-        if (Creature* shadron = ObjectAccessor::GetCreature(*me, instance->GetGuidData(DATA_SHADRON)))
-            if (shadron->IsAlive())
-            {
-                instance->SetBossState(DATA_SHADRON, DONE);
-                shadron->DespawnOrUnsummon(0s, 7_days);
-            }
-
-        if (Creature* vesperon = ObjectAccessor::GetCreature(*me, instance->GetGuidData(DATA_VESPERON)))
-            if (vesperon->IsAlive())
-            {
-                instance->SetBossState(DATA_VESPERON, DONE);
-                vesperon->DespawnOrUnsummon(0s, 7_days);
-            }
+    void JustSummoned(Creature* summon) override
+    {
+        if (me->IsEngaged())
+            DoZoneInCombat(summon);
     }
 
     void KilledUnit(Unit* who) override
@@ -238,195 +231,12 @@ struct boss_sartharion : public BossAI
             Talk(SAY_SARTHARION_SLAY);
     }
 
-    void AddDrakeLootMode()
-    {
-        if (me->HasLootMode(LOOT_MODE_HARD_MODE_2))      // Has two Drake loot modes
-            me->AddLootMode(LOOT_MODE_HARD_MODE_3);      // Add 3rd Drake loot mode
-        else if (me->HasLootMode(LOOT_MODE_HARD_MODE_1)) // Has one Drake loot mode
-            me->AddLootMode(LOOT_MODE_HARD_MODE_2);      // Add 2nd Drake loot mode
-        else                                             // Has no Drake loot modes
-            me->AddLootMode(LOOT_MODE_HARD_MODE_1);      // Add 1st Drake loot mode
-    }
-
-    void DrakeRespawn() // Drakes respawning system
-    {
-        std::vector<uint32> toRespawn;
-        if (_tenebronInEncounter)
-        {
-            if (Creature* tenebron = ObjectAccessor::GetCreature(*me, instance->GetGuidData(DATA_TENEBRON)))
-            {
-                tenebron->SetHomePosition(3239.07f, 657.235f, 86.8775f, 4.74729f);
-                if (tenebron->IsAlive())
-                    tenebron->AI()->EnterEvadeMode();
-                else
-                    toRespawn.push_back(NPC_TENEBRON);
-            }
-            else
-                toRespawn.push_back(NPC_TENEBRON);
-        }
-        if (_shadronInEncounter)
-        {
-            if (Creature* shadron = ObjectAccessor::GetCreature(*me, instance->GetGuidData(DATA_SHADRON)))
-            {
-                shadron->SetHomePosition(3363.06f, 525.28f, 98.362f, 4.76475f);
-                if (shadron->IsAlive())
-                    shadron->AI()->EnterEvadeMode();
-                else
-                    toRespawn.push_back(NPC_SHADRON);
-            }
-            else
-                toRespawn.push_back(NPC_SHADRON);
-        }
-        if (_vesperonInEncounter)
-        {
-            if (Creature* vesperon = ObjectAccessor::GetCreature(*me, instance->GetGuidData(DATA_VESPERON)))
-            {
-                vesperon->SetHomePosition(3145.68f, 520.71f, 89.7f, 4.64258f);
-                if (vesperon->IsAlive())
-                    vesperon->AI()->EnterEvadeMode();
-                else
-                    toRespawn.push_back(NPC_VESPERON);
-            }
-            else
-                toRespawn.push_back(NPC_VESPERON);
-        }
-        if (!toRespawn.empty())
-            instance->ForceRespawnQueuedCreaturesByEntry(toRespawn);
-    }
-
-    void FetchDragons()
-    {
-        me->ResetLootMode();
-        drakeCount = 0;
-
-        //if at least one of the dragons are alive and are being called
-        bool _canUseWill = false;
-
-        if (Creature* fetchTene = ObjectAccessor::GetCreature(*me, instance->GetGuidData(DATA_TENEBRON)))
-        {
-            if (fetchTene->IsAlive())
-            {
-                _tenebronInEncounter = true;
-                _canUseWill = true;
-                AddDrakeLootMode();
-                ++drakeCount;
-                if (!fetchTene->IsInCombat())
-                {
-                    fetchTene->GetMotionMaster()->MovePoint(POINT_ID_INIT, TenebronPositions[0]);
-                    fetchTene->SetImmuneToAll(true);
-                    fetchTene->SetReactState(REACT_PASSIVE);
-                    fetchTene->SetUnitFlag(UNIT_FLAG_NON_ATTACKABLE_2);
-                }
-                else
-                    fetchTene->AddAura(SPELL_POWER_OF_TENEBRON, fetchTene);
-            }
-        }
-
-        if (Creature* fetchShad = ObjectAccessor::GetCreature(*me, instance->GetGuidData(DATA_SHADRON)))
-        {
-            if (fetchShad->IsAlive())
-            {
-                _shadronInEncounter = true;
-                _canUseWill = true;
-                AddDrakeLootMode();
-                ++drakeCount;
-                if (!fetchShad->IsInCombat())
-                {
-                    fetchShad->GetMotionMaster()->MovePoint(POINT_ID_INIT, ShadronPositions[0]);
-                    fetchShad->SetImmuneToAll(true);
-                    fetchShad->SetReactState(REACT_PASSIVE);
-                    fetchShad->SetUnitFlag(UNIT_FLAG_NON_ATTACKABLE_2);
-                }
-                else
-                    fetchShad->AddAura(SPELL_POWER_OF_SHADRON, fetchShad);
-            }
-        }
-
-        if (Creature* fetchVesp = ObjectAccessor::GetCreature(*me, instance->GetGuidData(DATA_VESPERON)))
-        {
-            if (fetchVesp->IsAlive())
-            {
-                _vesperonInEncounter = true;
-                _canUseWill = true;
-                AddDrakeLootMode();
-                ++drakeCount;
-                if (!fetchVesp->IsInCombat())
-                {
-                    fetchVesp->GetMotionMaster()->MovePoint(POINT_ID_INIT, VesperonPositions[0]);
-                    fetchVesp->SetImmuneToAll(true);
-                    fetchVesp->SetReactState(REACT_PASSIVE);
-                    fetchVesp->SetUnitFlag(UNIT_FLAG_NON_ATTACKABLE_2);
-                }
-                else
-                    fetchVesp->AddAura(SPELL_POWER_OF_VESPERON, fetchVesp);
-            }
-        }
-
-        if (_canUseWill)
-            DoCast(me, SPELL_WILL_OF_SARTHARION);
-    }
-
-    void CallDragon(uint32 dataId)
-    {
-        if (Creature* temp = ObjectAccessor::GetCreature(*me, instance->GetGuidData(dataId)))
-        {
-            if (temp->IsAlive() && !temp->GetVictim())
-            {
-                temp->SetWalk(false);
-                temp->AI()->DoAction(ACTION_CANCEL_FREE_MOVEMENT);
-
-                uint8 textId = 0;
-
-                switch (temp->GetEntry())
-                {
-                    case NPC_TENEBRON:
-                        textId = SAY_SARTHARION_CALL_TENEBRON;
-                        temp->AddAura(SPELL_POWER_OF_TENEBRON, temp);
-                        temp->GetMotionMaster()->MovePoint(POINT_ID_LAND, TenebronPositions[1]);
-                        break;
-                    case NPC_SHADRON:
-                        textId = SAY_SARTHARION_CALL_SHADRON;
-                        temp->AddAura(SPELL_POWER_OF_SHADRON, temp);
-                        temp->GetMotionMaster()->MovePoint(POINT_ID_LAND, ShadronPositions[1]);
-                        break;
-                    case NPC_VESPERON:
-                        textId = SAY_SARTHARION_CALL_VESPERON;
-                        temp->AddAura(SPELL_POWER_OF_VESPERON, temp);
-                        temp->GetMotionMaster()->MovePoint(POINT_ID_LAND, VesperonPositions[1]);
-                        break;
-                }
-
-                Talk(textId);
-            }
-        }
-    }
-
     uint32 GetData(uint32 type) const override
     {
         if (type == DATA_TWILIGHT_ACHIEVEMENTS)
-            return drakeCount;
+            return uint32(_fetchedDrakes.size());
 
         return 0;
-    }
-
-    void SetGUID(ObjectGuid const& guid, int32 /*id*/) override
-    {
-        _encounterGUIDs.push_back(guid);
-    }
-
-    // Selects a random Fire Cyclone and makes it cast Lava Strike.
-    // FIXME: Frequency of the casts reduced to compensate 100% chance of spawning a Lava Blaze add
-    void CastLavaStrikeOnTarget(Unit* target)
-    {
-        std::list<Creature*> fireCyclonesList;
-        Trinity::AllCreaturesOfEntryInRange checker(me, NPC_FIRE_CYCLONE, 200.0f);
-        Trinity::CreatureListSearcher<Trinity::AllCreaturesOfEntryInRange> searcher(me, fireCyclonesList, checker);
-        Cell::VisitAllObjects(me, searcher, 200.0f);
-
-        if (fireCyclonesList.empty())
-            return;
-
-        Trinity::Containers::SelectRandomContainerElement(fireCyclonesList)->CastSpell(target, SPELL_LAVA_STRIKE, true);
     }
 
     void UpdateAI(uint32 diff) override
@@ -434,148 +244,235 @@ struct boss_sartharion : public BossAI
         if (!UpdateVictim())
             return;
 
-        events.Update(diff);
-
-        if (me->HasUnitState(UNIT_STATE_CASTING))
-            return;
-
-        while (uint32 eventId = events.ExecuteEvent())
+        if (!_drakesForced && !HealthAbovePct(35))
         {
-            switch (eventId)
-            {
-                case EVENT_HARD_ENRAGE:
-                    if (!_isHardEnraged)
-                    {
-                        DoCast(me, SPELL_PYROBUFFET, true);
-                        _isHardEnraged = true;
-                    }
-                    break;
-                case EVENT_FLAME_TSUNAMI:
-                    Talk(WHISPER_LAVA_CHURN);
-                    switch (urand(0, 1))
-                    {
-                        case 0:
-                        {
-                            if (Creature* right1 = me->SummonCreature(NPC_FLAME_TSUNAMI, FlameRight1Spawn, TEMPSUMMON_TIMED_DESPAWN, 12s))
-                                right1->GetMotionMaster()->MovePoint(0, FlameRight1Direction);
-                            if (Creature* right2 = me->SummonCreature(NPC_FLAME_TSUNAMI, FlameRight2Spawn, TEMPSUMMON_TIMED_DESPAWN, 12s))
-                                right2->GetMotionMaster()->MovePoint(0, FlameRight2Direction);
-                            if (Creature* right3 = me->SummonCreature(NPC_FLAME_TSUNAMI, FlameRight3Spawn, TEMPSUMMON_TIMED_DESPAWN, 12s))
-                                right3->GetMotionMaster()->MovePoint(0, FlameRight3Direction);
-                            break;
-                        }
-                        case 1:
-                        {
-                            if (Creature* left1 = me->SummonCreature(NPC_FLAME_TSUNAMI, FlameLeft1Spawn, TEMPSUMMON_TIMED_DESPAWN, 12s))
-                                left1->GetMotionMaster()->MovePoint(0, FlameLeft1Direction);
-                            if (Creature* left2 = me->SummonCreature(NPC_FLAME_TSUNAMI, FlameLeft2Spawn, TEMPSUMMON_TIMED_DESPAWN, 12s))
-                                left2->GetMotionMaster()->MovePoint(0, FlameLeft2Direction);
-                            break;
-                        }
-                    }
-                    events.ScheduleEvent(EVENT_FLAME_TSUNAMI, 30s);
-                    break;
-                case EVENT_FLAME_BREATH:
-                    Talk(SAY_SARTHARION_BREATH);
-                    DoCastVictim(SPELL_FLAME_BREATH);
-                    events.ScheduleEvent(EVENT_FLAME_BREATH, 25s, 35s);
-                    break;
-                case EVENT_TAIL_SWEEP:
-                    DoCastVictim(SPELL_TAIL_LASH);
-                    events.ScheduleEvent(EVENT_TAIL_SWEEP, 15s, 20s);
-                    break;
-                case EVENT_CLEAVE_ATTACK:
-                    DoCastVictim(SPELL_CLEAVE);
-                    events.ScheduleEvent(EVENT_CLEAVE_ATTACK, 7s, 10s);
-                    break;
-                case EVENT_LAVA_STRIKE:
-                    if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0, 0.0f, true))
-                    {
-                        CastLavaStrikeOnTarget(target);
-                        if (urand(0, 5) == 0)
-                            Talk(SAY_SARTHARION_SPECIAL);
-                    }
-                    if (_isSoftEnraged)
-                        events.ScheduleEvent(EVENT_LAVA_STRIKE, 1400ms, 2s);
-                    else
-                        events.ScheduleEvent(EVENT_LAVA_STRIKE, 5s, 20s);
-                    break;
-                case EVENT_CALL_TENEBRON:
-                    CallDragon(DATA_TENEBRON);
-                    break;
-                case EVENT_CALL_SHADRON:
-                    CallDragon(DATA_SHADRON);
-                    break;
-                case EVENT_CALL_VESPERON:
-                    CallDragon(DATA_VESPERON);
-                    break;
-                default:
-                    break;
-            }
-
-            if (me->HasUnitState(UNIT_STATE_CASTING))
-                return;
+            _drakesForced = true;
+            scheduler.CancelGroup(GROUP_DRAKE_CALLS);
+            for (uint32 dataId : _fetchedDrakes)
+                CallDragon(dataId);
         }
 
-        if (!_isBerserk && !HealthAbovePct(35))
+        if (!_isBerserk && me->GetHealthPct() < 25.0f)
         {
             _isBerserk = true;
-
-            events.CancelEvent(EVENT_CALL_TENEBRON);
-            events.CancelEvent(EVENT_CALL_SHADRON);
-            events.CancelEvent(EVENT_CALL_VESPERON);
-
-            if (_tenebronInEncounter)
-                CallDragon(DATA_TENEBRON);
-            if (_shadronInEncounter)
-                CallDragon(DATA_SHADRON);
-            if (_vesperonInEncounter)
-                CallDragon(DATA_VESPERON);
-
-            Creature* tenebron = ObjectAccessor::GetCreature(*me, instance->GetGuidData(DATA_TENEBRON));
-            Creature* shadron = ObjectAccessor::GetCreature(*me, instance->GetGuidData(DATA_SHADRON));
-            Creature* vesperon = ObjectAccessor::GetCreature(*me, instance->GetGuidData(DATA_VESPERON));
-
-            if ((tenebron && tenebron->IsAlive()) || (shadron && shadron->IsAlive()) || (vesperon && vesperon->IsAlive()))
+            scheduler.Schedule(0s, [this](TaskContext context)
             {
-                Talk(SAY_SARTHARION_BERSERK);
-                DoCast(me, SPELL_BERSERK);
-            }
+                DoCastSelf(SPELL_BERSERK, true);
+                context.Repeat(1s, 3s);
+            });
         }
 
-        // Soft Enrage used while determining Lava Strike cooldown.
-        if (!_isSoftEnraged && HealthBelowPct(10))
+        if (!_isSoftEnraged && me->GetHealthPct() < 12.5f)
         {
             _isSoftEnraged = true;
+            Talk(SAY_SARTHARION_SOFT_ENRAGE);
+            instance->SetData(DATA_LAVA_STRIKE, LAVA_STRIKE_ALL);
         }
 
-        DoMeleeAttackIfReady();
+        scheduler.Update(diff, [this]
+        {
+            DoMeleeAttackIfReady();
+        });
     }
 
 private:
-    void _EncounterCleanup()
+    void FetchDragon(uint32 dataId)
     {
-        if (!_encounterGUIDs.empty())
-        {
-            for (ObjectGuid const& guid : _encounterGUIDs)
-                if (Creature* add = ObjectAccessor::GetCreature(*me, guid))
-                    add->DespawnOrUnsummon();
+        Creature* drake = instance->GetCreature(dataId);
+        if (!drake || !drake->IsAlive() || drake->IsEngaged() || instance->GetBossState(dataId) == DONE)
+            return;
 
-            _encounterGUIDs.clear();
+        _fetchedDrakes.push_back(dataId);
+        if (me->HasLootMode(LOOT_MODE_HARD_MODE_2))
+            me->AddLootMode(LOOT_MODE_HARD_MODE_3);
+        else if (me->HasLootMode(LOOT_MODE_HARD_MODE_1))
+            me->AddLootMode(LOOT_MODE_HARD_MODE_2);
+        else
+            me->AddLootMode(LOOT_MODE_HARD_MODE_1);
+        drake->AI()->DoAction(ACTION_JOIN_ENCOUNTER);
+    }
+
+    void CallDragon(uint32 dataId)
+    {
+        Creature* drake = instance->GetCreature(dataId);
+        if (!drake || !drake->IsAlive() || std::find(_calledDrakes.begin(), _calledDrakes.end(), dataId) != _calledDrakes.end())
+            return;
+
+        _calledDrakes.push_back(dataId);
+        drake->AI()->DoAction(ACTION_CALL_DRAKE);
+
+        switch (dataId)
+        {
+            case DATA_TENEBRON:
+                Talk(SAY_SARTHARION_CALL_TENEBRON);
+                break;
+            case DATA_SHADRON:
+                Talk(SAY_SARTHARION_CALL_SHADRON);
+                break;
+            case DATA_VESPERON:
+                Talk(SAY_SARTHARION_CALL_VESPERON);
+                break;
+            default:
+                break;
         }
     }
 
+    bool IsFetched(uint32 dataId) const
+    {
+        return std::find(_fetchedDrakes.begin(), _fetchedDrakes.end(), dataId) != _fetchedDrakes.end();
+    }
+
+    bool _drakesForced;
     bool _isBerserk;
     bool _isSoftEnraged;
-    bool _isHardEnraged;
-    bool _tenebronInEncounter;
-    bool _shadronInEncounter;
-    bool _vesperonInEncounter;
-    uint8 drakeCount;
-    GuidVector _encounterGUIDs;
+    std::vector<uint32> _fetchedDrakes;
+    std::vector<uint32> _calledDrakes;
+};
+
+// 61254 - Will of Sartharion
+// 61632 - Berserk
+class EG_spell_sartharion_fetched_drakes : public SpellScript
+{
+    PrepareSpellScript(EG_spell_sartharion_fetched_drakes);
+
+    void FilterTargets(std::list<WorldObject*>& targets)
+    {
+        targets.remove_if([](WorldObject* target)
+        {
+            return !target->ToCreature()->AI()->GetData(DATA_ENCOUNTER_ROLE);
+        });
+    }
+
+    void Register() override
+    {
+        OnObjectAreaTargetSelect += SpellObjectAreaTargetSelectFn(EG_spell_sartharion_fetched_drakes::FilterTargets, EFFECT_ALL, TARGET_UNIT_SRC_AREA_ENTRY);
+    }
+};
+
+// 57557 - Pyrobuffet
+class EG_spell_sartharion_pyrobuffet : public SpellScript
+{
+    PrepareSpellScript(EG_spell_sartharion_pyrobuffet);
+
+    void HandleTargets(std::list<WorldObject*>& targets)
+    {
+        if (targets.empty())
+            return;
+
+        if (Creature* caster = GetCaster()->ToCreature())
+            caster->AI()->Talk(SAY_SARTHARION_BURN);
+    }
+
+    void Register() override
+    {
+        OnObjectAreaTargetSelect += SpellObjectAreaTargetSelectFn(EG_spell_sartharion_pyrobuffet::HandleTargets, EFFECT_0, TARGET_UNIT_SRC_AREA_ENEMY);
+    }
+};
+
+// 57578 - Lava Strike
+class EG_spell_sartharion_lava_strike_selector : public SpellScript
+{
+    PrepareSpellScript(EG_spell_sartharion_lava_strike_selector);
+
+    bool Validate(SpellInfo const* spellInfo) override
+    {
+        return ValidateSpellInfo({ uint32(spellInfo->GetEffect(EFFECT_0).CalcValue()) });
+    }
+
+    void HandleDummy(SpellEffIndex /*effIndex*/)
+    {
+        GetCaster()->CastSpell(GetHitUnit(), uint32(GetEffectValue()), true);
+    }
+
+    void Register() override
+    {
+        OnEffectHitTarget += SpellEffectFn(EG_spell_sartharion_lava_strike_selector::HandleDummy, EFFECT_0, SPELL_EFFECT_DUMMY);
+    }
+};
+
+// 57571 - Lava Strike
+class EG_spell_sartharion_lava_strike : public SpellScript
+{
+    PrepareSpellScript(EG_spell_sartharion_lava_strike);
+
+    void HandleLavaBlaze(SpellEffIndex effIndex)
+    {
+        if (!roll_chance_i(GetCaster()->GetMap()->Is25ManRaid() ? 19 : 36))
+            PreventHitDefaultEffect(effIndex);
+    }
+
+    void Register() override
+    {
+        OnEffectHit += SpellEffectFn(EG_spell_sartharion_lava_strike::HandleLavaBlaze, EFFECT_1, SPELL_EFFECT_TRIGGER_MISSILE);
+    }
+};
+
+// 57491 - Flame Tsunami
+class EG_spell_sartharion_flame_tsunami : public SpellScript
+{
+    PrepareSpellScript(EG_spell_sartharion_flame_tsunami);
+
+    bool Validate(SpellInfo const* /*spellInfo*/) override
+    {
+        return ValidateSpellInfo({ SPELL_FLAME_TSUNAMI_LEAP });
+    }
+
+    void HandleLeap(SpellEffIndex /*effIndex*/)
+    {
+        if (GetHitUnit()->HasAura(SPELL_FLAME_TSUNAMI_LEAP, GetCaster()->GetGUID()))
+            return;
+
+        GetCaster()->CastSpell(GetHitUnit(), SPELL_FLAME_TSUNAMI_LEAP, true);
+    }
+
+    void Register() override
+    {
+        OnEffectHitTarget += SpellEffectFn(EG_spell_sartharion_flame_tsunami::HandleLeap, EFFECT_0, SPELL_EFFECT_SCHOOL_DAMAGE);
+    }
+};
+
+// 60241 - Flame Tsunami
+class EG_spell_sartharion_flame_tsunami_leap : public SpellScript
+{
+    PrepareSpellScript(EG_spell_sartharion_flame_tsunami_leap);
+
+    void HandleLeapBack(SpellEffIndex effIndex)
+    {
+        PreventHitDefaultEffect(effIndex);
+        GetHitUnit()->KnockbackFrom(GetCaster()->GetPositionX(), GetCaster()->GetPositionY(), GetEffectInfo().MiscValue / 10.0f, GetEffectValue() / 10.0f);
+    }
+
+    void Register() override
+    {
+        OnEffectLaunchTarget += SpellEffectFn(EG_spell_sartharion_flame_tsunami_leap::HandleLeapBack, EFFECT_0, SPELL_EFFECT_LEAP_BACK);
+    }
+};
+
+// 57591 - Lava Strike
+class EG_spell_lava_strike : public SpellScript
+{
+    PrepareSpellScript(EG_spell_lava_strike);
+
+    void HandleEffect(SpellEffIndex /*effIndex*/)
+    {
+        if (InstanceScript* instance = GetHitUnit()->GetInstanceScript())
+            instance->SetGuidData(DATA_GONNA_GO_WHEN_THE_VOLCANO_BLOWS, GetHitUnit()->GetGUID());
+    }
+
+    void Register() override
+    {
+        OnEffectHitTarget += SpellEffectFn(EG_spell_lava_strike::HandleEffect, EFFECT_0, SPELL_EFFECT_SCHOOL_DAMAGE);
+    }
 };
 
 void AddSC_boss_sartharion()
 {
     RegisterObsidianSanctumCreatureAI(boss_sartharion);
+    RegisterSpellScript(EG_spell_sartharion_fetched_drakes);
+    RegisterSpellScript(EG_spell_sartharion_pyrobuffet);
+    RegisterSpellScript(EG_spell_sartharion_lava_strike_selector);
+    RegisterSpellScript(EG_spell_sartharion_lava_strike);
+    RegisterSpellScript(EG_spell_lava_strike);
+    RegisterSpellScript(EG_spell_sartharion_flame_tsunami);
+    RegisterSpellScript(EG_spell_sartharion_flame_tsunami_leap);
 }
