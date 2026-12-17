@@ -6912,7 +6912,14 @@ uint32 Unit::SpellDamageBonusTaken(Unit* caster, SpellInfo const* spellProto, ui
     {
         // from positive and negative SPELL_AURA_MOD_DAMAGE_PERCENT_TAKEN
         // multiplicative bonus, for example Dispersion + Shadowform (0.10*0.85=0.085)
-        TakenTotalMod *= GetTotalAuraMultiplierByMiscMask(SPELL_AURA_MOD_DAMAGE_PERCENT_TAKEN, spellProto->GetSchoolMask());
+        TakenTotalMod *= GetTotalAuraMultiplier(SPELL_AURA_MOD_DAMAGE_PERCENT_TAKEN, [spellProto](AuraEffect const* aurEff) -> bool // EG
+        {
+            if (!(aurEff->GetMiscValue() & spellProto->GetSchoolMask()))
+                return false;
+            if (spellProto->IgnoredTakenModifierAuras.contains(aurEff->GetId()))
+                return false;
+            return true;
+        });
 
         // From caster spells
         if (caster)
