@@ -4957,7 +4957,6 @@ void SpellMgr::LoadSpellInfoCorrections()
         42300, // Throw Mug
         44188, // Harpoon Toss
         52390, // Charm Drakuru Servant
-        55853, // Vortex (Eye of Eternity, vehicle entry)
         62496  // Liquid Pyrite
     }, [](SpellInfo* spellInfo)
     {
@@ -5082,24 +5081,6 @@ void SpellMgr::LoadSpellInfoCorrections()
     {
         spellInfo->DurationEntry = sSpellDurationStore.LookupEntry(21); // permanent
         spellInfo->AttributesEx |= SPELL_ATTR1_NO_THREAT;
-    });
-
-    // 73040 Vortex - Eye of Eternity - landing teleport
-    ApplySpellFix({ 73040 }, [](SpellInfo* spellInfo)
-    {
-        spellInfo->_GetEffect(EFFECT_0).TargetB = SpellImplicitTargetInfo(TARGET_DEST_DEST);
-    });
-
-    // 55873 Vortex - Eye of Eternity - visual aura
-    ApplySpellFix({ 55873 }, [](SpellInfo* spellInfo)
-    {
-        spellInfo->DurationEntry = sSpellDurationStore.LookupEntry(1); // 10 seconds
-    });
-
-    // 55849 Power Spark - Eye of Eternity
-    ApplySpellFix({ 55849 }, [](SpellInfo* spellInfo)
-    {
-        spellInfo->StackAmount = 1;
     });
 
     // 1010 Curse of Idiocy (Naxxramas Mr. Bigglesworth debuff)
@@ -5443,6 +5424,30 @@ void SpellMgr::LoadSpellInfoCorrections()
     ApplySpellFix({ 57988 }, [](SpellInfo* spellInfo)
     {
         spellInfo->IgnoredTakenModifierAuras.insert(61248); // Power of Tenebron
+    });
+
+    // Vortex (Malygos)
+    ApplySpellFix({ 56105 }, [](SpellInfo* spellInfo)
+    {
+        spellInfo->Attributes |= SPELL_ATTR0_UNAFFECTED_BY_INVULNERABILITY;
+    });
+
+    // Power Spark (Malygos)
+    ApplySpellFix({ 55849 }, [](SpellInfo* spellInfo)
+    {
+        spellInfo->AttributesEx3 |= SPELL_ATTR3_STACK_FOR_DIFF_CASTERS;
+    });
+
+    // Static Field (Malygos)
+    ApplySpellFix({ 57428 }, [](SpellInfo* spellInfo)
+    {
+        spellInfo->DurationEntry = sSpellDurationStore.LookupEntry(9); // 30 seconds
+    });
+
+    // Exit Portal (Malygos)
+    ApplySpellFix({ 60474 }, [](SpellInfo* spellInfo)
+    {
+        spellInfo->RangeEntry = sSpellRangeStore.LookupEntry(13); // 50000yd
     });
 
     for (uint32 i = 0; i < GetSpellInfoStoreSize(); ++i)
