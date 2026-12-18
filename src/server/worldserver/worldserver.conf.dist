@@ -1137,6 +1137,16 @@ MinPetitionSigns = 9
 MaxGroupXPDistance = 74
 
 #
+#    MaxGroupXPLevelDifference
+#        Description: Level difference between the highest and the lowest group member within
+#                     MaxGroupXPDistance of a killed creature at which the kill gives the group
+#                     no experience, no quest kill credit and no kill achievement progress.
+#        Example:     13 - (A level 67 and a level 80 member near the kill block the rewards)
+#        Default:     0 - (Disabled)
+
+MaxGroupXPLevelDifference = 0
+
+#
 #    MaxRecruitAFriendBonusDistance
 #        Description: Max distance between character and and group to gain the Recruit-A-Friend
 #                     XP multiplier.

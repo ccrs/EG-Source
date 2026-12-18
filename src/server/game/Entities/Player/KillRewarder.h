@@ -54,6 +54,7 @@ private:
     uint8 _maxLevel;
     bool _isBattleGround;
     bool _isPvP;
+    bool _isLevelDifferenceReached = false; // EG
 };
 
 #endif // KillRewarder_h__

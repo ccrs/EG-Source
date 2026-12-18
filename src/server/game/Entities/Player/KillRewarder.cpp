@@ -27,6 +27,7 @@
 #include "InstanceScript.h"
 #include "Pet.h"
 #include "Player.h"
+#include "World.h"
 
  // == KillRewarder ====================================================
  // KillRewarder encapsulates logic of rewarding player upon kill with:
@@ -89,6 +90,7 @@ inline void KillRewarder::_InitGroupData()
 {
     if (_group)
     {
+        uint8 minLevel = _killer->GetLevel(); // EG
         // 2. In case when player is in group, initialize variables necessary for group calculations:
         for (GroupReference* itr = _group->GetFirstMember(); itr != nullptr; itr = itr->next())
             if (Player* member = itr->GetSource())
@@ -102,6 +104,8 @@ inline void KillRewarder::_InitGroupData()
                     // 2.3. _maxLevel - maximum level of alive group member within reward distance;
                     if (_maxLevel < lvl)
                         _maxLevel = lvl;
+                    if (minLevel > lvl) // EG
+                        minLevel = lvl;
                     // 2.4. _maxNotGrayMember - maximum level of alive group member within reward distance,
                     //      for whom victim is not gray;
                     uint32 grayLevel = Trinity::XP::GetGrayLevel(lvl);
@@ -111,6 +115,8 @@ inline void KillRewarder::_InitGroupData()
         // 2.5. _isFullXP - flag identifying that for all group members victim is not gray,
         //      so 100% XP will be rewarded (50% otherwise).
         _isFullXP = _maxNotGrayMember && (_maxLevel == _maxNotGrayMember->GetLevel());
+        if (uint32 levelDifference = sWorld->getIntConfig(CONFIG_MAX_GROUP_XP_LEVEL_DIFFERENCE)) // EG
+            _isLevelDifferenceReached = uint32(_maxLevel - minLevel) >= levelDifference;
     }
     else
         _count = 1;
@@ -177,6 +183,9 @@ inline void KillRewarder::_RewardReputation(Player* player, float rate)
 inline void KillRewarder::_RewardKillCredit(Player* player)
 {
     // 4.4. Give kill credit (player must not be in group, or he must be alive or without corpse).
+    if (_isLevelDifferenceReached) // EG
+        return;
+
     if (!_group || player->IsAlive() || !player->GetCorpse())
         if (Creature* target = _victim->ToCreature())
         {
@@ -219,7 +228,7 @@ void KillRewarder::_RewardGroup()
 {
     if (_maxLevel)
     {
-        if (_maxNotGrayMember)
+        if (_maxNotGrayMember && !_isLevelDifferenceReached) // EG
             // 3.1.1. Initialize initial XP amount based on maximum level of group member,
             //        for whom victim is not gray.
             _InitXP(_maxNotGrayMember);
