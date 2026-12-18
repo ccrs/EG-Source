@@ -1812,7 +1812,7 @@ void Battleground::SetBracket(PvPDifficultyEntry const* bracketEntry)
 
 void Battleground::RewardXPAtKill(Player* killer, Player* victim)
 {
-    if (sWorld->getBoolConfig(CONFIG_BG_XP_FOR_KILL) && killer && victim)
+    if (sWorld->getBoolConfig(CONFIG_BG_XP_FOR_KILL) && killer && victim && !victim->HasAuraType(SPELL_AURA_NO_PVP_CREDIT)) // EG
         killer->RewardPlayerAndGroupAtKill(victim, true);
 }
 
