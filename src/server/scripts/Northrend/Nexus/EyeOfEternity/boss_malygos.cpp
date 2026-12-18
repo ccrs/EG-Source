@@ -1659,14 +1659,6 @@ class spell_scion_of_eternity_arcane_barrage : public SpellScript
         if (targets.empty())
             return;
 
-        Creature* caster = GetCaster()->ToCreature();
-        InstanceScript* instance = caster->GetInstanceScript();
-        Creature* malygos = instance->GetCreature(DATA_MALYGOS);
-
-        if (targets.size() > 1)
-            if (malygos && !malygos->AI()->GetGUID(DATA_LAST_TARGET_BARRAGE_GUID).IsEmpty())
-                targets.remove_if(Trinity::ObjectGUIDCheck(malygos->AI()->GetGUID(DATA_LAST_TARGET_BARRAGE_GUID)));
-
         std::list<WorldObject*> playersWithoutDisk;
         IsPlayerOnHoverDisk check(false);
         for (std::list<WorldObject*>::iterator itr = targets.begin(); itr != targets.end(); ++itr)
@@ -1675,6 +1667,14 @@ class spell_scion_of_eternity_arcane_barrage : public SpellScript
 
         if (!playersWithoutDisk.empty())
             targets = playersWithoutDisk;
+
+        Creature* caster = GetCaster()->ToCreature();
+        InstanceScript* instance = caster->GetInstanceScript();
+        Creature* malygos = instance->GetCreature(DATA_MALYGOS);
+
+        if (targets.size() > 1)
+            if (malygos && !malygos->AI()->GetGUID(DATA_LAST_TARGET_BARRAGE_GUID).IsEmpty())
+                targets.remove_if(Trinity::ObjectGUIDCheck(malygos->AI()->GetGUID(DATA_LAST_TARGET_BARRAGE_GUID)));
 
         if (!targets.empty())
             targets.remove_if(Trinity::UnitAuraCheck(true, SPELL_ARCANE_BARRAGE_DAMAGE));

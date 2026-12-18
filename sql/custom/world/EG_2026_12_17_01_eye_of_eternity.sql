@@ -140,6 +140,8 @@ INSERT INTO `achievement_criteria_data` (`criteria_id`, `type`, `value1`, `value
 (7175, 18, 0, 0, '');
 
 DELETE FROM `npc_spellclick_spells` WHERE `npc_entry` = 31748 AND `spell_id` = 56378;
+INSERT INTO `npc_spellclick_spells` (`npc_entry`, `spell_id`, `cast_flags`, `user_type`) VALUES
+(31748, 56378, 1, 0);
 
 DELETE FROM `creature_template_movement` WHERE `CreatureId` IN (30248, 31749);
 INSERT INTO `creature_template_movement` (`CreatureId`, `Ground`, `Swim`, `Flight`, `Rooted`, `Chase`, `Random`) VALUES
