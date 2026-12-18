@@ -335,6 +335,9 @@ class instance_ulduar : public InstanceMapScript
                         algalon->SetImmuneToPC(false);
                 }
 
+                if (GetBossState(DATA_YOGG_SARON) != IN_PROGRESS)
+                    player->RemoveAurasDueToSpell(SPELL_SANITY);
+
                 VerifyKeeperState();
             }
 

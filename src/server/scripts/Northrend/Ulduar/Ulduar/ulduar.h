@@ -566,7 +566,8 @@ enum UlduarAchievementData
 enum UlduarSharedSpells
 {
     SPELL_LUMBERJACKED_CREDIT    = 65296,
-    SPELL_TELEPORT_KEEPER_VISUAL = 62940  // used by keepers
+    SPELL_TELEPORT_KEEPER_VISUAL = 62940, // used by keepers
+    SPELL_SANITY = 63050
 };
 
 enum UlduarEvents

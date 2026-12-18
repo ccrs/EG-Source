@@ -22,8 +22,8 @@
 #include "Position.h"
 
 inline constexpr char const* ToCrScriptName = "instance_trial_of_the_crusader";
-inline constexpr char const* DataHeader = "TCR";
-inline constexpr uint32 EncounterCount = 6;
+constexpr char const* DataHeader = "TCR";
+constexpr uint32 EncounterCount = 6;
 
 enum TrialOfTheCrusaderMisc
 {

@@ -20,48 +20,63 @@
 
 #include "CreatureAIImpl.h"
 
-#define OSScriptName "instance_obsidian_sanctum"
-#define DataHeader "OS"
+inline constexpr char const* OSScriptName = "instance_obsidian_sanctum";
+constexpr char const* DataHeader = "OS";
+constexpr uint32 EncounterCount = 4;
 
-uint32 const EncounterCount = 4;
-
-enum OSDataTypes
+enum ObsidianSanctumMisc
 {
-    DATA_SARTHARION             = 0,
-    DATA_TENEBRON               = 1,
-    DATA_SHADRON                = 2,
-    DATA_VESPERON               = 3,
-    DATA_PORTAL_OPEN            = 4,
-    DATA_TWILIGHT_ACHIEVEMENTS  = 5,
-    DATA_GONNA_GO_WHEN_THE_VOLCANO_BLOWS = 6
-};
+    DATA_SARTHARION = 0,
+    DATA_TENEBRON,
+    DATA_SHADRON,
+    DATA_VESPERON,
+    DATA_TWILIGHT_PORTAL,
+    DATA_TWILIGHT_ACHIEVEMENTS,
+    DATA_GONNA_GO_WHEN_THE_VOLCANO_BLOWS,
+    DATA_EGG_CONTROLLER,
+    DATA_REALM_OWNER,
+    DATA_REALM_OPEN_SOLO,
+    DATA_REALM_OPEN_ENCOUNTER,
+    DATA_REALM_CLOSE_REQUEST,
+    DATA_REALM_CLOSED,
+    DATA_ENCOUNTER_ROLE,
+    DATA_ENGAGE_TRASH,
+    DATA_DESPAWN_ENCOUNTER_ADDS,
+    DATA_LAVA_STRIKE,
 
-enum OSCreaturesIds
-{
-    NPC_SARTHARION              = 28860,
-    NPC_TENEBRON                = 30452,
-    NPC_SHADRON                 = 30451,
-    NPC_VESPERON                = 30449,
-    NPC_LAVA_BLAZE              = 30643,
-    NPC_SATH_TWILIGHT_WHELP     = 31214
-};
+    LAVA_STRIKE_SINGLE = 0,
+    LAVA_STRIKE_ALL,
 
-enum OSGameObjectIds
-{
-    GO_TWILIGHT_PORTAL          = 193988
-};
+    ACTION_OPEN_REALM = 1,
+    ACTION_CLOSE_REALM,
+    ACTION_HATCH_EGG,
+    ACTION_JOIN_ENCOUNTER,
+    ACTION_ENCOUNTER_RESET,
+    ACTION_CALL_DRAKE,
 
-enum OSCriteriaIds
-{
-    CRITERIA_VOLCANO_BLOWS_10   = 7326,
-    CRITERIA_VOLCANO_BLOWS_25   = 7327
-};
+    SPELL_TWILIGHT_SHIFT_REMOVAL_ALL = 61190,
+    SPELL_CYCLONE_AURA_10 = 57598,
+    SPELL_CYCLONE_AURA_25 = 58964,
 
-enum OSActions
-{
-    ACTION_CANCEL_FREE_MOVEMENT = 1,
-    ACTION_EGG_DIED,
-    ACTION_END_PORTAL
+    NPC_SARTHARION = 28860,
+    NPC_TENEBRON = 30452,
+    NPC_SHADRON = 30451,
+    NPC_VESPERON = 30449,
+    NPC_LAVA_BLAZE = 30643,
+    NPC_FIRE_CYCLONE = 30648,
+    NPC_TWILIGHT_WHELP = 30890,
+    NPC_SARTHARION_TWILIGHT_WHELP = 31214,
+    NPC_TENEBRON_EGG_CONTROLLER = 31138,
+    NPC_VESPERON_CONTROLLER = 30878,
+    NPC_ONYX_SANCTUM_GUARDIAN = 30453,
+    NPC_ONYX_BROOD_GENERAL = 30680,
+    NPC_ONYX_BLAZE_MISTRESS = 30681,
+    NPC_ONYX_FLIGHT_CAPTAIN = 30682,
+
+    GO_TWILIGHT_PORTAL = 193988,
+
+    CRITERIA_VOLCANO_BLOWS_10 = 7326,
+    CRITERIA_VOLCANO_BLOWS_25 = 7327
 };
 
 template <class AI, class T>

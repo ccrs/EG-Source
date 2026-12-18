@@ -23,6 +23,7 @@
 #include "DBCStructure.h"
 #include "Object.h"
 #include "SpellAuraDefines.h"
+#include "FlatSet.h"
 
 class AuraEffect;
 class Item;
@@ -366,6 +367,7 @@ class TC_GAME_API SpellInfo
         std::array<SpellEffectInfo, MAX_SPELL_EFFECTS> _effects;
         uint32 ExplicitTargetMask;
         SpellChainNode const* ChainEntry;
+        Trinity::Containers::FlatSet<uint32> IgnoredTakenModifierAuras; // EG
 
         SpellInfo(SpellEntry const* spellEntry);
         ~SpellInfo();

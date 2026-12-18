@@ -22,8 +22,8 @@
 #include "Position.h"
 
 inline constexpr char const* TrialOfTheChampionScriptName = "instance_trial_of_the_champion";
-inline constexpr char const* DataHeader = "TC";
-inline constexpr uint32 EncounterCount = 3;
+constexpr char const* DataHeader = "TC";
+constexpr uint32 EncounterCount = 3;
 inline constexpr uint32 TrialOfTheChampionMapId = 650;
 
 inline Position const HeraldCenterSpot = { 743.249f, 630.199f, 412.080f, 4.714f };

@@ -407,6 +407,9 @@ class instance_trial_of_the_crusader : public InstanceMapScript
                 player->SendUpdateWorldState(WORLD_STATE_ATTEMPTS_SHOW, instance->IsHeroic() ? 1 : 0);
                 if (instance->IsHeroic())
                     player->SendUpdateWorldState(WORLD_STATE_ATTEMPTS_COUNT, _attemptsLeft);
+
+                if (GetBossState(DATA_TWIN_VALKIRIES) == DONE)
+                    player->CastSpell(player, SPELL_CLEAR_VALKYR_ESSENCE, true);
             }
 
             void OnCreatureCreate(Creature* creature) override

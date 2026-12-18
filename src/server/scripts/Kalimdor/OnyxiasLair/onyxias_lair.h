@@ -21,8 +21,8 @@
 #include "CreatureAIImpl.h"
 
 inline constexpr char const* OnyxiasLairScriptName = "instance_onyxias_lair";
-inline constexpr char const* DataHeader = "OL";
-inline constexpr uint32 EncounterCount = 1;
+constexpr char const* DataHeader = "OL";
+constexpr uint32 EncounterCount = 1;
 
 enum OnyxiasLairMisc
 {

@@ -21,8 +21,8 @@
 #include "CreatureAIImpl.h"
 
 inline constexpr char const* VaultOfArchavonScriptName = "instance_vault_of_archavon";
-inline constexpr char const* DataHeader = "VA";
-inline constexpr uint32 EncounterCount = 4;
+constexpr char const* DataHeader = "VA";
+constexpr uint32 EncounterCount = 4;
 
 enum VaultOfArchavonMisc
 {

@@ -116,7 +116,6 @@ enum YoggSaronSpells
     // Voice of Yogg-Saron
     SPELL_SUMMON_GUARDIAN_2                 = 62978,
     SPELL_SANITY_PERIODIC                   = 63786,
-    SPELL_SANITY                            = 63050,
     SPELL_INSANE_PERIODIC                   = 64554,
     SPELL_INSANE                            = 63120,
     SPELL_CLEAR_INSANE                      = 63122,

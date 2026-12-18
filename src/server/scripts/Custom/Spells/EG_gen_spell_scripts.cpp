@@ -16,13 +16,9 @@
  */
 
 #include "ScriptMgr.h"
-#include "Cell.h"
-#include "CellImpl.h"
 #include "Containers.h"
 #include "Creature.h"
 #include "CreatureAI.h"
-#include "GridNotifiers.h"
-#include "GridNotifiersImpl.h"
 #include "InstanceScript.h"
 #include "MotionMaster.h"
 #include "MovementTypedefs.h"
@@ -258,29 +254,6 @@ class EG_spell_fiery_lance : public SpellScript
     }
 };
 
-enum LavaStrike
-{
-    DATA_GONNA_GO_WHEN_THE_VOLCANO_BLOWS = 6
-};
-
-class EG_spell_lava_strike : public SpellScript
-{
-    PrepareSpellScript(EG_spell_lava_strike);
-
-    void HandleEffect(SpellEffIndex /*effIndex*/)
-    {
-        Unit* target = GetHitUnit();
-
-        if (InstanceScript* instance = target->GetInstanceScript())
-            instance->SetGuidData(DATA_GONNA_GO_WHEN_THE_VOLCANO_BLOWS, target->GetGUID());
-    }
-
-    void Register() override
-    {
-        OnEffectHitTarget += SpellEffectFn(EG_spell_lava_strike::HandleEffect, EFFECT_0, SPELL_EFFECT_SCHOOL_DAMAGE);
-    }
-};
-
 // 1010 - Curse of Idiocy (Mr. Bigglesworth debuff)
 class EG_spell_naxx_bigglesworth_curse : public AuraScript
 {
@@ -337,142 +310,6 @@ class EG_spell_displacement_device : public SpellScript
     void Register() override
     {
         OnDestinationTargetSelect += SpellDestinationTargetSelectFn(EG_spell_displacement_device::RaiseDestination, EFFECT_0, TARGET_DEST_TARGET_ENEMY);
-    }
-};
-
-enum TwilightTorment
-{
-    SPELL_TWILIGHT_TORMENT_VESP = 57948,
-    SPELL_TWILIGHT_TORMENT_PROC = 57935,
-    SPELL_TWILIGHT_TORMENT_ACO = 58853,
-    SPELL_TWILIGHT_TORMENT_ACO_PROC = 58835,
-    PHASEMASK_TWILIGHT_REALM = 16
-};
-
-// 57988 - Twilight Torment
-class EG_spell_twilight_torment_damage : public SpellScript
-{
-    PrepareSpellScript(EG_spell_twilight_torment_damage);
-
-    bool Validate(SpellInfo const* /*spellInfo*/) override
-    {
-        return ValidateSpellInfo({ SPELL_TWILIGHT_TORMENT_PROC, SPELL_TWILIGHT_TORMENT_ACO_PROC });
-    }
-
-    void RemoveTormentSelfBonus()
-    {
-        Unit* target = GetHitUnit();
-        if (!target)
-            return;
-
-        float factor = 1.0f;
-        if (AuraEffect const* aurEff = target->GetAuraEffect(SPELL_TWILIGHT_TORMENT_PROC, EFFECT_0))
-            AddPct(factor, aurEff->GetAmount());
-        if (AuraEffect const* aurEff = target->GetAuraEffect(SPELL_TWILIGHT_TORMENT_ACO_PROC, EFFECT_0))
-            AddPct(factor, aurEff->GetAmount());
-
-        if (factor > 1.0f)
-            SetHitDamage(int32(GetHitDamage() / factor));
-    }
-
-    void Register() override
-    {
-        OnHit += SpellHitFn(EG_spell_twilight_torment_damage::RemoveTormentSelfBonus);
-    }
-};
-
-// 57948 - Twilight Torment (Vesperon carrier)  -> triggered debuff 57935 (normal world)
-// 58853 - Twilight Torment (Acolyte carrier)   -> triggered debuff 58835 (twilight realm)
-class EG_spell_twilight_torment_carrier : public SpellScript
-{
-    PrepareSpellScript(EG_spell_twilight_torment_carrier);
-
-    void SelectAllPlayers(std::list<WorldObject*>& targets)
-    {
-        Unit* caster = GetCaster();
-        if (!caster)
-            return;
-
-        float radius = GetSpellInfo()->GetEffect(EFFECT_0).CalcRadius(caster);
-        targets.clear();
-
-        std::list<Player*> players;
-        Trinity::AnyPlayerInPositionRangeCheck check(caster, radius);
-        Trinity::PlayerListSearcher<Trinity::AnyPlayerInPositionRangeCheck> searcher(PHASEMASK_ANYWHERE, players, check);
-        Cell::VisitWorldObjects(caster, searcher, radius);
-
-        for (Player* player : players)
-            if (!player->IsGameMaster())
-                targets.push_back(player);
-    }
-
-    void Register() override
-    {
-        OnObjectAreaTargetSelect += SpellObjectAreaTargetSelectFn(EG_spell_twilight_torment_carrier::SelectAllPlayers, EFFECT_0, TARGET_UNIT_SRC_AREA_ENEMY);
-    }
-};
-
-class EG_spell_twilight_torment_phase : public AuraScript
-{
-    PrepareAuraScript(EG_spell_twilight_torment_phase);
-
-    bool Validate(SpellInfo const* /*spellInfo*/) override
-    {
-        return ValidateSpellInfo({ SPELL_TWILIGHT_TORMENT_PROC, SPELL_TWILIGHT_TORMENT_ACO_PROC });
-    }
-
-    void CalcPeriodic(AuraEffect const* /*aurEff*/, bool& isPeriodic, int32& amplitude)
-    {
-        isPeriodic = true;
-        amplitude = 500;
-    }
-
-    void PeriodicTick(AuraEffect const* /*aurEff*/)
-    {
-        Unit* owner = GetTarget();
-        bool isTwilightCarrier = (GetId() == SPELL_TWILIGHT_TORMENT_ACO);
-        uint32 triggered = isTwilightCarrier ? SPELL_TWILIGHT_TORMENT_ACO_PROC : SPELL_TWILIGHT_TORMENT_PROC;
-
-        if (owner->InSamePhase(PHASEMASK_TWILIGHT_REALM) == isTwilightCarrier)
-        {
-            if (!owner->HasAura(triggered))
-                if (Unit* caster = GetCaster())
-                    caster->AddAura(triggered, owner);
-        }
-        else
-            owner->RemoveAurasDueToSpell(triggered);
-    }
-
-    void Register() override
-    {
-        DoEffectCalcPeriodic += AuraEffectCalcPeriodicFn(EG_spell_twilight_torment_phase::CalcPeriodic, EFFECT_0, SPELL_AURA_DUMMY);
-        OnEffectPeriodic += AuraEffectPeriodicFn(EG_spell_twilight_torment_phase::PeriodicTick, EFFECT_0, SPELL_AURA_DUMMY);
-    }
-};
-
-// 57935 - Twilight Torment debuff (shadow / normal world)
-// 58835 - Twilight Torment debuff (fire+shadow / twilight realm)
-class EG_spell_twilight_torment_trigger : public AuraScript
-{
-    PrepareAuraScript(EG_spell_twilight_torment_trigger);
-
-    void CalcPeriodic(AuraEffect const* /*aurEff*/, bool& isPeriodic, int32& amplitude)
-    {
-        isPeriodic = true;
-        amplitude = 500;
-    }
-
-    void EnforcePhase(AuraEffect const* /*aurEff*/)
-    {
-        bool isTwilightDebuff = (GetId() == SPELL_TWILIGHT_TORMENT_ACO_PROC);
-        if (GetTarget()->InSamePhase(PHASEMASK_TWILIGHT_REALM) != isTwilightDebuff)
-            Remove();
-    }
-
-    void Register() override
-    {
-        DoEffectCalcPeriodic += AuraEffectCalcPeriodicFn(EG_spell_twilight_torment_trigger::CalcPeriodic, EFFECT_0, SPELL_AURA_MOD_DAMAGE_PERCENT_TAKEN);
-        OnEffectPeriodic += AuraEffectPeriodicFn(EG_spell_twilight_torment_trigger::EnforcePhase, EFFECT_0, SPELL_AURA_MOD_DAMAGE_PERCENT_TAKEN);
     }
 };
 
@@ -1811,14 +1648,9 @@ void AddSC_EG_gen_spell_scripts()
     RegisterSpellScript(EG_spell_charm_drakuru_servant);
     RegisterSpellScript(EG_spell_prayer_beads);
     RegisterSpellScript(EG_spell_fiery_lance);
-    RegisterSpellScript(EG_spell_lava_strike);
     RegisterSpellScript(EG_spell_naxx_bigglesworth_curse);
     RegisterSpellScript(EG_spell_deploy_salvage_saws);
     RegisterSpellScript(EG_spell_displacement_device);
-    RegisterSpellScript(EG_spell_twilight_torment_damage);
-    RegisterSpellScript(EG_spell_twilight_torment_carrier);
-    RegisterSpellScript(EG_spell_twilight_torment_phase);
-    RegisterSpellScript(EG_spell_twilight_torment_trigger);
     RegisterSpellScript(EG_spell_energy_sap);
     RegisterSpellScript(EG_spell_freya_summon_healthy_spore);
     RegisterSpellScript(EG_spell_arachnopod_damaged);
