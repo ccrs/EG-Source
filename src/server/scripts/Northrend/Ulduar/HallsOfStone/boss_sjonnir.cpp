@@ -17,8 +17,10 @@
 
 #include "halls_of_stone.h"
 #include "InstanceScript.h"
+#include "Map.h"
 #include "MotionMaster.h"
 #include "ObjectAccessor.h"
+#include "Player.h"
 #include "ScriptedCreature.h"
 #include "ScriptMgr.h"
 #include "SpellInfo.h"
@@ -72,7 +74,8 @@ enum SjonnirEvents
     EVENT_STATIC_CHARGE,
     EVENT_LIGHTNING_RING_1,
     EVENT_LIGHTNING_RING_2,
-    EVENT_FRENZY
+    EVENT_FRENZY,
+    EVENT_CHECK_WIPE
 };
 
 enum SjonnirCreatures
@@ -116,6 +119,7 @@ struct boss_sjonnir : public BossAI
         events.ScheduleEvent(EVENT_LIGHTNING_RING_1, 30s);
         /// @todo: Schedule both in combat and out of combat
         events.ScheduleEvent(EVENT_LIGHTNING_SHIELD, 5s, 15s);
+        events.ScheduleEvent(EVENT_CHECK_WIPE, 5s);
     }
 
     void JustSummoned(Creature* summoned) override
@@ -241,6 +245,26 @@ struct boss_sjonnir : public BossAI
                     Talk(EMOTE_FRENZY);
                     DoCastSelf(SPELL_FRENZY);
                     break;
+                case EVENT_CHECK_WIPE:
+                {
+                    bool wiped = true;
+                    for (MapReference const& ref : me->GetMap()->GetPlayers())
+                        if (Player* player = ref.GetSource())
+                            if (!player->IsGameMaster() && player->IsAlive() && IsInBoundary(player))
+                            {
+                                wiped = false;
+                                break;
+                            }
+
+                    if (wiped)
+                    {
+                        EnterEvadeMode(EVADE_REASON_NO_HOSTILES);
+                        return;
+                    }
+
+                    events.Repeat(5s);
+                    break;
+                }
                 default:
                     break;
             }
