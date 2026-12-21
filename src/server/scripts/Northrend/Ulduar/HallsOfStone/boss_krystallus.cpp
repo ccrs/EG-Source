@@ -20,7 +20,6 @@
 #include "ScriptedCreature.h"
 #include "ScriptMgr.h"
 #include "SpellInfo.h"
-#include "SpellMgr.h"
 #include "SpellScript.h"
 
 enum KrystallusTexts
@@ -68,12 +67,6 @@ struct boss_krystallus : public BossAI
             events.ScheduleEvent(EVENT_GROUND_SPIKE, 9s, 14s);
     }
 
-    void OnSpellCast(SpellInfo const* spell) override
-    {
-        if (spell->Id == sSpellMgr->GetSpellIdForDifficulty(SPELL_GROUND_SLAM, me))
-            events.ScheduleEvent(EVENT_SHATTER, 12s);
-    }
-
     void KilledUnit(Unit* victim) override
     {
         if (victim->GetTypeId() == TYPEID_PLAYER)
@@ -112,6 +105,7 @@ struct boss_krystallus : public BossAI
                     break;
                 case EVENT_GROUND_SLAM:
                     DoCastSelf(SPELL_GROUND_SLAM);
+                    events.ScheduleEvent(EVENT_SHATTER, 12s);
                     events.Repeat(28s, 31s);
                     break;
                 case EVENT_STOMP:
