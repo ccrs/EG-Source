@@ -16,6 +16,7 @@
  */
 
 #include "halls_of_stone.h"
+#include "AreaBoundary.h"
 #include "Creature.h"
 #include "GameObject.h"
 #include "InstanceScript.h"
@@ -54,6 +55,11 @@ ObjectData const gameObjectData[] =
     { 0,                        0                           } // END
 };
 
+BossBoundaryData const boundaries =
+{
+    { DATA_SJONNIR_THE_IRONSHAPER, new RectangleBoundary(1206.56f, 1341.4185f, 579.9434f, 753.9599f) }
+};
+
 class instance_halls_of_stone : public InstanceMapScript
 {
     public:
@@ -65,6 +71,7 @@ class instance_halls_of_stone : public InstanceMapScript
             {
                 SetHeaders(DataHeader);
                 SetBossNumber(EncounterCount);
+                LoadBossBoundaries(boundaries);
                 LoadObjectData(creatureData, gameObjectData);
                 LoadDoorData(doorData);
             }
