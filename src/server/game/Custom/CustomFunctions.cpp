@@ -30,6 +30,7 @@
 #include "Object.h"
 #include "ObjectAccessor.h"
 #include "ObjectGuid.h"
+#include "ObjectMgr.h"
 #include "Optional.h"
 #include "OutdoorPvPMgr.h"
 #include "Pet.h"

@@ -13,10 +13,10 @@ class WorldObject;
 
 namespace EG
 {
-
     TC_GAME_API void ConvertTradeItems(Item* items[], TradeData* trade, Player const* receiver);
     TC_GAME_API uint32 GetFactionItemId(uint32 itemId, Player const* player);
     TC_GAME_API void RestoreTradeItems(Item* items[], TradeData const* trade);
+
     constexpr std::chrono::year HolidayPackedDateMaxYear{ 2031 };
 
     enum class HolidayRuleType : uint8
