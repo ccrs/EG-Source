@@ -199,14 +199,14 @@ float ShieldOrbLocations[4][2]=
     {12, 3.14f*3.8f}          // Third one spawns (?)
 };
 
-struct Speech
+struct SunwellPlateauKiljaedenSpeech
 {
     int32 textid;
     uint32 creature, timer;
 };
 
 // Timers
-static Speech Speeches[]=
+static SunwellPlateauKiljaedenSpeech Speeches[]=
 {
     //Kil Phase 1 -> Phase 2
     {SAY_KJ_EMERGE,             DATA_KILJAEDEN,     0},

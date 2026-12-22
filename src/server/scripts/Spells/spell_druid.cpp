@@ -1830,10 +1830,10 @@ class spell_dru_t10_restoration_4p_bonus_dummy : public AuraScript
     }
 };
 
-class RaidCheck
+class DruidRaidCheck
 {
 public:
-    explicit RaidCheck(Unit const* caster) : _caster(caster)
+    explicit DruidRaidCheck(Unit const* caster) : _caster(caster)
     {}
 
     bool operator()(WorldObject* obj) const
@@ -1862,7 +1862,7 @@ class spell_dru_wild_growth : public SpellScript
 
     void FilterTargets(std::list<WorldObject*>& targets)
     {
-        targets.remove_if(RaidCheck(GetCaster()));
+        targets.remove_if(DruidRaidCheck(GetCaster()));
 
         uint32 const maxTargets = uint32(GetEffectInfo(EFFECT_2).CalcValue(GetCaster()));
 
