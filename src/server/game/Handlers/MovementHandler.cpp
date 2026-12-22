@@ -900,8 +900,8 @@ void WorldSession::HandleMoveSetCanTransitionBetweenSwimAndFlyAck(WorldPackets::
     setCanTransitionBetweenSwimAndFlyAck.Ack.Status.time = AdjustClientMovementTime(setCanTransitionBetweenSwimAndFlyAck.Ack.Status.time);
 
     WorldPackets::Movement::MoveUpdate moveUpdate(MSG_MOVE_UPDATE_CAN_TRANSITION_BETWEEN_SWIM_AND_FLY);
-    moveUpdate.Status = &setCanTransitionBetweenSwimAndFlyAck.Ack.Status;
-    mover->SendMessageToSet(setCanTransitionBetweenSwimAndFlyAck.Write(), false);
+    moveUpdate.Status = &mover->m_movementInfo; // EG
+    mover->SendMessageToSet(moveUpdate.Write(), false); // EG
 }
 
 void WorldSession::HandleMoveGravityDisableAck(WorldPacket& recvData)
