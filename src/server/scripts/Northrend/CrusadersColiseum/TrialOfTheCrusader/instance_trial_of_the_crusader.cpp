@@ -256,15 +256,15 @@ static std::array<Position, 10> const HordeStandPositions =
     }
 };
 
-static Position const ColiseumCenterPosition(563.26f, 139.6f);
+static Position const ColiseumBoundaryCenterPosition(563.26f, 139.6f);
 static Position const AnubarakCavernCenterPosition(746.0f, 135.0f);
 
 static BossBoundaryData const TrialOfTheCrusaderBoundaries =
 {
-    { DATA_NORTHREND_BEASTS, new CircleBoundary(ColiseumCenterPosition, 75.0) },
-    { DATA_JARAXXUS, new CircleBoundary(ColiseumCenterPosition, 75.0) },
-    { DATA_FACTION_CRUSADERS, new CircleBoundary(ColiseumCenterPosition, 75.0) },
-    { DATA_TWIN_VALKIRIES, new CircleBoundary(ColiseumCenterPosition, 75.0) },
+    { DATA_NORTHREND_BEASTS, new CircleBoundary(ColiseumBoundaryCenterPosition, 75.0) },
+    { DATA_JARAXXUS, new CircleBoundary(ColiseumBoundaryCenterPosition, 75.0) },
+    { DATA_FACTION_CRUSADERS, new CircleBoundary(ColiseumBoundaryCenterPosition, 75.0) },
+    { DATA_TWIN_VALKIRIES, new CircleBoundary(ColiseumBoundaryCenterPosition, 75.0) },
     { DATA_ANUBARAK, new EllipseBoundary(AnubarakCavernCenterPosition, 100.0, 75.0) }
 };
 

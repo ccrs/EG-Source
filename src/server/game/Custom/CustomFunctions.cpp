@@ -97,6 +97,19 @@ namespace
 {
     bool BoostedDayActive = false;
     std::set<uint32> RealmFirstRetiredOrigins;
+
+    constexpr std::array<uint32, 9> AccountSharedScriptedMountIds =
+    {
+        58983, // spell_big_blizzard_bear
+        71342, // spell_big_love_rocket
+        74856, // spell_blazing_hippogryph
+        75614, // spell_celestial_steed
+        48025, // spell_headless_horseman_mount
+        72286, // spell_invincible
+        47977, // spell_magic_broom
+        54729, // spell_winged_steed_of_the_ebon_blade
+        75973, // spell_x53_touring_rocket
+    };
 }
 
 void EG::SendHardcoreDeathMessage(Player const* player)
@@ -865,20 +878,6 @@ void Player::_LoadAccountSharedSpells(PreparedQueryResult result)
         bool searchForRiding = HasCustomFlag(CustomFlagsIndex::CUSTOM_ACCOUNT_RIDING, CustomFlags::CUSTOM_FLAG_ACCOUNT_RIDING_ACTIVE);
         bool searchForPets = HasCustomFlag(CustomFlagsIndex::CUSTOM_ACCOUNT_PET, CustomFlags::CUSTOM_FLAG_ACCOUNT_PET_ACTIVE);
 
-        // Scripted mounts (spell_gen_mount): use script effects instead of SPELL_AURA_MOUNTED directly
-        static constexpr uint32 scriptedMountIds[] =
-        {
-            58983, // spell_big_blizzard_bear
-            71342, // spell_big_love_rocket
-            74856, // spell_blazing_hippogryph
-            75614, // spell_celestial_steed
-            48025, // spell_headless_horseman_mount
-            72286, // spell_invincible
-            47977, // spell_magic_broom
-            54729, // spell_winged_steed_of_the_ebon_blade
-            75973, // spell_x53_touring_rocket
-        };
-
         for (std::unordered_multimap<uint32/*team*/, uint32/*spellId*/>::value_type const& currentValue : spellIdsByTeam)
         {
             uint32 team = currentValue.first;
@@ -896,7 +895,7 @@ void Player::_LoadAccountSharedSpells(PreparedQueryResult result)
                 continue;
             }
             if (searchForMounts
-                && std::find(std::begin(scriptedMountIds), std::end(scriptedMountIds), relatedInfo->Id) != std::end(scriptedMountIds)
+                && std::find(std::begin(AccountSharedScriptedMountIds), std::end(AccountSharedScriptedMountIds), relatedInfo->Id) != std::end(AccountSharedScriptedMountIds)
             )
             {
                 LearnSpell(relatedInfo->Id, false);
@@ -1108,19 +1107,6 @@ void Player::ActivateHardcore()
     stmt->setUInt32(0, GetSession()->GetAccountId());
     stmt->setUInt32(1, GetGUID().GetCounter());
 
-    static constexpr uint32 scriptedMountIds[] =
-    {
-        58983, // spell_big_blizzard_bear
-        71342, // spell_big_love_rocket
-        74856, // spell_blazing_hippogryph
-        75614, // spell_celestial_steed
-        48025, // spell_headless_horseman_mount
-        72286, // spell_invincible
-        47977, // spell_magic_broom
-        54729, // spell_winged_steed_of_the_ebon_blade
-        75973, // spell_x53_touring_rocket
-    };
-
     static constexpr uint32 ridingSpellIds[] =
     {
         33388, // Apprentice Riding (Apprentice)
@@ -1143,7 +1129,7 @@ void Player::ActivateHardcore()
                 continue;
 
             bool isAccountShared = (relatedInfo->GetEffect(SpellEffIndex::EFFECT_0).Effect == SPELL_EFFECT_APPLY_AURA && relatedInfo->GetEffect(SpellEffIndex::EFFECT_0).ApplyAuraName == SPELL_AURA_MOUNTED)
-                || std::find(std::begin(scriptedMountIds), std::end(scriptedMountIds), spellId) != std::end(scriptedMountIds)
+                || std::find(std::begin(AccountSharedScriptedMountIds), std::end(AccountSharedScriptedMountIds), spellId) != std::end(AccountSharedScriptedMountIds)
                 || (relatedInfo->IsAbilityOfSkillType(SkillType::SKILL_COMPANIONS) && relatedInfo->GetEffect(SpellEffIndex::EFFECT_0).Effect == SPELL_EFFECT_SUMMON)
                 || std::find(std::begin(ridingSpellIds), std::end(ridingSpellIds), spellId) != std::end(ridingSpellIds);
 

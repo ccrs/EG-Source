@@ -56,10 +56,10 @@ struct RAFRewardRow
     std::string Body;
 };
 
-class EG_Anticheat : public WorldScript
+class EG_AnticheatWorldScript : public WorldScript
 {
     public:
-        EG_Anticheat() : WorldScript("EG_Anticheat") { }
+        EG_AnticheatWorldScript() : WorldScript("EG_AnticheatWorldScript") { }
 
         void OnStartup() override
         {
@@ -331,7 +331,7 @@ class EG_RAFRewardDispatcher : public WorldScript
 
 void AddSC_EG_world_scripts()
 {
-    new EG_Anticheat();
+    new EG_AnticheatWorldScript();
     new EG_RealmStatus();
     new EG_CrossRealmChat();
     new EG_Transmogrification();
