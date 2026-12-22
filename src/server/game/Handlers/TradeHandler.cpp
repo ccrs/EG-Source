@@ -662,7 +662,7 @@ void WorldSession::HandleInitiateTradeOpcode(WorldPackets::Trade::InitiateTrade&
         || (pOther->HasCustomFlag(CustomFlagsIndex::CUSTOM_HARDCORE, CustomFlags::CUSTOM_FLAG_HARDCORE_ACTIVE) && pOther->GetLevel() < maxLevel && !_player->HasCustomFlag(CustomFlagsIndex::CUSTOM_HARDCORE, CustomFlags::CUSTOM_FLAG_HARDCORE_ACTIVE) && !_player->IsGameMaster()))
     {
         SendNotification("Hardcore characters cannot trade with non-hardcore characters until level %u.", maxLevel);
-        info.Status = TRADE_STATUS_CLOSE_WINDOW;
+        info.Status = TRADE_STATUS_FAILED;
         SendTradeStatus(info);
         return;
     }
