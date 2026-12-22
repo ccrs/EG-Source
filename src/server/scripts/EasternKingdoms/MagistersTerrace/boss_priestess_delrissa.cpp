@@ -29,12 +29,12 @@ EndScriptData */
 #include "ScriptedCreature.h"
 #include "TemporarySummon.h"
 
-struct Speech
+struct MagistersTerraceDelrissaSpeech
 {
     int32 id;
 };
 
-static Speech LackeyDeath[]=
+static MagistersTerraceDelrissaSpeech LackeyDeath[]=
 {
     {1},
     {2},
@@ -42,7 +42,7 @@ static Speech LackeyDeath[]=
     {4},
 };
 
-static Speech PlayerDeath[]=
+static MagistersTerraceDelrissaSpeech PlayerDeath[]=
 {
     {5},
     {6},

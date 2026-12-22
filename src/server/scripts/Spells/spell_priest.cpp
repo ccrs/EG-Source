@@ -130,10 +130,10 @@ class PowerCheck
         Powers const _power;
 };
 
-class RaidCheck
+class PriestRaidCheck
 {
     public:
-        explicit RaidCheck(Unit const* caster) : _caster(caster) { }
+        explicit PriestRaidCheck(Unit const* caster) : _caster(caster) { }
 
         bool operator()(WorldObject* obj) const
         {
@@ -278,7 +278,7 @@ class spell_pri_circle_of_healing : public SpellScript
 
     void FilterTargets(std::list<WorldObject*>& targets)
     {
-        targets.remove_if(RaidCheck(GetCaster()));
+        targets.remove_if(PriestRaidCheck(GetCaster()));
 
         uint32 const maxTargets = GetCaster()->HasAura(SPELL_PRIEST_GLYPH_OF_CIRCLE_OF_HEALING) ? 6 : 5; // Glyph of Circle of Healing
 
@@ -373,7 +373,7 @@ class spell_pri_divine_hymn : public SpellScript
 
     void FilterTargets(std::list<WorldObject*>& targets)
     {
-        targets.remove_if(RaidCheck(GetCaster()));
+        targets.remove_if(PriestRaidCheck(GetCaster()));
 
         uint32 const maxTargets = 3;
 
@@ -536,7 +536,7 @@ class spell_pri_hymn_of_hope : public SpellScript
     void FilterTargets(std::list<WorldObject*>& targets)
     {
         targets.remove_if(PowerCheck(POWER_MANA));
-        targets.remove_if(RaidCheck(GetCaster()));
+        targets.remove_if(PriestRaidCheck(GetCaster()));
 
         uint32 const maxTargets = 3;
 

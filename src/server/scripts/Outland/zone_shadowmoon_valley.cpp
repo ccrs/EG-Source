@@ -706,13 +706,13 @@ static Position SpawnLocation[]=
     {-4627.1240f, 1378.8752f, 139.9f, 2.544f} //Torloth The Magnificent
 };
 
-struct WaveData
+struct ShadowmoonValleyWaveData
 {
     uint8 SpawnCount, UsedSpawnPoint;
     uint32 CreatureId, SpawnTimer, YellTimer;
 };
 
-static WaveData WavesInfo[]=
+static ShadowmoonValleyWaveData WavesInfo[]=
 {
     {9, 0, 22075, 10000, 7000},   //Illidari Soldier
     {2, 9, 22074, 10000, 7000},   //Illidari Mind Breaker
@@ -720,12 +720,12 @@ static WaveData WavesInfo[]=
     {1, 15, 22076, 10000, 7000}   //Torloth The Magnificent
 };
 
-struct SpawnSpells
+struct ShadowmoonValleySpawnSpells
 {
  uint32 Timer1, Timer2, SpellId;
 };
 
-static SpawnSpells SpawnCast[]=
+static ShadowmoonValleySpawnSpells SpawnCast[]=
 {
     {10000, 15000, 35871},  // Illidari Soldier Cast - Spellbreaker
     {10000, 10000, 38985},  // Illidari Mind Breake Cast - Focused Bursts

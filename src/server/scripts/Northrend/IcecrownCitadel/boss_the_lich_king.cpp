@@ -2224,10 +2224,10 @@ class spell_the_lich_king_raging_spirit : public SpellScript
     }
 };
 
-class ExactDistanceCheck
+class IcecrownCitadelLichKingExactDistanceCheck
 {
     public:
-        ExactDistanceCheck(Unit* source, float dist) : _source(source), _dist(dist) { }
+        IcecrownCitadelLichKingExactDistanceCheck(Unit* source, float dist) : _source(source), _dist(dist) { }
 
         bool operator()(WorldObject* unit)
         {
@@ -2246,7 +2246,7 @@ class spell_the_lich_king_defile : public SpellScript
 
     void CorrectRange(std::list<WorldObject*>& targets)
     {
-        targets.remove_if(ExactDistanceCheck(GetCaster(), 10.0f * GetCaster()->GetObjectScale()));
+        targets.remove_if(IcecrownCitadelLichKingExactDistanceCheck(GetCaster(), 10.0f * GetCaster()->GetObjectScale()));
         targets.remove_if(Trinity::UnitAuraCheck(true, SPELL_HARVEST_SOUL_VALKYR));
     }
 

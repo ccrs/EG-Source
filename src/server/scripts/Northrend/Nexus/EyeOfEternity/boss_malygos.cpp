@@ -1679,10 +1679,10 @@ class spell_malygos_vortex_visual : public AuraScript
     }
 };
 
-class ExactDistanceCheck
+class EyeOfEternityMalygosExactDistanceCheck
 {
     public:
-        ExactDistanceCheck(Unit* source, float dist) : _source(source), _dist(dist) { }
+        EyeOfEternityMalygosExactDistanceCheck(Unit* source, float dist) : _source(source), _dist(dist) { }
 
         bool operator()(WorldObject* unit)
         {
@@ -1707,7 +1707,7 @@ class spell_arcane_overload : public SpellScript
     void ResizeEffectRadiusTargetChecker(std::list<WorldObject*>& targets)
     {
         Creature* arcaneOverload = GetCaster()->ToCreature();
-        targets.remove_if(ExactDistanceCheck(arcaneOverload,
+        targets.remove_if(EyeOfEternityMalygosExactDistanceCheck(arcaneOverload,
             GetEffectInfo(EFFECT_0).CalcRadius(arcaneOverload) * arcaneOverload->GetObjectScale()));
     }
 

@@ -260,7 +260,7 @@ Position const SpawnLocation[] =
     {-8082.0f, 1527.0f, 2.61f, 3.141592f}, //Anubisath Conqueror
 };
 
-struct WaveData
+struct SilithusWaveData
 {
     uint8 SpawnCount;
     uint8 UsedSpawnPoint;
@@ -271,7 +271,7 @@ struct WaveData
     int32 WaveTextId;
 };
 
-static WaveData WavesInfo[5] =
+static SilithusWaveData WavesInfo[5] =
 {
     {30,  0, 15423, 0, 0, 24s, 0},    // Kaldorei Soldier
     { 3, 35, 15424, 0, 0, 24s, 0},    // Anubisath Conqueror
@@ -281,12 +281,12 @@ static WaveData WavesInfo[5] =
 
 };
 
-struct SpawnSpells
+struct SilithusSpawnSpells
 {
     uint32 Timer1, Timer2, SpellId;
 };
 
-static SpawnSpells SpawnCast[4] =
+static SilithusSpawnSpells SpawnCast[4] =
 {
     {100000, 2000, 33652},   // Stoned
     {38500, 300000, 28528},  // Poison Cloud
