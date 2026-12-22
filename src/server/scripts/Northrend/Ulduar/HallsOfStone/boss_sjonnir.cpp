@@ -17,10 +17,8 @@
 
 #include "halls_of_stone.h"
 #include "InstanceScript.h"
-#include "Map.h"
 #include "MotionMaster.h"
 #include "ObjectAccessor.h"
-#include "Player.h"
 #include "ScriptedCreature.h"
 #include "ScriptMgr.h"
 #include "SpellInfo.h"
@@ -74,8 +72,7 @@ enum SjonnirEvents
     EVENT_STATIC_CHARGE,
     EVENT_LIGHTNING_RING_1,
     EVENT_LIGHTNING_RING_2,
-    EVENT_FRENZY,
-    EVENT_CHECK_WIPE
+    EVENT_FRENZY
 };
 
 enum SjonnirCreatures
@@ -119,7 +116,6 @@ struct boss_sjonnir : public BossAI
         events.ScheduleEvent(EVENT_LIGHTNING_RING_1, 30s);
         /// @todo: Schedule both in combat and out of combat
         events.ScheduleEvent(EVENT_LIGHTNING_SHIELD, 5s, 15s);
-        events.ScheduleEvent(EVENT_CHECK_WIPE, 5s);
     }
 
     void JustSummoned(Creature* summoned) override
@@ -146,6 +142,8 @@ struct boss_sjonnir : public BossAI
             _summonsTroggs = true;
             me->RemoveAurasDueToSpell(SPELL_SUMMON_IRON_DWARF_PERIODIC);
             DoCastSelf(SPELL_SUMMON_IRON_TROGG_PERIODIC, true);
+            if (Creature* brann = instance->GetCreature(DATA_BRANN_SJONNIR))
+                brann->AI()->DoAction(ACTION_SJONNIR_IRON_TROGGS);
         }
 
         if (me->HealthBelowPctDamaged(50, damage) && !_summonsOozes)
@@ -153,6 +151,8 @@ struct boss_sjonnir : public BossAI
             _summonsOozes = true;
             me->RemoveAurasDueToSpell(sSpellMgr->GetSpellIdForDifficulty(SPELL_SUMMON_IRON_TROGG_PERIODIC, me));
             DoCastSelf(SPELL_SUMMON_MALFORMED_OOZE_PERIODIC, true);
+            if (Creature* brann = instance->GetCreature(DATA_BRANN_SJONNIR))
+                brann->AI()->DoAction(ACTION_SJONNIR_MALFORMED_OOZES);
         }
 
         if (me->HealthBelowPctDamaged(25, damage) && !_summonsDwarfs)
@@ -160,6 +160,8 @@ struct boss_sjonnir : public BossAI
             _summonsDwarfs = true;
             me->RemoveAurasDueToSpell(sSpellMgr->GetSpellIdForDifficulty(SPELL_SUMMON_MALFORMED_OOZE_PERIODIC, me));
             DoCastSelf(SPELL_SUMMON_EARTHEN_DWARF_PERIODIC, true);
+            if (Creature* brann = instance->GetCreature(DATA_BRANN_SJONNIR))
+                brann->AI()->DoAction(ACTION_SJONNIR_EARTHEN_DWARVES);
         }
 
         if (me->HealthBelowPctDamaged(20, damage) && !_frenzied)
@@ -175,7 +177,6 @@ struct boss_sjonnir : public BossAI
     void EnterEvadeMode(EvadeReason /*why*/) override
     {
         summons.DespawnAll();
-        /// @todo: Despawn Brann too but respawn his pre-fight version (https://www.youtube.com/watch?v=hxAxbjGfuDw)
         _DespawnAtEvade();
     }
 
@@ -245,26 +246,6 @@ struct boss_sjonnir : public BossAI
                     Talk(EMOTE_FRENZY);
                     DoCastSelf(SPELL_FRENZY);
                     break;
-                case EVENT_CHECK_WIPE:
-                {
-                    bool wiped = true;
-                    for (MapReference const& ref : me->GetMap()->GetPlayers())
-                        if (Player* player = ref.GetSource())
-                            if (!player->IsGameMaster() && player->IsAlive() && IsInBoundary(player))
-                            {
-                                wiped = false;
-                                break;
-                            }
-
-                    if (wiped)
-                    {
-                        EnterEvadeMode(EVADE_REASON_NO_HOSTILES);
-                        return;
-                    }
-
-                    events.Repeat(5s);
-                    break;
-                }
                 default:
                     break;
             }

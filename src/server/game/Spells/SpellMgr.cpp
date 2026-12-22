@@ -5450,6 +5450,25 @@ void SpellMgr::LoadSpellInfoCorrections()
         spellInfo->RangeEntry = sSpellRangeStore.LookupEntry(13); // 50000yd
     });
 
+    // Summon Searing Gaze Target (Abedneum)
+    ApplySpellFix({ 51147 }, [](SpellInfo* spellInfo)
+    {
+        spellInfo->DurationEntry = sSpellDurationStore.LookupEntry(8); // 15 seconds
+    });
+
+    // Dark Matter (Marnak)
+    ApplySpellFix({ 51000 }, [](SpellInfo* spellInfo)
+    {
+        spellInfo->DurationEntry = sSpellDurationStore.LookupEntry(9); // 30 seconds
+    });
+
+    // Lightning Channel (Tribunal of the Ages)
+    // Overload (Tribunal of the Ages)
+    ApplySpellFix({ 50626, 50639, 50640, 50627, 50645, 50646 }, [](SpellInfo* spellInfo)
+    {
+        spellInfo->RangeEntry = sSpellRangeStore.LookupEntry(37); // 50yd
+    });
+
     for (uint32 i = 0; i < GetSpellInfoStoreSize(); ++i)
     {
         SpellInfo* spellInfo = mSpellInfoMap[i];

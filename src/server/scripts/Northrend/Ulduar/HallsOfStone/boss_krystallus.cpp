@@ -38,7 +38,7 @@ enum KrystallusSpells
     SPELL_SHATTER            = 50810,
     SPELL_SHATTER_EFFECT     = 50811,
     SPELL_STONED             = 50812,
-    SPELL_STOMP              = 48131
+    SPELL_STOMP              = 50868
 };
 
 enum KrystallusEvents
@@ -105,7 +105,7 @@ struct boss_krystallus : public BossAI
                     break;
                 case EVENT_GROUND_SLAM:
                     DoCastSelf(SPELL_GROUND_SLAM);
-                    events.ScheduleEvent(EVENT_SHATTER, 12s);
+                    events.ScheduleEvent(EVENT_SHATTER, 8s);
                     events.Repeat(28s, 31s);
                     break;
                 case EVENT_STOMP:
