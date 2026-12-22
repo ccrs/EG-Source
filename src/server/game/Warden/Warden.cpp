@@ -154,7 +154,7 @@ bool Warden::IsValidCheckSum(uint32 checksum, uint8 const* data, const uint16 le
     }
 }
 
-union keyData
+union WardenKeyData // EG
 {
     std::array<uint8, 20> bytes;
     std::array<uint32, 5> ints;
@@ -162,7 +162,7 @@ union keyData
 
 uint32 Warden::BuildChecksum(uint8 const* data, uint32 length)
 {
-    keyData hash;
+    WardenKeyData hash; // EG
     hash.bytes = Trinity::Crypto::SHA1::GetDigestOf(data, size_t(length));
     uint32 checkSum = 0;
     for (uint8 i = 0; i < 5; ++i)

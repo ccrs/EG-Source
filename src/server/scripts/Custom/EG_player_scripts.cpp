@@ -433,10 +433,10 @@ class EG_Hardcore : public PlayerScript
         }
 };
 
-class EG_Anticheat : public PlayerScript
+class EG_AnticheatPlayerScript : public PlayerScript
 {
     public:
-        EG_Anticheat() : PlayerScript("EG_Anticheat") { }
+        EG_AnticheatPlayerScript() : PlayerScript("EG_AnticheatPlayerScript") { }
 
         void OnLogin(Player* player, bool /*firstLogin*/) override
         {
@@ -458,5 +458,5 @@ void AddSC_EG_player_scripts()
     new EG_LevelMilestones();
     new EG_Hardcore();
     if (sWorld->getBoolConfig(CONFIG_ANTICHEAT_ENABLE))
-        new EG_Anticheat();
+        new EG_AnticheatPlayerScript();
 }

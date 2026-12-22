@@ -946,10 +946,10 @@ class spell_putricide_ooze_channel : public SpellScript
     WorldObject* _target = nullptr;
 };
 
-class ExactDistanceCheck
+class IcecrownCitadelPutricideExactDistanceCheck
 {
     public:
-        ExactDistanceCheck(Unit* source, float dist) : _source(source), _dist(dist) { }
+        IcecrownCitadelPutricideExactDistanceCheck(Unit* source, float dist) : _source(source), _dist(dist) { }
 
         bool operator()(WorldObject* unit) const
         {
@@ -968,7 +968,7 @@ class spell_putricide_slime_puddle : public SpellScript
 
     void ScaleRange(std::list<WorldObject*>& targets)
     {
-        targets.remove_if(ExactDistanceCheck(GetCaster(), 2.5f * GetCaster()->GetObjectScale()));
+        targets.remove_if(IcecrownCitadelPutricideExactDistanceCheck(GetCaster(), 2.5f * GetCaster()->GetObjectScale()));
     }
 
     void Register() override

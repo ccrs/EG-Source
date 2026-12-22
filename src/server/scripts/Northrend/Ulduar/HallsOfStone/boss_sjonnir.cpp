@@ -142,6 +142,8 @@ struct boss_sjonnir : public BossAI
             _summonsTroggs = true;
             me->RemoveAurasDueToSpell(SPELL_SUMMON_IRON_DWARF_PERIODIC);
             DoCastSelf(SPELL_SUMMON_IRON_TROGG_PERIODIC, true);
+            if (Creature* brann = instance->GetCreature(DATA_BRANN_SJONNIR))
+                brann->AI()->DoAction(ACTION_SJONNIR_IRON_TROGGS);
         }
 
         if (me->HealthBelowPctDamaged(50, damage) && !_summonsOozes)
@@ -149,6 +151,8 @@ struct boss_sjonnir : public BossAI
             _summonsOozes = true;
             me->RemoveAurasDueToSpell(sSpellMgr->GetSpellIdForDifficulty(SPELL_SUMMON_IRON_TROGG_PERIODIC, me));
             DoCastSelf(SPELL_SUMMON_MALFORMED_OOZE_PERIODIC, true);
+            if (Creature* brann = instance->GetCreature(DATA_BRANN_SJONNIR))
+                brann->AI()->DoAction(ACTION_SJONNIR_MALFORMED_OOZES);
         }
 
         if (me->HealthBelowPctDamaged(25, damage) && !_summonsDwarfs)
@@ -156,6 +160,8 @@ struct boss_sjonnir : public BossAI
             _summonsDwarfs = true;
             me->RemoveAurasDueToSpell(sSpellMgr->GetSpellIdForDifficulty(SPELL_SUMMON_MALFORMED_OOZE_PERIODIC, me));
             DoCastSelf(SPELL_SUMMON_EARTHEN_DWARF_PERIODIC, true);
+            if (Creature* brann = instance->GetCreature(DATA_BRANN_SJONNIR))
+                brann->AI()->DoAction(ACTION_SJONNIR_EARTHEN_DWARVES);
         }
 
         if (me->HealthBelowPctDamaged(20, damage) && !_frenzied)
@@ -171,7 +177,6 @@ struct boss_sjonnir : public BossAI
     void EnterEvadeMode(EvadeReason /*why*/) override
     {
         summons.DespawnAll();
-        /// @todo: Despawn Brann too but respawn his pre-fight version (https://www.youtube.com/watch?v=hxAxbjGfuDw)
         _DespawnAtEvade();
     }
 

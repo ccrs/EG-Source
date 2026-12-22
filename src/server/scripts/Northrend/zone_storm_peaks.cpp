@@ -204,6 +204,18 @@ struct npc_freed_protodrake : public VehicleAI
 
 static constexpr uint32 PATH_ESCORT_ICEFANG = 236818;
 
+enum IcefangMisc
+{
+    SPELL_ICEFANG_EJECT_ALL_PASSENGERS = 50630,
+
+    SPLINE_CHAIN_ICEFANG_RUN = 1,
+
+    POINT_ICEFANG_JUMP = 1,
+    POINT_ICEFANG_RUN
+};
+
+static Position const IcefangJumpPosition(7079.7f, -1966.68f, 769.305f);
+
 struct npc_icefang : public EscortAI
 {
     npc_icefang(Creature* creature) : EscortAI(creature)
@@ -222,10 +234,25 @@ struct npc_icefang : public EscortAI
             {
                 LoadPath(PATH_ESCORT_ICEFANG);
                 Start(false, who->GetGUID());
-                SetDespawnAtEnd(true);
+                SetDespawnAtEnd(false);
                 SetDespawnAtFar(true);
             }
         }
+    }
+
+    void WaypointPathEnded(uint32 /*nodeId*/, uint32 /*pathId*/) override
+    {
+        DoCastSelf(SPELL_ICEFANG_EJECT_ALL_PASSENGERS, true);
+        me->GetMotionMaster()->MoveJump(IcefangJumpPosition, 41.95f, 13.889242f, POINT_ICEFANG_JUMP);
+        me->DespawnOrUnsummon(5s);
+    }
+
+    void MovementInform(uint32 type, uint32 id) override
+    {
+        EscortAI::MovementInform(type, id);
+
+        if (type == EFFECT_MOTION_TYPE && id == POINT_ICEFANG_JUMP)
+            me->GetMotionMaster()->MoveAlongSplineChain(POINT_ICEFANG_RUN, SPLINE_CHAIN_ICEFANG_RUN, false);
     }
 
     void JustDied(Unit* /*killer*/) override { }

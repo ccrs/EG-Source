@@ -114,7 +114,7 @@ enum PawnBattleCreatures
 };
 
 // Delay (ms) before the next cinematic step, indexed by step; see npc_anachronos_the_ancient::RunStep.
-static uint32 const StepDelay[] =
+static uint32 const AnachronosCinematicStepDelay[] =
 {
     2000, 4000, 500, 500, 2000, 8000, 6000, 2000, 2500, 3000,
     4000, 4000, 1250, 250, 3000, 2000, 3000, 3000, 4000, 4000,
@@ -126,7 +126,7 @@ static uint32 const StepDelay[] =
 };
 
 // Spawn coordinates
-Position const SpawnLocation[] =
+static Position const PawnBattleSpawnLocation[] =
 {
     {-8085.0f, 1528.0f, 2.61f, 3.141592f}, // Kaldorei Infantry
     {-8080.0f, 1526.0f, 2.61f, 3.141592f}, // Kaldorei Infantry
@@ -208,7 +208,7 @@ enum KaldoreiInfantryModels
     MODEL_KALDOREI_INFANTRY_4
 };
 
-struct WaveData
+struct PawnBattleWaveData
 {
     uint8 SpawnCount;
     uint8 SpawnPointIndex;
@@ -216,7 +216,7 @@ struct WaveData
     Milliseconds NextWaveDelay;
 };
 
-static WaveData const WavesInfo[] =
+static PawnBattleWaveData const PawnBattleWavesInfo[] =
 {
     { 30, 0, NPC_KALDOREI_INFANTRY, 0ms },
     { 3, 35, NPC_ANUBISATH_CONQUEROR, 0ms },
@@ -577,7 +577,7 @@ private:
                 break;
         }
 
-        uint32 const delay = StepDelay[_step];
+        uint32 const delay = AnachronosCinematicStepDelay[_step];
         ++_step;
         if (delay)
             _scheduler.Schedule(Milliseconds(delay), [this](TaskContext /*context*/)
@@ -702,7 +702,7 @@ struct npc_qiraj_war_spawn : public ScriptedAI
         AcquireTargetIfNeeded();
 
         // The Qiraji adds petrify once the red drake (Caelestrasz) is no longer overhead.
-        if (!me->FindNearestCreature(NPC_CAELESTRASZ, CaelestraszPresenceRange))
+        if (!me->FindNearestCreature(NPC_CAELESTRASZ, 60.0f))
             DoCastSelf(SPELL_STONED);
 
         if (!UpdateVictim())
@@ -727,17 +727,14 @@ private:
 
         Unit* target = nullptr;
         if (IsQiraji())
-            target = me->FindNearestCreature(NPC_KALDOREI_INFANTRY, TargetSearchRange, true);
+            target = me->FindNearestCreature(NPC_KALDOREI_INFANTRY, 20.0f, true);
         else
-            target = me->FindNearestCreature(RAND(NPC_QIRAJI_TANK, NPC_ANUBISATH_CONQUEROR, NPC_QIRAJI_WASP), TargetSearchRange, true);
+            target = me->FindNearestCreature(RAND(NPC_QIRAJI_TANK, NPC_ANUBISATH_CONQUEROR, NPC_QIRAJI_WASP), 20.0f, true);
 
         _hasTarget = true;
         if (target)
             AttackStart(target);
     }
-
-    static constexpr float TargetSearchRange = 20.0f;
-    static constexpr float CaelestraszPresenceRange = 60.0f;
 
     TaskScheduler _scheduler;
     ObjectGuid _mobGUID;
@@ -811,12 +808,12 @@ struct npc_anachronos_quest_trigger : public ScriptedAI
 private:
     void SummonWave()
     {
-        WaveData const& wave = WavesInfo[_waveIndex];
+        PawnBattleWaveData const& wave = PawnBattleWavesInfo[_waveIndex];
 
         for (uint8 i = 0; i < wave.SpawnCount; ++i)
-            SummonBattleMob(wave.CreatureId, SpawnLocation[wave.SpawnPointIndex + i]);
+            SummonBattleMob(wave.CreatureId, PawnBattleSpawnLocation[wave.SpawnPointIndex + i]);
 
-        if (++_waveIndex < std::size(WavesInfo))
+        if (++_waveIndex < std::size(PawnBattleWavesInfo))
             _scheduler.Schedule(wave.NextWaveDelay, [this](TaskContext /*context*/)
             {
                 SummonWave();
@@ -838,11 +835,11 @@ private:
 
     Position const& RandomSpawnPointFor(uint32 entry) const
     {
-        for (WaveData const& wave : WavesInfo)
+        for (PawnBattleWaveData const& wave : PawnBattleWavesInfo)
             if (wave.CreatureId == entry)
-                return SpawnLocation[wave.SpawnPointIndex + urand(0, wave.SpawnCount - 1)];
+                return PawnBattleSpawnLocation[wave.SpawnPointIndex + urand(0, wave.SpawnCount - 1)];
 
-        return SpawnLocation[0];
+        return PawnBattleSpawnLocation[0];
     }
 
     void DespawnBattle()
