@@ -49,7 +49,8 @@ void WorldSession::HandleGrantLevel(WorldPackets::RaF::GrantLevel& grantLevel)
     {
         WorldPackets::RaF::ReferAFriendFailure failure;
         failure.Reason = error;
-        failure.Str = target->GetName();
+        if (error == ERR_REFER_A_FRIEND_NOT_IN_GROUP) // EG
+            failure.Str = target->GetName();
         SendPacket(failure.Write());
         return;
     }
