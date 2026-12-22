@@ -3184,15 +3184,17 @@ PlayerStart.AllReputation = 0
 #                     On a boosted day the realm additionally:
 #                      - awards honor at Honor.Boost.Rate (all sources that grant honor:
 #                        honorable kills, battleground bonus honor, quest honor)
-#                      - forces PvP flagging as if GameType was set to a PvP realm,
-#                        regardless of the configured GameType. This follows the zone
+#                      - when XP.Boost.ForcePvP is enabled, forces PvP flagging as if
+#                        GameType was set to a PvP realm, regardless of the configured
+#                        GameType. This follows the zone
 #                        FactionGroupMask, so it covers contested zones, enemy territory
 #                        AND every dungeon and raid instance (all of which share mask 0).
 #                        Own faction zones, own capitals and Dalaran (mask 6) are not
 #                        affected. Battlegrounds and arenas already force PvP on their
 #                        own and are unchanged.
 #
-#                     When the boosted day ends, PvP state is cleared for online and
+#                     When the boosted day ends and XP.Boost.ForcePvP is enabled, PvP
+#                     state is cleared for online and
 #                     offline characters alike: the PvP flag, the manual /pvp toggle and
 #                     the contested-PvP flag. A character stays flagged only where the
 #                     zone still forces it (battleground, enemy capital, PvP quest).
@@ -3209,6 +3211,16 @@ PlayerStart.AllReputation = 0
 #                     127 - (Always active)
 
 XP.Boost.Daymask = 0
+
+#
+#    XP.Boost.ForcePvP
+#        Description: Forces PvP flagging on the days enabled by XP.Boost.Daymask, as
+#                     described there. When disabled, boosted days keep the experience,
+#                     honor and reputation boosts and leave PvP flagging to GameType.
+#        Default:     1 - (Enabled)
+#                     0 - (Disabled)
+
+XP.Boost.ForcePvP = 1
 
 #
 #    XP.Boost.Rate

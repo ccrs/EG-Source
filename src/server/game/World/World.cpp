@@ -573,6 +573,7 @@ void World::LoadConfigSettings(bool reload)
     rate_values[RATE_XP_EXPLORE]  = sConfigMgr->GetFloatDefault("Rate.XP.Explore", 1.0f);
 
     m_int_configs[CONFIG_XP_BOOST_DAYMASK] = sConfigMgr->GetIntDefault("XP.Boost.Daymask", 0);
+    m_bool_configs[CONFIG_XP_BOOST_FORCE_PVP] = sConfigMgr->GetBoolDefault("XP.Boost.ForcePvP", true); // EG
     rate_values[RATE_XP_BOOST] = sConfigMgr->GetFloatDefault("XP.Boost.Rate", 2.0f);
     rate_values[RATE_HONOR_BOOST] = sConfigMgr->GetFloatDefault("Honor.Boost.Rate", 2.0f);
 
