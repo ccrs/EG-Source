@@ -20,6 +20,7 @@
 #include "ScriptedCreature.h"
 #include "ScriptMgr.h"
 #include "SpellInfo.h"
+#include "SpellMgr.h"
 #include "SpellScript.h"
 
 enum KrystallusTexts
@@ -61,10 +62,16 @@ struct boss_krystallus : public BossAI
         BossAI::JustEngagedWith(who);
 
         events.ScheduleEvent(EVENT_BOULDER_TOSS, 3s, 9s);
-        events.ScheduleEvent(EVENT_GROUND_SLAM, 15s, 18s);
-        events.ScheduleEvent(EVENT_STOMP, 20s, 29s);
+        events.ScheduleEvent(EVENT_GROUND_SLAM, 14s, 25s);
+        events.ScheduleEvent(EVENT_STOMP, 11s, 28s);
         if (IsHeroic())
             events.ScheduleEvent(EVENT_GROUND_SPIKE, 9s, 14s);
+    }
+
+    void OnSpellCast(SpellInfo const* spell) override
+    {
+        if (spell->Id == sSpellMgr->GetSpellIdForDifficulty(SPELL_SHATTER, me))
+            Talk(SAY_SHATTER);
     }
 
     void KilledUnit(Unit* victim) override
@@ -106,14 +113,13 @@ struct boss_krystallus : public BossAI
                 case EVENT_GROUND_SLAM:
                     DoCastSelf(SPELL_GROUND_SLAM);
                     events.ScheduleEvent(EVENT_SHATTER, 8s);
-                    events.Repeat(28s, 31s);
+                    events.Repeat(20s, 24s);
                     break;
                 case EVENT_STOMP:
                     DoCastSelf(SPELL_STOMP);
-                    events.Repeat(20s, 29s);
+                    events.Repeat(15s, 25s);
                     break;
                 case EVENT_SHATTER:
-                    Talk(SAY_SHATTER);
                     DoCastSelf(SPELL_SHATTER);
                     break;
                 default:
