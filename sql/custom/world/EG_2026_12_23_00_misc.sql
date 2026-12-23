@@ -96,3 +96,7 @@ DELETE FROM `creature_template_addon` WHERE `entry` IN (30688, 31544);
 INSERT INTO `creature_template_addon` (`entry`, `path_id`, `mount`, `MountCreatureID`, `StandState`, `AnimTier`, `VisFlags`, `SheathState`, `PvPFlags`, `emote`, `visibilityDistanceType`, `auras`) VALUES
 (30688, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, '41408'),
 (31544, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, '41408');
+
+DELETE FROM `spell_script_names` WHERE `spell_id` = 57795;
+INSERT INTO `spell_script_names` (`spell_id`, `ScriptName`) VALUES
+(57795, 'EG_spell_volazj_twisted_visage_devastate');
