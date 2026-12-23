@@ -5407,6 +5407,7 @@ void SpellMgr::LoadSpellInfoCorrections()
     // Twilight Torment (Vesperon Controller)
     ApplySpellFix({ 57935, 58835 }, [](SpellInfo* spellInfo)
     {
+        spellInfo->AttributesCu |= SPELL_ATTR0_CU_AURA_CANNOT_BE_SAVED;
         spellInfo->AuraInterruptFlags |= AURA_INTERRUPT_FLAG_CHANGE_MAP;
         spellInfo->_GetEffect(EFFECT_0).TargetA = SpellImplicitTargetInfo(TARGET_UNIT_TARGET_ENEMY);
         spellInfo->_GetEffect(EFFECT_0).TargetB = SpellImplicitTargetInfo();

@@ -65,6 +65,7 @@ enum ObsidianSanctumCreaturesMisc
     NPC_TWILIGHT_EGG = 30882,
 
     SUMMON_GROUP_REALM_CONTROLLER = 0,
+    SUMMON_GROUP_ENCOUNTER_REALM_CONTROLLER = 1,
     SUMMON_GROUP_EGGS = 0,
     SUMMON_GROUP_DISCIPLE_OF_SHADRON = 1,
     SUMMON_GROUP_DISCIPLE_OF_VESPERON = 2,
@@ -203,8 +204,7 @@ struct dummy_dragonAI : public ScriptedAI
             return;
         }
 
-        uint32 const realmOwner = Instance->GetData(DATA_REALM_OWNER);
-        if (me->IsEngaged() && (!realmOwner || realmOwner == _data.DataId))
+        if (me->IsEngaged() && !(Instance->GetData(DATA_OPEN_REALMS) & ~(1 << _data.DataId)))
             DoCastAOE(SPELL_TWILIGHT_SHIFT_REMOVAL_ALL, true);
 
         DespawnForRespawn();
@@ -315,15 +315,19 @@ struct dummy_dragonAI : public ScriptedAI
     {
         Scheduler.Schedule(firstOpening, [this, repeatMin, repeatMax](TaskContext context)
         {
-            if (Instance->GetData(DATA_REALM_OWNER))
+            uint32 const openRealms = Instance->GetData(DATA_OPEN_REALMS);
+            if (_encounterRole ? Instance->GetData(DATA_OPEN_SOLO_REALMS) | (openRealms & (1 << _data.DataId)) : openRealms)
             {
                 context.Repeat(10s);
                 return;
             }
 
             Instance->SetData(_encounterRole ? DATA_REALM_OPEN_ENCOUNTER : DATA_REALM_OPEN_SOLO, _data.DataId);
-            me->SummonGameObject(GO_TWILIGHT_PORTAL, _encounterRole ? SartharionPortalPosition : _data.PortalPosition, _encounterRole ? SartharionPortalRotation : _data.PortalRotation, 1h, GO_SUMMON_TIMED_DESPAWN);
-            Talk(EMOTE_OPEN_PORTAL);
+            if (!Instance->GetGuidData(DATA_TWILIGHT_PORTAL))
+            {
+                me->SummonGameObject(GO_TWILIGHT_PORTAL, _encounterRole ? SartharionPortalPosition : _data.PortalPosition, _encounterRole ? SartharionPortalRotation : _data.PortalRotation, 1h, GO_SUMMON_TIMED_DESPAWN);
+                Talk(EMOTE_OPEN_PORTAL);
+            }
             RealmOpened();
             context.Repeat(repeatMin, repeatMax);
         });
@@ -331,8 +335,10 @@ struct dummy_dragonAI : public ScriptedAI
 
     virtual void RealmOpened()
     {
-        if (!_encounterRole)
-            me->SummonCreatureGroup(SUMMON_GROUP_REALM_CONTROLLER);
+        std::list<TempSummon*> controllers;
+        me->SummonCreatureGroup(_encounterRole ? SUMMON_GROUP_ENCOUNTER_REALM_CONTROLLER : SUMMON_GROUP_REALM_CONTROLLER, &controllers);
+        for (TempSummon* controller : controllers)
+            controller->AI()->SetData(_encounterRole ? DATA_REALM_OPEN_ENCOUNTER : DATA_REALM_OPEN_SOLO, _data.DataId);
 
         Scheduler.Schedule(2s, [this](TaskContext /*context*/)
         {
@@ -358,8 +364,7 @@ struct dummy_dragonAI : public ScriptedAI
         else
             Instance->SetBossState(_data.DataId, DONE);
 
-        uint32 const realmOwner = Instance->GetData(DATA_REALM_OWNER);
-        if (!realmOwner || realmOwner == _data.DataId)
+        if (!(Instance->GetData(DATA_OPEN_REALMS) & ~(1 << _data.DataId)))
             DoCastAOE(SPELL_TWILIGHT_SHIFT_REMOVAL_ALL, true);
         Instance->SetData(DATA_REALM_CLOSE_REQUEST, _data.DataId);
 
@@ -456,7 +461,7 @@ struct npc_vesperon : public dummy_dragonAI
 
 struct EG_npc_twilight_realm_controller : public ScriptedAI
 {
-    EG_npc_twilight_realm_controller(Creature* creature) : ScriptedAI(creature), _instance(creature->GetInstanceScript()), _summons(creature), _realm(0)
+    EG_npc_twilight_realm_controller(Creature* creature) : ScriptedAI(creature), _instance(creature->GetInstanceScript()), _summons(creature), _realm(0), _encounter(false)
     {
         me->SetReactState(REACT_PASSIVE);
         SetCombatMovement(false);
@@ -465,12 +470,10 @@ struct EG_npc_twilight_realm_controller : public ScriptedAI
     void IsSummonedBy(WorldObject* summoner) override
     {
         _summonerGUID = summoner->GetGUID();
-        DoAction(ACTION_OPEN_REALM);
-
         _scheduler.Schedule(1s, [this](TaskContext context)
         {
             Creature* drake = ObjectAccessor::GetCreature(*me, _summonerGUID);
-            if (!drake || !drake->IsAlive() || _instance->GetData(DATA_REALM_OWNER) != _realm)
+            if (!drake || !drake->IsAlive() || !(_instance->GetData(DATA_OPEN_REALMS) & (1 << _realm)))
             {
                 CloseRealm();
                 return;
@@ -480,53 +483,53 @@ struct EG_npc_twilight_realm_controller : public ScriptedAI
         });
     }
 
-    void DoAction(int32 action) override
+    void SetData(uint32 type, uint32 data) override
     {
-        switch (action)
+        if (type != DATA_REALM_OPEN_SOLO && type != DATA_REALM_OPEN_ENCOUNTER)
+            return;
+
+        _realm = data;
+        _encounter = type == DATA_REALM_OPEN_ENCOUNTER;
+        switch (_realm)
         {
-            case ACTION_OPEN_REALM:
-                _realm = _instance->GetData(DATA_REALM_OWNER);
-                switch (_realm)
+            case DATA_TENEBRON:
+                me->SummonCreatureGroup(SUMMON_GROUP_EGGS);
+                _scheduler.Schedule(_encounter ? 18500ms : 24500ms, [this](TaskContext /*context*/)
                 {
-                    case DATA_TENEBRON:
-                        me->SummonCreatureGroup(SUMMON_GROUP_EGGS);
-                        _scheduler.Schedule(me->GetEntry() == NPC_TENEBRON_EGG_CONTROLLER ? 24500ms : 18500ms, [this](TaskContext /*context*/)
-                        {
-                            for (ObjectGuid const& guid : _liveEggGUIDs)
-                                if (Creature* egg = ObjectAccessor::GetCreature(*me, guid))
-                                    egg->AI()->DoAction(ACTION_HATCH_EGG);
-                        })
-                        .Schedule(me->GetEntry() == NPC_TENEBRON_EGG_CONTROLLER ? 24600ms : 19800ms, [this](TaskContext /*context*/)
-                        {
-                            CloseRealm();
-                        });
-                        break;
-                    case DATA_SHADRON:
-                        me->SummonCreatureGroup(me->GetSpawnId() ? SUMMON_GROUP_ACOLYTE_OF_SHADRON : SUMMON_GROUP_DISCIPLE_OF_SHADRON);
-                        _scheduler.Schedule(1s, [this](TaskContext /*context*/)
-                        {
-                            DoCastAOE(me->GetSpawnId() ? SPELL_GIFT_OF_TWILIGHT_SARTHARION : SPELL_GIFT_OF_TWILIGHT_SHADRON);
-                        });
-                        break;
-                    case DATA_VESPERON:
-                        me->SummonCreatureGroup(me->GetSpawnId() ? SUMMON_GROUP_ACOLYTE_OF_VESPERON : SUMMON_GROUP_DISCIPLE_OF_VESPERON);
-                        _scheduler.Schedule(2s, [this](TaskContext context)
-                        {
-                            me->InterruptNonMeleeSpells(false);
-                            DoCastAOE(me->GetSpawnId() ? SPELL_TWILIGHT_TORMENT_SARTHARION : SPELL_TWILIGHT_TORMENT_VESPERON);
-                            context.Repeat(3500ms, 4s);
-                        });
-                        break;
-                    default:
-                        break;
-                }
+                    for (ObjectGuid const& guid : _liveEggGUIDs)
+                        if (Creature* egg = ObjectAccessor::GetCreature(*me, guid))
+                            egg->AI()->DoAction(ACTION_HATCH_EGG);
+                })
+                .Schedule(_encounter ? 19800ms : 24600ms, [this](TaskContext /*context*/)
+                {
+                    CloseRealm();
+                });
                 break;
-            case ACTION_CLOSE_REALM:
-                CloseRealm();
+            case DATA_SHADRON:
+                me->SummonCreatureGroup(_encounter ? SUMMON_GROUP_ACOLYTE_OF_SHADRON : SUMMON_GROUP_DISCIPLE_OF_SHADRON);
+                _scheduler.Schedule(1s, [this](TaskContext /*context*/)
+                {
+                    DoCastAOE(_encounter ? SPELL_GIFT_OF_TWILIGHT_SARTHARION : SPELL_GIFT_OF_TWILIGHT_SHADRON);
+                });
+                break;
+            case DATA_VESPERON:
+                me->SummonCreatureGroup(_encounter ? SUMMON_GROUP_ACOLYTE_OF_VESPERON : SUMMON_GROUP_DISCIPLE_OF_VESPERON);
+                _scheduler.Schedule(2s, [this](TaskContext context)
+                {
+                    me->InterruptNonMeleeSpells(false);
+                    DoCastAOE(_encounter ? SPELL_TWILIGHT_TORMENT_SARTHARION : SPELL_TWILIGHT_TORMENT_VESPERON);
+                    context.Repeat(3500ms, 4s);
+                });
                 break;
             default:
                 break;
         }
+    }
+
+    void DoAction(int32 action) override
+    {
+        if (action == ACTION_CLOSE_REALM)
+            CloseRealm();
     }
 
     void JustSummoned(Creature* summon) override
@@ -534,6 +537,8 @@ struct EG_npc_twilight_realm_controller : public ScriptedAI
         _summons.Summon(summon);
         if (_realm == DATA_TENEBRON)
             _liveEggGUIDs.insert(summon->GetGUID());
+        else
+            summon->AI()->SetData(DATA_REALM_OWNER, _realm);
     }
 
     void SummonedCreatureDies(Creature* summon, Unit* /*killer*/) override
@@ -556,10 +561,11 @@ struct EG_npc_twilight_realm_controller : public ScriptedAI
     {
         _scheduler.CancelAll();
         me->InterruptNonMeleeSpells(false);
-        DoCastAOE(SPELL_TWILIGHT_SHIFT_REMOVAL_ALL, true);
+        _instance->SetData(DATA_REALM_CLOSED, _realm);
+        if (!_instance->GetData(DATA_OPEN_REALMS))
+            DoCastAOE(SPELL_TWILIGHT_SHIFT_REMOVAL_ALL, true);
         _summons.DespawnAll();
         _liveEggGUIDs.clear();
-        _instance->SetData(DATA_REALM_CLOSED, _realm);
         _realm = 0;
 
         if (!me->GetSpawnId())
@@ -578,19 +584,31 @@ private:
     GuidUnorderedSet _liveEggGUIDs;
     ObjectGuid _summonerGUID;
     uint32 _realm;
+    bool _encounter;
 };
 
 struct EG_npc_twilight_disciple : public ScriptedAI
 {
-    EG_npc_twilight_disciple(Creature* creature) : ScriptedAI(creature)
+    EG_npc_twilight_disciple(Creature* creature) : ScriptedAI(creature), _instance(creature->GetInstanceScript()), _realm(0)
     {
         me->SetPhaseMask(PHASEMASK_TWILIGHT_REALM, false);
     }
 
+    void SetData(uint32 type, uint32 data) override
+    {
+        if (type == DATA_REALM_OWNER)
+            _realm = data;
+    }
+
     void JustDied(Unit* /*killer*/) override
     {
-        DoCastAOE(SPELL_TWILIGHT_SHIFT_REMOVAL_ALL, true);
+        if (!(_instance->GetData(DATA_OPEN_REALMS) & ~(1 << _realm)))
+            DoCastAOE(SPELL_TWILIGHT_SHIFT_REMOVAL_ALL, true);
     }
+
+private:
+    InstanceScript* _instance;
+    uint32 _realm;
 };
 
 struct npc_twilight_eggs : public ScriptedAI

@@ -24,6 +24,9 @@
 #include "Map.h"
 #include "Player.h"
 #include "ScriptMgr.h"
+#include "TemporarySummon.h"
+#include <algorithm>
+#include <map>
 
 static ObjectData const ObsidianSanctumCreatures[] =
 {
@@ -48,7 +51,7 @@ public:
 
     struct instance_obsidian_sanctum_InstanceMapScript : public InstanceScript
     {
-        instance_obsidian_sanctum_InstanceMapScript(InstanceMap* map) : InstanceScript(map), _realmOwner(0)
+        instance_obsidian_sanctum_InstanceMapScript(InstanceMap* map) : InstanceScript(map)
         {
             SetHeaders(DataHeader);
             SetBossNumber(EncounterCount);
@@ -63,9 +66,15 @@ public:
             {
                 case NPC_VESPERON_CONTROLLER:
                     if (creature->GetSpawnId())
+                    {
                         _platformControllerGUID = creature->GetGUID();
-                    else
-                        _realmActorGUID = creature->GetGUID();
+                        break;
+                    }
+
+                    if (TempSummon const* summon = creature->ToTempSummon())
+                        for (auto& [owner, realm] : _realms)
+                            if (summon->GetSummonerGUID() == GetGuidData(owner))
+                                realm.first = creature->GetGUID();
                     break;
                 case NPC_TWILIGHT_WHELP:
                     _drakeWhelpGUIDs.insert(creature->GetGUID());
@@ -115,11 +124,18 @@ public:
                     break;
                 case NPC_VESPERON_CONTROLLER:
                 case NPC_TENEBRON_EGG_CONTROLLER:
+                {
                     if (creature->GetGUID() == _platformControllerGUID)
                         _platformControllerGUID.Clear();
-                    if (creature->GetGUID() == _realmActorGUID)
-                        ClearRealm();
+
+                    auto itr = std::find_if(_realms.begin(), _realms.end(), [creature](std::pair<uint32 const, std::pair<ObjectGuid, bool>> const& realm)
+                    {
+                        return realm.second.first == creature->GetGUID();
+                    });
+                    if (itr != _realms.end())
+                        ClearRealm(itr->first);
                     break;
+                }
                 default:
                     break;
             }
@@ -151,30 +167,32 @@ public:
             switch (type)
             {
                 case DATA_REALM_OPEN_SOLO:
-                    _realmOwner = data;
+                case DATA_REALM_OPEN_ENCOUNTER:
+                {
+                    std::pair<ObjectGuid, bool>& realm = _realms[data];
+                    realm.second = type == DATA_REALM_OPEN_ENCOUNTER;
                     if (data != DATA_TENEBRON)
                         break;
-                    _realmActorGUID = GetGuidData(DATA_EGG_CONTROLLER);
-                    if (Creature* actor = GetCreature(DATA_EGG_CONTROLLER))
-                        actor->AI()->DoAction(ACTION_OPEN_REALM);
+
+                    realm.first = realm.second ? _platformControllerGUID : GetGuidData(DATA_EGG_CONTROLLER);
+                    if (Creature* actor = instance->GetCreature(realm.first))
+                        actor->AI()->SetData(type, data);
                     break;
-                case DATA_REALM_OPEN_ENCOUNTER:
-                    _realmOwner = data;
-                    _realmActorGUID = _platformControllerGUID;
-                    if (Creature* actor = instance->GetCreature(_platformControllerGUID))
-                        actor->AI()->DoAction(ACTION_OPEN_REALM);
-                    break;
+                }
                 case DATA_REALM_CLOSE_REQUEST:
-                    if (!_realmOwner || data != _realmOwner)
+                {
+                    auto itr = _realms.find(data);
+                    if (itr == _realms.end())
                         break;
-                    if (Creature* actor = instance->GetCreature(_realmActorGUID))
+
+                    if (Creature* actor = instance->GetCreature(itr->second.first))
                         actor->AI()->DoAction(ACTION_CLOSE_REALM);
                     else
-                        ClearRealm();
+                        ClearRealm(data);
                     break;
+                }
                 case DATA_REALM_CLOSED:
-                    if (data == _realmOwner)
-                        ClearRealm();
+                    ClearRealm(data);
                     break;
                 case DATA_ENGAGE_TRASH:
                     for (ObjectGuid const& guid : _trashGUIDs)
@@ -217,9 +235,14 @@ public:
 
         uint32 GetData(uint32 type) const override
         {
-            if (type == DATA_REALM_OWNER)
-                return _realmOwner;
-            return 0;
+            if (type != DATA_OPEN_REALMS && type != DATA_OPEN_SOLO_REALMS)
+                return 0;
+
+            uint32 realms = 0;
+            for (auto const& [owner, realm] : _realms)
+                if (type == DATA_OPEN_REALMS || !realm.second)
+                    realms |= 1 << owner;
+            return realms;
         }
 
         void SetGuidData(uint32 type, ObjectGuid guid) override
@@ -241,12 +264,14 @@ public:
         }
 
     private:
-        void ClearRealm()
+        void ClearRealm(uint32 owner)
         {
+            _realms.erase(owner);
+            if (!_realms.empty())
+                return;
+
             if (GameObject* portal = GetGameObject(DATA_TWILIGHT_PORTAL))
                 portal->DespawnOrUnsummon();
-            _realmOwner = 0;
-            _realmActorGUID.Clear();
         }
 
         void DespawnDrakeWhelps()
@@ -261,9 +286,8 @@ public:
         GuidUnorderedSet _encounterAddGUIDs;
         GuidUnorderedSet _trashGUIDs;
         GuidUnorderedSet _fireCycloneGUIDs;
+        std::map<uint32 /*owner*/, std::pair<ObjectGuid /*actor*/, bool /*encounter*/>> _realms;
         ObjectGuid _platformControllerGUID;
-        ObjectGuid _realmActorGUID;
-        uint32 _realmOwner;
     };
 
     InstanceScript* GetInstanceScript(InstanceMap* map) const override
