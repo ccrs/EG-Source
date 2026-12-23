@@ -5470,6 +5470,12 @@ void SpellMgr::LoadSpellInfoCorrections()
         spellInfo->RangeEntry = sSpellRangeStore.LookupEntry(37); // 50yd
     });
 
+    // Twin Empathy (Twin Val'kyr)
+    ApplySpellFix({ 66132, 66133 }, [](SpellInfo* spellInfo)
+    {
+        spellInfo->AttributesEx |= SPELL_ATTR1_NO_THREAT;
+    });
+
     // Arcane Field (Novos the Summoner)
     ApplySpellFix({ 47346 }, [](SpellInfo* spellInfo)
     {
