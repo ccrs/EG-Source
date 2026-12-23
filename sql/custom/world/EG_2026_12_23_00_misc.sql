@@ -100,3 +100,12 @@ INSERT INTO `creature_template_addon` (`entry`, `path_id`, `mount`, `MountCreatu
 DELETE FROM `spell_script_names` WHERE `spell_id` = 57795;
 INSERT INTO `spell_script_names` (`spell_id`, `ScriptName`) VALUES
 (57795, 'EG_spell_volazj_twisted_visage_devastate');
+
+DELETE FROM `creature_template_movement` WHERE `CreatureId` = 28465;
+
+DELETE FROM `creature_movement_override` WHERE `SpawnId` IN (100536, 100540);
+INSERT INTO `creature_movement_override` (`SpawnId`, `Ground`, `Swim`, `Flight`, `Rooted`, `Chase`, `Random`, `InteractionPauseTimer`) VALUES
+(100536, 1, 1, 1, 0, 0, 0, NULL),
+(100540, 1, 1, 1, 0, 0, 0, NULL);
+
+UPDATE `creature` SET `ScriptName` = 'EG_npc_heb_drakkar_striker_flying' WHERE `guid` IN (100536, 100540);

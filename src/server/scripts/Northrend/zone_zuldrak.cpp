@@ -23,6 +23,7 @@
 #include "Player.h"
 #include "ScriptedCreature.h"
 #include "ScriptedGossip.h"
+#include "SmartAI.h"
 #include "SpellAuraEffects.h"
 #include "SpellAuras.h"
 #include "SpellInfo.h"
@@ -1341,6 +1342,25 @@ class spell_zuldrak_summon_escort_aura : public AuraScript
     }
 };
 
+// 28465 - Heb'Drakkar Striker
+struct EG_npc_heb_drakkar_striker_flying : public SmartAI
+{
+    EG_npc_heb_drakkar_striker_flying(Creature* creature) : SmartAI(creature) { }
+
+    void JustEngagedWith(Unit* who) override
+    {
+        SmartAI::JustEngagedWith(who);
+        me->SetDisableGravity(false);
+        me->GetMotionMaster()->MoveFall();
+    }
+
+    void EnterEvadeMode(EvadeReason why) override
+    {
+        me->SetDisableGravity(true);
+        SmartAI::EnterEvadeMode(why);
+    }
+};
+
 void AddSC_zuldrak()
 {
     RegisterCreatureAI(npc_released_offspring_harkoa);
@@ -1373,4 +1393,5 @@ void AddSC_zuldrak()
     RegisterSpellScript(spell_zuldrak_vargul_explosion);
     RegisterSpellScript(spell_zuldrak_have_ingredient);
     RegisterSpellScript(spell_zuldrak_summon_escort_aura);
+    RegisterCreatureAI(EG_npc_heb_drakkar_striker_flying);
 }
