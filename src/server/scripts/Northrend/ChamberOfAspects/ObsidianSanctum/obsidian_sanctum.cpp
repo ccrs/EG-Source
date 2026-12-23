@@ -17,6 +17,7 @@
 
 #include "obsidian_sanctum.h"
 #include "G3DPosition.hpp"
+#include "GameObject.h"
 #include "GameObjectData.h"
 #include "InstanceScript.h"
 #include "MotionMaster.h"
@@ -221,7 +222,12 @@ struct dummy_dragonAI : public ScriptedAI
                 me->SetUnitFlag(UNIT_FLAG_UNINTERACTIBLE);
                 DoCastSelf(SPELL_FULL_HEAL, true);
                 DoCastSelf(_data.PowerSpellId, true);
-                me->GetMotionMaster()->MoveTakeoff(POINT_TAKEOFF, { me->GetPositionX(), me->GetPositionY(), me->GetPositionZ() + 2.0f });
+                me->GetMotionMaster()->LaunchMoveSpline([this](Movement::MoveSplineInit& init)
+                {
+                    init.MoveTo(me->GetPositionX(), me->GetPositionY(), me->GetPositionZ() + 2.0f, false);
+                    init.SetAnimation(AnimTier::Fly);
+                    init.SetFly();
+                }, POINT_TAKEOFF);
                 Scheduler.Schedule(1s, GROUP_ENCOUNTER_CHECK, [this](TaskContext context)
                 {
                     if (!Instance->GetCreature(DATA_SARTHARION) || Instance->GetBossState(DATA_SARTHARION) != IN_PROGRESS)
@@ -323,8 +329,11 @@ struct dummy_dragonAI : public ScriptedAI
             }
 
             Instance->SetData(_encounterRole ? DATA_REALM_OPEN_ENCOUNTER : DATA_REALM_OPEN_SOLO, _data.DataId);
-            if (!Instance->GetGuidData(DATA_TWILIGHT_PORTAL))
+            GameObject* portal = Instance->GetGameObject(DATA_TWILIGHT_PORTAL);
+            if (!portal || !portal->isSpawned())
             {
+                if (portal)
+                    portal->DespawnOrUnsummon();
                 me->SummonGameObject(GO_TWILIGHT_PORTAL, _encounterRole ? SartharionPortalPosition : _data.PortalPosition, _encounterRole ? SartharionPortalRotation : _data.PortalRotation, 1h, GO_SUMMON_TIMED_DESPAWN);
                 Talk(EMOTE_OPEN_PORTAL);
             }

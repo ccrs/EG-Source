@@ -81,3 +81,18 @@ INSERT INTO `smart_scripts` (`entryorguid`, `source_type`, `id`, `link`, `event_
 (-127445, 0, 0, 0, 11, 0, 100, 0, 0, 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 'Risen Drakkari Bat Rider - On Respawn - Set Reactstate Passive'),
 (-127446, 0, 0, 0, 11, 0, 100, 0, 0, 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 'Risen Drakkari Bat Rider - On Respawn - Set Reactstate Passive'),
 (-127447, 0, 0, 0, 11, 0, 100, 0, 0, 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 'Risen Drakkari Bat Rider - On Respawn - Set Reactstate Passive');
+
+UPDATE `creature_template` SET `unit_flags2` = 0 WHERE `entry` IN (30641, 31521, 30688, 31544);
+
+DELETE FROM `creature_template_movement` WHERE `CreatureId` IN (30882, 31539, 30641, 31521, 30494);
+INSERT INTO `creature_template_movement` (`CreatureId`, `Ground`, `Swim`, `Flight`, `Rooted`, `Chase`, `Random`, `InteractionPauseTimer`) VALUES
+(30882, 1, 1, 0, 1, 0, 0, NULL),
+(31539, 1, 1, 0, 1, 0, 0, NULL),
+(30641, 1, 1, 0, 1, 0, 0, NULL),
+(31521, 1, 1, 0, 1, 0, 0, NULL),
+(30494, 1, 1, 0, 1, 0, 0, NULL);
+
+DELETE FROM `creature_template_addon` WHERE `entry` IN (30688, 31544);
+INSERT INTO `creature_template_addon` (`entry`, `path_id`, `mount`, `MountCreatureID`, `StandState`, `AnimTier`, `VisFlags`, `SheathState`, `PvPFlags`, `emote`, `visibilityDistanceType`, `auras`) VALUES
+(30688, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, '41408'),
+(31544, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, '41408');

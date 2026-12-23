@@ -72,9 +72,11 @@ public:
                     }
 
                     if (TempSummon const* summon = creature->ToTempSummon())
+                    {
                         for (auto& [owner, realm] : _realms)
                             if (summon->GetSummonerGUID() == GetGuidData(owner))
                                 realm.first = creature->GetGUID();
+                    }
                     break;
                 case NPC_TWILIGHT_WHELP:
                     _drakeWhelpGUIDs.insert(creature->GetGUID());
