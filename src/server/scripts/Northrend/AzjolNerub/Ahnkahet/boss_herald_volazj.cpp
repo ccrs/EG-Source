@@ -904,7 +904,7 @@ class EG_spell_volazj_twisted_visage_devastate : public SpellScript
 
     void Register() override
     {
-        OnEffectHitTarget += SpellEffectFn(EG_spell_volazj_twisted_visage_devastate::HandleHit, EFFECT_0, SPELL_EFFECT_WEAPON_PERCENT_DAMAGE);
+        OnEffectHitTarget += SpellEffectFn(EG_spell_volazj_twisted_visage_devastate::HandleHit, EFFECT_1, SPELL_EFFECT_WEAPON_PERCENT_DAMAGE);
     }
 };
 
