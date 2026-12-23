@@ -120,3 +120,32 @@ DELETE FROM `conditions` WHERE `SourceTypeOrReferenceId` = 13 AND `SourceEntry` 
 INSERT INTO `conditions` (`SourceTypeOrReferenceId`, `SourceGroup`, `SourceEntry`, `SourceId`, `ElseGroup`, `ConditionTypeOrReference`, `ConditionTarget`, `ConditionValue1`, `ConditionValue2`, `ConditionValue3`, `ConditionStringValue1`, `NegativeCondition`, `ErrorType`, `ErrorTextId`, `ScriptName`, `Comment`) VALUES
 (13, 3, 52067, 0, 0, 32, 0, 16, 0, 0, '', 0, 0, 0, '', 'Aura of Regeneration - target players'),
 (13, 7, 57056, 0, 0, 32, 0, 16, 0, 0, '', 0, 0, 0, '', 'Aura of Regeneration - target players');
+
+DELETE FROM `creature` WHERE `guid` = 300766;
+INSERT INTO `creature` (`guid`, `id`, `map`, `zoneId`, `areaId`, `spawnMask`, `phaseMask`, `modelid`, `equipment_id`, `position_x`, `position_y`, `position_z`, `orientation`, `spawntimesecs`, `wander_distance`, `currentwaypoint`, `curhealth`, `curmana`, `MovementType`, `npcflag`, `unit_flags`, `dynamicflags`, `ScriptName`, `StringId`, `VerifiedBuild`) VALUES
+(300766, 28465, 571, 0, 0, 1, 1, 0, 1, 5945.9, -3694.9072, 400.3763, 4.0815, 300, 0, 0, 1, 0, 2, 0, 0, 0, 'EG_npc_heb_drakkar_striker_flying', NULL, 12340);
+
+DELETE FROM `creature_addon` WHERE `guid` = 300766;
+INSERT INTO `creature_addon` (`guid`, `path_id`, `mount`, `MountCreatureID`, `StandState`, `AnimTier`, `VisFlags`, `SheathState`, `PvPFlags`, `emote`, `visibilityDistanceType`, `auras`) VALUES
+(300766, 24061280, 9074, 0, 0, 0, 0, 1, 0, 0, 0, '52065');
+
+DELETE FROM `creature_movement_override` WHERE `SpawnId` = 300766;
+INSERT INTO `creature_movement_override` (`SpawnId`, `Ground`, `Swim`, `Flight`, `Rooted`, `Chase`, `Random`, `InteractionPauseTimer`) VALUES
+(300766, 1, 1, 1, 0, 0, 0, NULL);
+
+DELETE FROM `waypoint_data` WHERE `id` = 24061280;
+INSERT INTO `waypoint_data` (`id`, `point`, `position_x`, `position_y`, `position_z`, `orientation`, `delay`, `move_type`, `action`, `action_chance`) VALUES
+(24061280, 1, 5921.605, -3728.1663, 400.3763, NULL, 0, 1, 0, 100),
+(24061280, 2, 5884.7603, -3766.2527, 400.3763, NULL, 0, 1, 0, 100),
+(24061280, 3, 5829.903, -3816.3633, 400.3763, NULL, 0, 1, 0, 100),
+(24061280, 4, 5780.5127, -3826.9019, 400.3763, NULL, 0, 1, 0, 100),
+(24061280, 5, 5757.299, -3777.361, 400.3763, NULL, 0, 1, 0, 100),
+(24061280, 6, 5768.0356, -3712.4739, 400.3763, NULL, 0, 1, 0, 100),
+(24061280, 7, 5829.484, -3646.066, 400.3763, NULL, 0, 1, 0, 100),
+(24061280, 8, 5890.6465, -3624.8762, 400.3763, NULL, 0, 1, 0, 100),
+(24061280, 9, 5934.2026, -3649.1077, 400.3763, NULL, 0, 1, 0, 100),
+(24061280, 10, 5945.9, -3694.9072, 400.3763, NULL, 0, 1, 0, 100);
+
+DELETE FROM `conditions` WHERE `SourceTypeOrReferenceId` = 13 AND `SourceEntry` = 52064;
+INSERT INTO `conditions` (`SourceTypeOrReferenceId`, `SourceGroup`, `SourceEntry`, `SourceId`, `ElseGroup`, `ConditionTypeOrReference`, `ConditionTarget`, `ConditionValue1`, `ConditionValue2`, `ConditionValue3`, `ConditionStringValue1`, `NegativeCondition`, `ErrorType`, `ErrorTextId`, `ScriptName`, `Comment`) VALUES
+(13, 1, 52064, 0, 0, 31, 0, 3, 28387, 0, '', 0, 0, 0, '', 'Throw Bomb - target Zim''Torga Defender');

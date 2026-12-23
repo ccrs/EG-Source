@@ -1342,6 +1342,11 @@ class spell_zuldrak_summon_escort_aura : public AuraScript
     }
 };
 
+enum HebDrakkarStrikerMisc
+{
+    SPELL_THROW_BOMB_PERIODIC = 52065
+};
+
 // 28465 - Heb'Drakkar Striker
 struct EG_npc_heb_drakkar_striker_flying : public SmartAI
 {
@@ -1350,6 +1355,7 @@ struct EG_npc_heb_drakkar_striker_flying : public SmartAI
     void JustEngagedWith(Unit* who) override
     {
         SmartAI::JustEngagedWith(who);
+        me->RemoveAurasDueToSpell(SPELL_THROW_BOMB_PERIODIC);
         me->SetDisableGravity(false);
         me->GetMotionMaster()->MoveFall();
     }
