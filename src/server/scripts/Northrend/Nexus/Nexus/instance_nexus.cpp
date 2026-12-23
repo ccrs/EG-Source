@@ -74,6 +74,7 @@ class instance_nexus : public InstanceMapScript
                 switch (creature->GetEntry())
                 {
                     case NPC_CRYSTALLINE_FRAYER:
+                    case NPC_WILTED_FRAYER:
                         crystallineFrayerGUIDs.erase(creature->GetGUID());
                         break;
                     default:
@@ -159,10 +160,10 @@ class instance_nexus : public InstanceMapScript
                         {
                             if (GameObject* sphere = instance->GetGameObject(OrmoroksContainmentSphere))
                                 sphere->RemoveFlag(GO_FLAG_NOT_SELECTABLE);
-                            GuidUnorderedSet toDespawn = crystallineFrayerGUIDs;
-                            for (ObjectGuid const& guid : toDespawn)
+                            GuidUnorderedSet toKill = crystallineFrayerGUIDs;
+                            for (ObjectGuid const& guid : toKill)
                                 if (Creature* crystallineFrayer = instance->GetCreature(guid))
-                                    crystallineFrayer->DespawnOrUnsummon();
+                                    crystallineFrayer->CastSpell(crystallineFrayer, SPELL_INSTAKILL_SELF, true);
                         }
                         break;
                     default:

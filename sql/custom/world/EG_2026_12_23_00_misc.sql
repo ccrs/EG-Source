@@ -109,3 +109,14 @@ INSERT INTO `creature_movement_override` (`SpawnId`, `Ground`, `Swim`, `Flight`,
 (100540, 1, 1, 1, 0, 0, 0, NULL);
 
 UPDATE `creature` SET `ScriptName` = 'EG_npc_heb_drakkar_striker_flying' WHERE `guid` IN (100536, 100540);
+
+DELETE FROM `creature_text` WHERE `CreatureID` = 26793 AND `GroupID` = 0;
+INSERT INTO `creature_text` (`CreatureID`, `GroupID`, `ID`, `Text`, `Type`, `Language`, `Probability`, `Emote`, `Duration`, `Sound`, `BroadcastTextId`, `TextRange`, `comment`) VALUES
+(26793, 0, 0, '%s begins to emerge from its Seed Pod.', 16, 0, 100, 0, 0, 0, 30521, 0, 'Crystalline Frayer SAY_EMERGE');
+
+UPDATE `creature` SET `wander_distance` = 7, `MovementType` = 1 WHERE `guid` IN (126619, 126620, 126621, 126622, 126623, 126624, 126625, 126626, 126627, 126628, 126629, 126630, 126631, 126632, 126633, 126634, 126635, 126636, 126637, 126638, 126639, 126640, 126641, 126642, 126643, 126644, 126645, 126646, 126647, 126648, 126649, 126650, 126651, 126652, 126653, 126654, 126655, 126656, 126657, 126658, 126659, 126660, 126661, 126662);
+
+DELETE FROM `conditions` WHERE `SourceTypeOrReferenceId` = 13 AND `SourceEntry` IN (52067, 57056);
+INSERT INTO `conditions` (`SourceTypeOrReferenceId`, `SourceGroup`, `SourceEntry`, `SourceId`, `ElseGroup`, `ConditionTypeOrReference`, `ConditionTarget`, `ConditionValue1`, `ConditionValue2`, `ConditionValue3`, `ConditionStringValue1`, `NegativeCondition`, `ErrorType`, `ErrorTextId`, `ScriptName`, `Comment`) VALUES
+(13, 3, 52067, 0, 0, 32, 0, 16, 0, 0, '', 0, 0, 0, '', 'Aura of Regeneration - target players'),
+(13, 7, 57056, 0, 0, 32, 0, 16, 0, 0, '', 0, 0, 0, '', 'Aura of Regeneration - target players');
