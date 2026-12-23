@@ -1245,6 +1245,7 @@ class TC_GAME_API Unit : public WorldObject
         bool SetFeatherFall(bool enable);
         virtual bool SetHover(bool enable, bool updateAnimTier = true, bool temporally = false);
         bool SetCanTransitionBetweenSwimAndFly(bool enable);
+        void SendSetVehicleRecId(uint32 vehicleId);
 
         void SetInFront(WorldObject const* target);
         void SetFacingTo(float ori, bool force = true, uint32 id = EVENT_FACE, Milliseconds duration = 0ms);
@@ -1756,8 +1757,8 @@ class TC_GAME_API Unit : public WorldObject
 
         friend class VehicleJoinEvent;
         ObjectGuid LastCharmerGUID;
-        bool CreateVehicleKit(uint32 id, uint32 creatureEntry);
-        void RemoveVehicleKit();
+        bool CreateVehicleKit(uint32 id, uint32 creatureEntry, bool loading = false);
+        void RemoveVehicleKit(bool onRemoveFromWorld = false);
         Vehicle* GetVehicleKit() const { return m_vehicleKit.get(); }
         Trinity::unique_weak_ptr<Vehicle> GetVehicleKitWeakPtr() const { return m_vehicleKit; }
         Vehicle* GetVehicle() const { return m_vehicle; }
