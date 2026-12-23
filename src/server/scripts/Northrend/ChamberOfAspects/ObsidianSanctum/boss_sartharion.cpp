@@ -200,12 +200,9 @@ struct boss_sartharion : public BossAI
         Talk(SAY_SARTHARION_DEATH);
         DoCastAOE(SPELL_TWILIGHT_SHIFT_REMOVAL_ALL, true);
 
-        uint32 const realmOwner = instance->GetData(DATA_REALM_OWNER);
-        if (IsFetched(realmOwner))
-            instance->SetData(DATA_REALM_CLOSE_REQUEST, realmOwner);
-
         for (uint32 dataId : _fetchedDrakes)
         {
+            instance->SetData(DATA_REALM_CLOSE_REQUEST, dataId);
             Creature* drake = instance->GetCreature(dataId);
             bool const alive = drake && drake->IsAlive();
             if (alive)

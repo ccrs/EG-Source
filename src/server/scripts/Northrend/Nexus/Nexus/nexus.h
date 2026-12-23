@@ -57,7 +57,8 @@ enum NEXCreatureIds
     NPC_HORDE_COMMANDER               = 27947,
     NPC_COMMANDER_KOLURG              = 26798,
 
-    NPC_CRYSTALLINE_FRAYER            = 26793
+    NPC_CRYSTALLINE_FRAYER            = 26793,
+    NPC_WILTED_FRAYER                 = 29911
 };
 
 enum NEXGameObjectIds
@@ -65,6 +66,11 @@ enum NEXGameObjectIds
     GO_ANOMALUS_CONTAINMENT_SPHERE     = 188527,
     GO_ORMOROKS_CONTAINMENT_SPHERE     = 188528,
     GO_TELESTRAS_CONTAINMENT_SPHERE    = 188526
+};
+
+enum NEXSpells
+{
+    SPELL_INSTAKILL_SELF = 29878
 };
 
 template <class AI, class T>

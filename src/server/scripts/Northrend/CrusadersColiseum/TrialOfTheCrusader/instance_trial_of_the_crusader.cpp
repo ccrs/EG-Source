@@ -150,6 +150,7 @@ enum TrialOfTheCrusaderInstanceMisc
     MAX_ATTEMPTS = 50,
     CHAMPIONS_POOL_SIZE = 14,
     CHAMPIONS_POOL_HEALERS = 4,
+    CHAMPIONS_POOL_RANGED = 9,
 
     GROUP_WEB_DOOR = 1,
     GROUP_STAGE
@@ -197,13 +198,13 @@ static constexpr std::array<uint32, CHAMPIONS_POOL_SIZE> AllianceChampions =
     NPC_ALLIANCE_ROGUE,
     NPC_ALLIANCE_DEATH_KNIGHT,
     NPC_ALLIANCE_WARRIOR,
+    NPC_ALLIANCE_PALADIN_RETRIBUTION,
+    NPC_ALLIANCE_SHAMAN_ENHANCEMENT,
     NPC_ALLIANCE_WARLOCK,
     NPC_ALLIANCE_DRUID_BALANCE,
     NPC_ALLIANCE_HUNTER,
     NPC_ALLIANCE_PRIEST_SHADOW,
-    NPC_ALLIANCE_PALADIN_RETRIBUTION,
-    NPC_ALLIANCE_MAGE,
-    NPC_ALLIANCE_SHAMAN_ENHANCEMENT
+    NPC_ALLIANCE_MAGE
 };
 
 static constexpr std::array<uint32, CHAMPIONS_POOL_SIZE> HordeChampions =
@@ -215,13 +216,13 @@ static constexpr std::array<uint32, CHAMPIONS_POOL_SIZE> HordeChampions =
     NPC_HORDE_ROGUE,
     NPC_HORDE_DEATH_KNIGHT,
     NPC_HORDE_WARRIOR,
+    NPC_HORDE_PALADIN_RETRIBUTION,
+    NPC_HORDE_SHAMAN_ENHANCEMENT,
     NPC_HORDE_WARLOCK,
     NPC_HORDE_DRUID_BALANCE,
     NPC_HORDE_HUNTER,
     NPC_HORDE_PRIEST_SHADOW,
-    NPC_HORDE_PALADIN_RETRIBUTION,
-    NPC_HORDE_MAGE,
-    NPC_HORDE_SHAMAN_ENHANCEMENT
+    NPC_HORDE_MAGE
 };
 
 static std::array<Position, 10> const AllianceStandPositions =
@@ -340,7 +341,8 @@ class instance_trial_of_the_crusader : public InstanceMapScript
                 LoadObjectData(TrialOfTheCrusaderCreatures, TrialOfTheCrusaderGameObjects);
                 LoadDoorData(TrialOfTheCrusaderDoors);
                 RollChampions(0, CHAMPIONS_POOL_HEALERS, map->Is25ManRaid() ? 3 : 2);
-                RollChampions(CHAMPIONS_POOL_HEALERS, CHAMPIONS_POOL_SIZE, map->Is25ManRaid() ? 7 : 4);
+                RollChampions(CHAMPIONS_POOL_HEALERS, CHAMPIONS_POOL_RANGED, map->Is25ManRaid() ? 4 : 2);
+                RollChampions(CHAMPIONS_POOL_RANGED, CHAMPIONS_POOL_SIZE, map->Is25ManRaid() ? 3 : 2);
 
                 _scheduler.Schedule(5s, [this](TaskContext context)
                 {

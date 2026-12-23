@@ -1329,7 +1329,7 @@ struct npc_light_of_dawn_champion : public ScriptedAI
             _downed = true;
             _scheduler.CancelAll();
             me->InterruptNonMeleeSpells(false);
-            me->SetImmuneToAll(true);
+            me->SetImmuneToAll(true, false);
             if (IsEngaged())
                 EngagementOver();
             me->GetMotionMaster()->Clear();

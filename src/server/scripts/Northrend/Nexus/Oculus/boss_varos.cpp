@@ -76,7 +76,7 @@ struct boss_varos : public BossAI
     void InitializeAI() override
     {
         BossAI::InitializeAI();
-        if (instance->GetBossState(DATA_DRAKOS) != DONE)
+        if (instance->GetData(DATA_CONSTRUCTS) != KILL_NO_CONSTRUCT)
             DoCast(me, SPELL_CENTRIFUGE_SHIELD);
     }
 

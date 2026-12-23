@@ -74,6 +74,7 @@ enum VolazjSpells
     SPELL_TWISTED_VISAGE_VISUAL_RANGED_WEAPON = 57594,
     SPELL_TWISTED_VISAGE_VISUAL_OFFHAND_WEAPON = 45205,
     SPELL_TWISTED_VISAGE_DEATH = 57555,
+    SPELL_TWISTED_VISAGE_INVISIBILITY_AND_STEALTH_DETECTION = 18950,
 
     // Death Knight
     SPELL_TWISTED_VISAGE_DEATH_GRIP = 57602,
@@ -85,7 +86,6 @@ enum VolazjSpells
     SPELL_TWISTED_VISAGE_CAT_FORM = 57655,
     SPELL_TWISTED_VISAGE_MANGLE = 57657,
     SPELL_TWISTED_VISAGE_RIP = 57661,
-    SPELL_TWISTED_VISAGE_INVISIBILITY_AND_STEALTH_DETECTION = 18950,
     SPELL_TWISTED_VISAGE_NOURISH = 57765,
     // Hunter
     SPELL_TWISTED_VISAGE_SHOOT = 57589,
@@ -94,6 +94,7 @@ enum VolazjSpells
     SPELL_TWISTED_VISAGE_FIREBALL = 57628,
     SPELL_TWISTED_VISAGE_FROST_NOVA = 57629,
     // Paladin
+    SPELL_TWISTED_VISAGE_FLASH_OF_LIGHT = 57766,
     SPELL_TWISTED_VISAGE_CONSECRATION = 57798,
     SPELL_TWISTED_VISAGE_AVENGER__S_SHIELD = 57799,
     SPELL_TWISTED_VISAGE_SEAL_OF_COMMAND = 57769,
@@ -107,6 +108,7 @@ enum VolazjSpells
     SPELL_TWISTED_VISAGE_EVISCERATE = 57641,
     SPELL_TWISTED_VISAGE_SINISTER_STRIKE = 57640,
     // Shaman
+    SPELL_TWISTED_VISAGE_STORMSTRIKE = 51876,
     SPELL_TWISTED_VISAGE_EARTH_SHOCK = 57783,
     SPELL_TWISTED_VISAGE_LIGHTNING_BOLT = 57781,
     SPELL_TWISTED_VISAGE_EARTH_SHIELD = 57802,
@@ -118,6 +120,7 @@ enum VolazjSpells
     // Warrior
     SPELL_TWISTED_VISAGE_THUNDER_CLAP = 57832,
     SPELL_TWISTED_VISAGE_DEVASTATE = 57795,
+    SPELL_TWISTED_VISAGE_SUNDER_ARMOR = 57807,
     SPELL_TWISTED_VISAGE_MORTAL_STRIKE = 57789,
     SPELL_TWISTED_VISAGE_INTERCEPT = 61490,
     SPELL_TWISTED_VISAGE_HAMSTRING = 9080,
@@ -556,6 +559,18 @@ struct npc_twisted_visage : public ScriptedAI
                 case CLASS_PALADIN:
                     switch (data)
                     {
+                        case SPEC_PALADIN_HOLY:
+                            _scheduler.Schedule(4s, [this](TaskContext flashOfLight)
+                            {
+                                if (Unit* target = me->DoFindLowestHPFriendlyInRange(WorldObject::FriendlySearchOptions{ .Range = 40.f, .ExcludedEntries = { NPC_HERALD_VOLAZJ } }))
+                                {
+                                    DoCast(target, SPELL_TWISTED_VISAGE_FLASH_OF_LIGHT);
+                                    flashOfLight.Repeat(4s, 6s);
+                                }
+                                else
+                                    flashOfLight.Repeat(1s);
+                            });
+                            break;
                         case SPEC_PALADIN_PROTECTION:
                             _scheduler.Schedule(5s, [this](TaskContext consecration)
                             {
@@ -694,6 +709,11 @@ struct npc_twisted_visage : public ScriptedAI
                             {
                                 DoCastVictim(SPELL_TWISTED_VISAGE_EARTH_SHOCK);
                                 earthShock.Repeat(10s, 15s);
+                            })
+                            .Schedule(MAIN_MELEE_TIMER, [this](TaskContext stormstrike)
+                            {
+                                DoCastVictim(SPELL_TWISTED_VISAGE_STORMSTRIKE);
+                                stormstrike.Repeat(8s, 12s);
                             });
                             break;
                         case SPEC_SHAMAN_RESTORATION:
@@ -763,7 +783,6 @@ struct npc_twisted_visage : public ScriptedAI
                             _scheduler.Schedule(1ms, [this](TaskContext /*catForm*/)
                             {
                                 DoCastSelf(SPELL_TWISTED_VISAGE_CAT_FORM, true);
-                                DoCastSelf(SPELL_TWISTED_VISAGE_INVISIBILITY_AND_STEALTH_DETECTION, true);
                             })
                             .Schedule(MAIN_MELEE_TIMER, [this](TaskContext mangle)
                             {
@@ -780,13 +799,8 @@ struct npc_twisted_visage : public ScriptedAI
                         case SPEC_DRUID_RESTORATION:
                             _scheduler.Schedule(2s, [this](TaskContext lifebloom)
                             {
-                                if (Unit* target = me->DoFindLowestHPFriendlyInRange(WorldObject::FriendlySearchOptions{ .Range = 40.f, .ExcludedEntries = { NPC_HERALD_VOLAZJ } }))
-                                {
-                                    DoCast(target, SPELL_TWISTED_VISAGE_LIFEBLOOM);
-                                    lifebloom.Repeat(4s, 6s);
-                                }
-                                else
-                                    lifebloom.Repeat(1s);
+                                DoCastSelf(SPELL_TWISTED_VISAGE_LIFEBLOOM);
+                                lifebloom.Repeat(4s, 6s);
                             })
                             .Schedule(4s, [this](TaskContext nourish)
                             {
@@ -805,6 +819,11 @@ struct npc_twisted_visage : public ScriptedAI
                     break;
             }
         }
+    }
+
+    void JustEngagedWith(Unit* /*who*/) override
+    {
+        DoCastSelf(SPELL_TWISTED_VISAGE_INVISIBILITY_AND_STEALTH_DETECTION, true);
     }
 
     void JustDied(Unit* /*killer*/) override
@@ -868,9 +887,31 @@ class spell_volazj_whisper : public SpellScript
     }
 };
 
+// 57795 - Devastate
+class EG_spell_volazj_twisted_visage_devastate : public SpellScript
+{
+    PrepareSpellScript(EG_spell_volazj_twisted_visage_devastate);
+
+    bool Validate(SpellInfo const* /*spellInfo*/) override
+    {
+        return ValidateSpellInfo({ SPELL_TWISTED_VISAGE_SUNDER_ARMOR });
+    }
+
+    void HandleHit(SpellEffIndex /*effIndex*/)
+    {
+        GetCaster()->CastSpell(GetHitUnit(), SPELL_TWISTED_VISAGE_SUNDER_ARMOR, true);
+    }
+
+    void Register() override
+    {
+        OnEffectHitTarget += SpellEffectFn(EG_spell_volazj_twisted_visage_devastate::HandleHit, EFFECT_1, SPELL_EFFECT_WEAPON_PERCENT_DAMAGE);
+    }
+};
+
 void AddSC_boss_volazj()
 {
     RegisterAhnKahetCreatureAI(boss_volazj);
     RegisterAhnKahetCreatureAI(npc_twisted_visage);
     RegisterSpellScript(spell_volazj_whisper);
+    RegisterSpellScript(EG_spell_volazj_twisted_visage_devastate);
 }

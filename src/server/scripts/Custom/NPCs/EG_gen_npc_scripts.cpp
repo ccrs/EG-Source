@@ -724,160 +724,127 @@ private:
 
 enum CrystallineFrayerMisc
 {
-    SPELL_AURA_OF_REGENERATION = 52067,
-    SPELL_AURA_OF_REGENERATION_HC = 57056,
     SPELL_CRYSTAL_BLOOM = 48058,
     SPELL_ENSNARE = 48053,
+    SPELL_SUMMON_SEED_POD = 52796,
     SPELL_SEED_POD = 48082,
-    SPELL_SUMM_SEED_POD = 52796,
+    SPELL_AURA_OF_REGENERATION = 52067,
+    SPELL_AURA_OF_REGENERATION_HC = 57056,
+    SPELL_INSTAKILL_SELF = 29878,
 
-    GO_POD = 191016,
+    NPC_WILTED_FRAYER = 29911,
 
-    EVENT_ENSNARE = 1,
-    EVENT_AURA_CHECK = 2,
+    SAY_EMERGE = 0,
 
-    DATA_ORMOROK = 3,
+    DATA_ORMOROK = 3
 };
 
 struct EG_npc_crystalline_frayer : public ScriptedAI
 {
-    EG_npc_crystalline_frayer(Creature* creature) : ScriptedAI(creature)
+    EG_npc_crystalline_frayer(Creature* creature) : ScriptedAI(creature), _isDefeated(false) { }
+
+    void JustAppeared() override
     {
-        _setPod = 0;
+        if (InstanceScript* instance = me->GetInstanceScript())
+            if (instance->GetBossState(DATA_ORMOROK) == DONE)
+                DoCastSelf(SPELL_INSTAKILL_SELF, true);
     }
 
     void Reset() override
     {
-        me->SetVisible(true);
-        _events.Reset();
-        if (GameObject* pod = ObjectAccessor::GetGameObject(*me, _pod))
-        {
-            pod->SetRespawnTime(0);
-            pod->Delete();
-        }
-        _pod.Clear();
-        me->RemoveAllAuras();
-        _setPod = 0;
+        _isDefeated = false;
+        _scheduler.CancelAll();
+        me->SetRegenerateHealth(true);
         me->SetReactState(REACT_AGGRESSIVE);
     }
 
     void JustEngagedWith(Unit* /*who*/) override
     {
-        DoCast(me, SPELL_CRYSTAL_BLOOM);
-        _events.ScheduleEvent(EVENT_ENSNARE, 2s, 5s);
+        if (_isDefeated)
+            return;
+
+        DoCastSelf(SPELL_CRYSTAL_BLOOM);
+        _scheduler.Schedule(1s, 5s, [this](TaskContext context)
+        {
+            context.Repeat(5s, 9s);
+            DoCastVictim(SPELL_ENSNARE);
+        });
     }
 
-    void DamageTaken(Unit* /*attacker*/, uint32& damage, DamageEffectType /*damageType*/, SpellInfo const* /*spellInfo = nullptr*/) override
+    void DamageTaken(Unit* attacker, uint32& damage, DamageEffectType /*damageType*/, SpellInfo const* /*spellInfo = nullptr*/) override
     {
-        if (_setPod == 0 && damage >= me->GetHealth())
+        if (attacker == me)
+            return;
+
+        if (_isDefeated)
         {
-            me->RemoveAllAuras();
-            me->SetUnitFlag(UNIT_FLAG_NON_ATTACKABLE_2);
-            me->SetImmuneToAll(true);
-            me->SetReactState(REACT_PASSIVE);
-            _setPod = 1;
             damage = 0;
-            EnterEvadeMode(EVADE_REASON_OTHER);
-            DoCast(me, SPELL_SEED_POD, true);
-            DoCast(me, IsHeroic() ? SPELL_AURA_OF_REGENERATION_HC : SPELL_AURA_OF_REGENERATION, true);
-            _SummPod();
-            me->SetVisible(false);
-            _events.Reset();
-            _events.ScheduleEvent(EVENT_AURA_CHECK, 1s);
+            return;
         }
+
+        if (damage < me->GetHealth())
+            return;
+
+        damage = me->GetHealth() - 1;
+        _isDefeated = true;
+        me->SetRegenerateHealth(false);
+        me->SetReactState(REACT_PASSIVE);
+        me->AttackStop();
+        me->PauseMovement(1500);
+        _scheduler.CancelAll();
+        _scheduler.Schedule(1500ms, [this](TaskContext /*context*/)
+        {
+            me->SetUnitFlag(UNIT_FLAG_UNINTERACTIBLE);
+            me->SetIsCombatDisallowed(true);
+            me->SetImmuneToAll(true, false);
+            DoCastSelf(SPELL_SUMMON_SEED_POD, true);
+            DoCastSelf(SPELL_SEED_POD, true);
+            DoCastSelf(IsHeroic() ? SPELL_AURA_OF_REGENERATION_HC : SPELL_AURA_OF_REGENERATION, true);
+        })
+        .Schedule(81500ms, [this](TaskContext /*context*/)
+        {
+            Talk(SAY_EMERGE);
+        })
+        .Schedule(91500ms, [this](TaskContext /*context*/)
+        {
+            _isDefeated = false;
+            EnterEvadeMode(EVADE_REASON_OTHER);
+        });
     }
 
     void EnterEvadeMode(EvadeReason why) override
     {
-        if (!_EnterEvadeMode(why))
-            return;
+        if (!_isDefeated)
+            ScriptedAI::EnterEvadeMode(why);
+    }
 
-        if (_setPod == 1)
-            return;
+    void JustReachedHome() override
+    {
+        me->RemoveUnitFlag(UNIT_FLAG_UNINTERACTIBLE);
+        me->SetImmuneToAll(false);
+        me->SetIsCombatDisallowed(false);
+    }
 
-        if (why == EVADE_REASON_VEHICLE_EVADE)
-        {
-            Reset();
-            return;
-        }
-
-        if (me->GetVehicle()) // otherwise me will be in evade mode forever
-        {
-            Reset();
-            return;
-        }
-
-        if (Unit* owner = me->GetCharmerOrOwner())
-        {
-            me->GetMotionMaster()->Clear();
-            me->GetMotionMaster()->MoveFollow(owner, PET_FOLLOW_DIST, me->GetFollowAngle());
-        }
-        else
-        {
-            me->AddUnitState(UNIT_STATE_EVADE);
-            me->GetMotionMaster()->MoveTargetedHome();
-        }
-
+    void JustDied(Unit* /*killer*/) override
+    {
         Reset();
+        me->UpdateEntry(NPC_WILTED_FRAYER);
     }
 
     void UpdateAI(uint32 diff) override
     {
-        if (_setPod != 1 && !UpdateVictim())
+        if (!_isDefeated && !UpdateVictim())
             return;
 
-        _events.Update(diff);
-
-        while (uint32 eventId = _events.ExecuteEvent())
+        _scheduler.Update(diff, [this]
         {
-            switch (eventId)
-            {
-                case EVENT_ENSNARE:
-                    DoCastVictim(SPELL_ENSNARE);
-                    _events.ScheduleEvent(EVENT_ENSNARE, 3s, 6s);
-                    break;
-                case EVENT_AURA_CHECK:
-                    if (!me->HasAura(SPELL_SEED_POD))
-                    {
-                        if (GameObject* pod = ObjectAccessor::GetGameObject(*me, _pod))
-                        {
-                            pod->SetRespawnTime(0);
-                            pod->Delete();
-                        }
-                        _pod.Clear();
-                        me->RemoveUnitFlag(UNIT_FLAG_NON_ATTACKABLE_2);
-                        me->SetVisible(true);
-                        me->SetImmuneToAll(false);
-                        me->SetReactState(REACT_AGGRESSIVE);
-                        DoCast(me, SPELL_CRYSTAL_BLOOM);
-                        _events.ScheduleEvent(EVENT_ENSNARE, 2s, 5s);
-                        _setPod = 2;
-                    }
-                    else
-                        _events.ScheduleEvent(EVENT_AURA_CHECK, 1s);
-                    break;
-                default:
-                    break;
-            }
-        }
-
-        DoMeleeAttackIfReady();
+            DoMeleeAttackIfReady();
+        });
     }
 
 private:
-    void _SummPod()
-    {
-        QuaternionData rotation = QuaternionData::fromEulerAnglesZYX(me->GetOrientation(), 0.f, 0.f);
-        if (GameObject* go = me->SummonGameObject(GO_POD, me->GetPosition(), rotation, 90s))
-        {
-            go->SetSpellId(SPELL_SUMM_SEED_POD);
-            _pod = go->GetGUID();
-        }
-    }
-
-    EventMap _events;
-    ObjectGuid _pod;
-    int _setPod;
+    TaskScheduler _scheduler;
+    bool _isDefeated;
 };
 
 struct EG_npc_eidolon_watcher : public SmartAI

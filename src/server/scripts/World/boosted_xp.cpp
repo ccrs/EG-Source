@@ -101,7 +101,7 @@ public:
         EG::SetBoostedDay(active);
         TC_LOG_INFO("misc", "Boosted day is {}.", active ? "active" : "inactive");
 
-        if (!active)
+        if (!active && sWorld->getBoolConfig(CONFIG_XP_BOOST_FORCE_PVP))
             ClearManualPvPFlags();
     }
 
@@ -121,9 +121,10 @@ private:
             return;
 
         EG::SetBoostedDay(active);
-        TC_LOG_INFO("misc", "Boosted day {}, refreshing forced PvP state for all characters.", active ? "started" : "ended");
+        TC_LOG_INFO("misc", "Boosted day {}.", active ? "started" : "ended");
 
-        ApplyBoostedDayPvPState(active);
+        if (sWorld->getBoolConfig(CONFIG_XP_BOOST_FORCE_PVP))
+            ApplyBoostedDayPvPState(active);
     }
 
     time_t _nextCheck;

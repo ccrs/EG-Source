@@ -19,9 +19,11 @@
 #include "Creature.h"
 #include "CreatureAI.h"
 #include "GameObject.h"
+#include "GameTime.h"
 #include "InstanceScript.h"
 #include "Map.h"
 #include "MotionMaster.h"
+#include "ObjectMgr.h"
 #include "ScriptMgr.h"
 #include "TemporarySummon.h"
 #include "WorldStatePackets.h"
@@ -48,8 +50,6 @@ class instance_oculus : public InstanceMapScript
                 SetHeaders(DataHeader);
                 SetBossNumber(EncounterCount);
                 LoadDoorData(doorData);
-
-                CentrifugueConstructCounter = 0;
             }
 
             void OnCreatureCreate(Creature* creature) override
@@ -76,7 +76,7 @@ class instance_oculus : public InstanceMapScript
                         break;
                     case NPC_CENTRIFUGE_CONSTRUCT:
                         if (creature->IsAlive())
-                            DoUpdateWorldState(WORLD_STATE_CENTRIFUGE_CONSTRUCT_AMOUNT, ++CentrifugueConstructCounter);
+                            DoUpdateWorldState(WORLD_STATE_CENTRIFUGE_CONSTRUCT_AMOUNT, GetRemainingConstructs());
                         break;
                     case NPC_BELGARISTRASZ:
                         BelgaristraszGUID = creature->GetGUID();
@@ -142,9 +142,10 @@ class instance_oculus : public InstanceMapScript
 
                 if (creature->GetEntry() == NPC_CENTRIFUGE_CONSTRUCT)
                 {
-                     DoUpdateWorldState(WORLD_STATE_CENTRIFUGE_CONSTRUCT_AMOUNT, --CentrifugueConstructCounter);
+                     uint32 const remainingConstructs = GetRemainingConstructs() - 1;
+                     DoUpdateWorldState(WORLD_STATE_CENTRIFUGE_CONSTRUCT_AMOUNT, remainingConstructs);
 
-                     if (!CentrifugueConstructCounter)
+                     if (!remainingConstructs)
                         if (Creature* varos = instance->GetCreature(VarosGUID))
                             varos->RemoveAllAuras();
                 }
@@ -155,7 +156,7 @@ class instance_oculus : public InstanceMapScript
                 if (GetBossState(DATA_DRAKOS) == DONE && GetBossState(DATA_VAROS) != DONE)
                 {
                     packet.Worldstates.emplace_back(WORLD_STATE_CENTRIFUGE_CONSTRUCT_SHOW, 1);
-                    packet.Worldstates.emplace_back(WORLD_STATE_CENTRIFUGE_CONSTRUCT_AMOUNT, CentrifugueConstructCounter);
+                    packet.Worldstates.emplace_back(WORLD_STATE_CENTRIFUGE_CONSTRUCT_AMOUNT, GetRemainingConstructs());
                 }
                 else
                 {
@@ -185,7 +186,7 @@ class instance_oculus : public InstanceMapScript
                         if (state == DONE)
                         {
                             DoUpdateWorldState(WORLD_STATE_CENTRIFUGE_CONSTRUCT_SHOW, 1);
-                            DoUpdateWorldState(WORLD_STATE_CENTRIFUGE_CONSTRUCT_AMOUNT, CentrifugueConstructCounter);
+                            DoUpdateWorldState(WORLD_STATE_CENTRIFUGE_CONSTRUCT_AMOUNT, GetRemainingConstructs());
                             FreeDragons();
                             if (Creature* varos = instance->GetCreature(VarosGUID))
                                 varos->SetPhaseMask(1, true);
@@ -230,9 +231,10 @@ class instance_oculus : public InstanceMapScript
             {
                 if (type == DATA_CONSTRUCTS)
                 {
-                    if (CentrifugueConstructCounter == 0)
+                    uint32 const remainingConstructs = GetRemainingConstructs();
+                    if (remainingConstructs == 0)
                         return KILL_NO_CONSTRUCT;
-                    else if (CentrifugueConstructCounter == 1)
+                    else if (remainingConstructs == 1)
                         return KILL_ONE_CONSTRUCT;
                     else
                         return KILL_MORE_CONSTRUCT;
@@ -258,6 +260,19 @@ class instance_oculus : public InstanceMapScript
                 }
 
                 return ObjectGuid::Empty;
+            }
+
+            uint32 GetRemainingConstructs() const
+            {
+                uint32 count = 0;
+                for (auto const& pair : sObjectMgr->GetSpawnMetadataForGroup(SPAWN_GROUP_VAROS))
+                {
+                    if (SpawnData const* data = pair.second->ToSpawnData())
+                        if (data->type == SPAWN_TYPE_CREATURE && data->id == NPC_CENTRIFUGE_CONSTRUCT && instance->GetCreatureRespawnTime(data->spawnId) <= GameTime::GetGameTime())
+                            ++count;
+                }
+
+                return count;
             }
 
             void FreeDragons()
@@ -319,8 +334,6 @@ class instance_oculus : public InstanceMapScript
             ObjectGuid BelgaristraszGUID;
             ObjectGuid EternosGUID;
             ObjectGuid VerdisaGUID;
-
-            uint8 CentrifugueConstructCounter;
 
             ObjectGuid EregosCacheGUID;
 

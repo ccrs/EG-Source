@@ -1759,7 +1759,7 @@ bool WorldObject::CanDetectStealthOf(WorldObject const* obj, bool checkAlert) co
         detectionValue -= obj->m_stealth.GetValue(StealthType(i));
 
         // Calculate max distance
-        float visibilityRange = float(detectionValue) * 0.3f + combatReach;
+        float visibilityRange = float(detectionValue) * 0.3f + (checkAlert || GetTypeId() == TYPEID_PLAYER ? combatReach : 0.0f); // EG
 
         // If this unit is an NPC then player detect range doesn't apply
         if (unit && unit->GetTypeId() == TYPEID_PLAYER && visibilityRange > MAX_PLAYER_STEALTH_DETECT_RANGE)

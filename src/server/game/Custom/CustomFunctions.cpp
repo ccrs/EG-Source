@@ -1405,7 +1405,7 @@ void Player::NearTeleportPetToOwner()
 void Player::UpdateHostileAreaState(AreaTableEntry const* zone)
 {
     // a boosted day forces the realm to behave like a PvP realm for flagging purposes
-    bool const boostedForcing = EG::IsBoostedDay() && !HasCustomFlag(CustomFlagsIndex::CUSTOM_HARDCORE, CustomFlags::CUSTOM_FLAG_HARDCORE_ACTIVE);
+    bool const boostedForcing = EG::IsBoostedDay() && sWorld->getBoolConfig(CONFIG_XP_BOOST_FORCE_PVP) && !HasCustomFlag(CustomFlagsIndex::CUSTOM_HARDCORE, CustomFlags::CUSTOM_FLAG_HARDCORE_ACTIVE);
     bool const pvpRules = sWorld->IsPvPRealm() || boostedForcing;
 
     // in PvP, any not controlled zone (except zone->FactionGroupMask == 6, default case)
