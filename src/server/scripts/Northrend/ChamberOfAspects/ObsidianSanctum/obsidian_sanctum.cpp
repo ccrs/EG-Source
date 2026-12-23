@@ -164,7 +164,7 @@ static DrakeData const VesperonData = { DATA_VESPERON, SPELL_POWER_OF_VESPERON, 
 
 struct dummy_dragonAI : public ScriptedAI
 {
-    dummy_dragonAI(Creature* creature, DrakeData const& data) : ScriptedAI(creature), Instance(creature->GetInstanceScript()), _data(data), _encounterRole(false), _called(false)
+    dummy_dragonAI(Creature* creature, DrakeData const& data) : ScriptedAI(creature), Instance(creature->GetInstanceScript()), _data(data), _encounterRole(false), _called(false), _realmOverdue(false)
     {
         Scheduler.SetValidator([this]
         {
@@ -322,7 +322,21 @@ struct dummy_dragonAI : public ScriptedAI
         Scheduler.Schedule(firstOpening, [this, repeatMin, repeatMax](TaskContext context)
         {
             uint32 const openRealms = Instance->GetData(DATA_OPEN_REALMS);
-            if (_encounterRole ? Instance->GetData(DATA_OPEN_SOLO_REALMS) | (openRealms & (1 << _data.DataId)) : openRealms)
+            if (openRealms & (1 << _data.DataId))
+            {
+                _realmOverdue = true;
+                context.Repeat(1s);
+                return;
+            }
+
+            if (_realmOverdue)
+            {
+                _realmOverdue = false;
+                context.Repeat(repeatMin, repeatMax);
+                return;
+            }
+
+            if (_encounterRole ? Instance->GetData(DATA_OPEN_SOLO_REALMS) : openRealms)
             {
                 context.Repeat(10s);
                 return;
@@ -411,6 +425,7 @@ private:
     DrakeData const& _data;
     bool _encounterRole;
     bool _called;
+    bool _realmOverdue;
 };
 
 struct npc_tenebron : public dummy_dragonAI
