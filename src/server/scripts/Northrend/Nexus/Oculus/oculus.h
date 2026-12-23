@@ -103,6 +103,11 @@ enum OCConstructKillState
     KILL_MORE_CONSTRUCT         = 2
 };
 
+enum OCSpawnGroups
+{
+    SPAWN_GROUP_VAROS = 229
+};
+
 enum OCMisc
 {
     POINT_MOVE_OUT              = 1
