@@ -5470,6 +5470,12 @@ void SpellMgr::LoadSpellInfoCorrections()
         spellInfo->RangeEntry = sSpellRangeStore.LookupEntry(37); // 50yd
     });
 
+    // Arcane Field (Novos the Summoner)
+    ApplySpellFix({ 47346 }, [](SpellInfo* spellInfo)
+    {
+        spellInfo->ChannelInterruptFlags = 0;
+    });
+
     for (uint32 i = 0; i < GetSpellInfoStoreSize(); ++i)
     {
         SpellInfo* spellInfo = mSpellInfoMap[i];
