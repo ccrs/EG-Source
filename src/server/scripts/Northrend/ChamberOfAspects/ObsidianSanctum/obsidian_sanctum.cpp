@@ -16,6 +16,7 @@
  */
 
 #include "obsidian_sanctum.h"
+#include "EnumFlag.h"
 #include "G3DPosition.hpp"
 #include "GameObject.h"
 #include "GameObjectData.h"
@@ -93,6 +94,17 @@ enum ObsidianSanctumCreaturesMisc
     POINT_LAND
 };
 
+enum ObsidianSanctumDrakeFlags : uint8
+{
+    DRAKE_FLAG_NONE = 0x00,
+    DRAKE_FLAG_ENCOUNTER_ROLE = 0x01,
+    DRAKE_FLAG_CALLED = 0x02,
+    DRAKE_FLAG_REALM_OPENING_SCHEDULED = 0x04,
+    DRAKE_FLAG_REALM_OVERDUE = 0x08
+};
+
+DEFINE_ENUM_FLAG(ObsidianSanctumDrakeFlags);
+
 static Position const TenebronPortalPosition(3240.1614f, 684.15216f, 90.1206f, 0.76794386f);
 static QuaternionData const TenebronPortalRotation(0.0f, 0.0f, 0.37460613f, 0.92718405f);
 static Position const ShadronPortalPosition(3355.9114f, 515.2172f, 99.09382f, -0.76794386f);
@@ -148,7 +160,7 @@ static std::array<Position, 8> const VesperonCircuit =
     }
 };
 
-struct DrakeData
+struct ObsidianSanctumDrakeData
 {
     uint32 DataId;
     uint32 PowerSpellId;
@@ -156,15 +168,18 @@ struct DrakeData
     QuaternionData const& PortalRotation;
     std::array<Position, 8> const& Circuit;
     Position const& LandingPosition;
+    Seconds FirstRealmOpening;
+    Seconds RealmRepeatMin;
+    Seconds RealmRepeatMax;
 };
 
-static DrakeData const TenebronData = { DATA_TENEBRON, SPELL_POWER_OF_TENEBRON, TenebronPortalPosition, TenebronPortalRotation, TenebronCircuit, TenebronLandingPosition };
-static DrakeData const ShadronData = { DATA_SHADRON, SPELL_POWER_OF_SHADRON, ShadronPortalPosition, ShadronPortalRotation, ShadronCircuit, ShadronLandingPosition };
-static DrakeData const VesperonData = { DATA_VESPERON, SPELL_POWER_OF_VESPERON, VesperonPortalPosition, VesperonPortalRotation, VesperonCircuit, VesperonLandingPosition };
+static ObsidianSanctumDrakeData const TenebronData = { DATA_TENEBRON, SPELL_POWER_OF_TENEBRON, TenebronPortalPosition, TenebronPortalRotation, TenebronCircuit, TenebronLandingPosition, 17s, 60s, 60s };
+static ObsidianSanctumDrakeData const ShadronData = { DATA_SHADRON, SPELL_POWER_OF_SHADRON, ShadronPortalPosition, ShadronPortalRotation, ShadronCircuit, ShadronLandingPosition, 17s, 60s, 65s };
+static ObsidianSanctumDrakeData const VesperonData = { DATA_VESPERON, SPELL_POWER_OF_VESPERON, VesperonPortalPosition, VesperonPortalRotation, VesperonCircuit, VesperonLandingPosition, 20s, 60s, 70s };
 
 struct dummy_dragonAI : public ScriptedAI
 {
-    dummy_dragonAI(Creature* creature, DrakeData const& data) : ScriptedAI(creature), Instance(creature->GetInstanceScript()), _data(data), _encounterRole(false), _called(false), _realmOverdue(false)
+    dummy_dragonAI(Creature* creature, ObsidianSanctumDrakeData const& data) : ScriptedAI(creature), Instance(creature->GetInstanceScript()), _drakeData(data), _flags(DRAKE_FLAG_NONE)
     {
         Scheduler.SetValidator([this]
         {
@@ -174,7 +189,7 @@ struct dummy_dragonAI : public ScriptedAI
 
     void JustEngagedWith(Unit* /*who*/) override
     {
-        if (!_encounterRole)
+        if (!_flags.HasFlag(DRAKE_FLAG_ENCOUNTER_ROLE))
             Talk(SAY_AGGRO);
         DoZoneInCombat();
 
@@ -191,11 +206,51 @@ struct dummy_dragonAI : public ScriptedAI
                     Talk(SAY_BREATH);
             context.Repeat(11s, 21s);
         });
+
+        if (_flags.HasFlag(DRAKE_FLAG_REALM_OPENING_SCHEDULED))
+            return;
+
+        _flags |= DRAKE_FLAG_REALM_OPENING_SCHEDULED;
+        Scheduler.Schedule(_drakeData.FirstRealmOpening, [this](TaskContext context)
+        {
+            uint32 const openRealms = Instance->GetData(DATA_OPEN_REALMS);
+            if (openRealms & (1 << _drakeData.DataId))
+            {
+                _flags |= DRAKE_FLAG_REALM_OVERDUE;
+                context.Repeat(1s);
+                return;
+            }
+
+            if (_flags.HasFlag(DRAKE_FLAG_REALM_OVERDUE))
+            {
+                _flags.RemoveFlag(DRAKE_FLAG_REALM_OVERDUE);
+                context.Repeat(_drakeData.RealmRepeatMin, _drakeData.RealmRepeatMax);
+                return;
+            }
+
+            if (_flags.HasFlag(DRAKE_FLAG_ENCOUNTER_ROLE) ? Instance->GetData(DATA_OPEN_SOLO_REALMS) : openRealms)
+            {
+                context.Repeat(10s);
+                return;
+            }
+
+            Instance->SetData(_flags.HasFlag(DRAKE_FLAG_ENCOUNTER_ROLE) ? DATA_REALM_OPEN_ENCOUNTER : DATA_REALM_OPEN_SOLO, _drakeData.DataId);
+            GameObject* portal = Instance->GetGameObject(DATA_TWILIGHT_PORTAL);
+            if (!portal || !portal->isSpawned())
+            {
+                if (portal)
+                    portal->DespawnOrUnsummon();
+                me->SummonGameObject(GO_TWILIGHT_PORTAL, _flags.HasFlag(DRAKE_FLAG_ENCOUNTER_ROLE) ? SartharionPortalPosition : _drakeData.PortalPosition, _flags.HasFlag(DRAKE_FLAG_ENCOUNTER_ROLE) ? SartharionPortalRotation : _drakeData.PortalRotation, 1h, GO_SUMMON_TIMED_DESPAWN);
+                Talk(EMOTE_OPEN_PORTAL);
+            }
+            OnTwilightRealm();
+            context.Repeat(_drakeData.RealmRepeatMin, _drakeData.RealmRepeatMax);
+        });
     }
 
     void EnterEvadeMode(EvadeReason /*why*/) override
     {
-        if (_encounterRole && Instance->GetCreature(DATA_SARTHARION) && Instance->GetBossState(DATA_SARTHARION) == IN_PROGRESS)
+        if (_flags.HasFlag(DRAKE_FLAG_ENCOUNTER_ROLE) && Instance->GetCreature(DATA_SARTHARION) && Instance->GetBossState(DATA_SARTHARION) == IN_PROGRESS)
         {
             if (!me->IsEngaged())
                 return;
@@ -205,7 +260,7 @@ struct dummy_dragonAI : public ScriptedAI
             return;
         }
 
-        if (me->IsEngaged() && !(Instance->GetData(DATA_OPEN_REALMS) & ~(1 << _data.DataId)))
+        if (me->IsEngaged() && !(Instance->GetData(DATA_OPEN_REALMS) & ~(1 << _drakeData.DataId)))
             DoCastAOE(SPELL_TWILIGHT_SHIFT_REMOVAL_ALL, true);
 
         DespawnForRespawn();
@@ -216,12 +271,12 @@ struct dummy_dragonAI : public ScriptedAI
         switch (action)
         {
             case ACTION_JOIN_ENCOUNTER:
-                _encounterRole = true;
+                _flags |= DRAKE_FLAG_ENCOUNTER_ROLE;
                 me->SetLootMode(0);
                 me->SetReactState(REACT_PASSIVE);
                 me->SetUnitFlag(UNIT_FLAG_UNINTERACTIBLE);
                 DoCastSelf(SPELL_FULL_HEAL, true);
-                DoCastSelf(_data.PowerSpellId, true);
+                DoCastSelf(_drakeData.PowerSpellId, true);
                 me->GetMotionMaster()->LaunchMoveSpline([this](Movement::MoveSplineInit& init)
                 {
                     init.MoveTo(me->GetPositionX(), me->GetPositionY(), me->GetPositionZ() + 2.0f, false);
@@ -243,15 +298,15 @@ struct dummy_dragonAI : public ScriptedAI
                 DespawnForRespawn();
                 break;
             case ACTION_CALL_DRAKE:
-                if (_called)
+                if (_flags.HasFlag(DRAKE_FLAG_CALLED))
                     break;
 
-                _called = true;
+                _flags |= DRAKE_FLAG_CALLED;
                 me->StopMoving();
                 Scheduler.Schedule(4s, [this](TaskContext /*context*/)
                 {
                     Talk(SAY_RESPOND);
-                    me->GetMotionMaster()->MovePoint(POINT_LAND_APPROACH, { .Destination = { _data.LandingPosition.GetPositionX(), _data.LandingPosition.GetPositionY(), _data.LandingPosition.GetPositionZ() + 1.0f }, .GeneratePath = false, .Velocity = 15.0f });
+                    me->GetMotionMaster()->MovePoint(POINT_LAND_APPROACH, { .Destination = { _drakeData.LandingPosition.GetPositionX(), _drakeData.LandingPosition.GetPositionY(), _drakeData.LandingPosition.GetPositionZ() + 1.0f }, .GeneratePath = false, .Velocity = 15.0f });
                 });
                 break;
         }
@@ -260,14 +315,14 @@ struct dummy_dragonAI : public ScriptedAI
     uint32 GetData(uint32 type) const override
     {
         if (type == DATA_ENCOUNTER_ROLE)
-            return _encounterRole;
+            return _flags.HasFlag(DRAKE_FLAG_ENCOUNTER_ROLE);
         return 0;
     }
 
     void DespawnForRespawn()
     {
         Scheduler.CancelAll();
-        Instance->SetData(DATA_REALM_CLOSE_REQUEST, _data.DataId);
+        Instance->SetData(DATA_REALM_CLOSE_REQUEST, _drakeData.DataId);
         me->DespawnOrUnsummon(0s, 30s);
     }
 
@@ -280,14 +335,14 @@ struct dummy_dragonAI : public ScriptedAI
                     break;
 
                 me->SetDisableGravity(true);
-                if (_called)
+                if (_flags.HasFlag(DRAKE_FLAG_CALLED))
                     break;
 
                 me->GetMotionMaster()->LaunchMoveSpline([this](Movement::MoveSplineInit& init)
                 {
                     Movement::PointsArray path;
                     path.push_back(PositionToVector3(me->GetPosition()));
-                    for (Position const& point : _data.Circuit)
+                    for (Position const& point : _drakeData.Circuit)
                         path.push_back(PositionToVector3(point));
                     init.MovebyPath(path);
                     init.SetCyclic();
@@ -297,7 +352,7 @@ struct dummy_dragonAI : public ScriptedAI
                 break;
             case POINT_LAND_APPROACH:
                 if (type == POINT_MOTION_TYPE)
-                    me->GetMotionMaster()->MoveLand(POINT_LAND, _data.LandingPosition);
+                    me->GetMotionMaster()->MoveLand(POINT_LAND, _drakeData.LandingPosition);
                 break;
             case POINT_LAND:
                 if (type != EFFECT_MOTION_TYPE)
@@ -317,57 +372,7 @@ struct dummy_dragonAI : public ScriptedAI
         }
     }
 
-    void ScheduleRealmOpening(Seconds firstOpening, Seconds repeatMin, Seconds repeatMax)
-    {
-        Scheduler.Schedule(firstOpening, [this, repeatMin, repeatMax](TaskContext context)
-        {
-            uint32 const openRealms = Instance->GetData(DATA_OPEN_REALMS);
-            if (openRealms & (1 << _data.DataId))
-            {
-                _realmOverdue = true;
-                context.Repeat(1s);
-                return;
-            }
-
-            if (_realmOverdue)
-            {
-                _realmOverdue = false;
-                context.Repeat(repeatMin, repeatMax);
-                return;
-            }
-
-            if (_encounterRole ? Instance->GetData(DATA_OPEN_SOLO_REALMS) : openRealms)
-            {
-                context.Repeat(10s);
-                return;
-            }
-
-            Instance->SetData(_encounterRole ? DATA_REALM_OPEN_ENCOUNTER : DATA_REALM_OPEN_SOLO, _data.DataId);
-            GameObject* portal = Instance->GetGameObject(DATA_TWILIGHT_PORTAL);
-            if (!portal || !portal->isSpawned())
-            {
-                if (portal)
-                    portal->DespawnOrUnsummon();
-                me->SummonGameObject(GO_TWILIGHT_PORTAL, _encounterRole ? SartharionPortalPosition : _data.PortalPosition, _encounterRole ? SartharionPortalRotation : _data.PortalRotation, 1h, GO_SUMMON_TIMED_DESPAWN);
-                Talk(EMOTE_OPEN_PORTAL);
-            }
-            RealmOpened();
-            context.Repeat(repeatMin, repeatMax);
-        });
-    }
-
-    virtual void RealmOpened()
-    {
-        std::list<TempSummon*> controllers;
-        me->SummonCreatureGroup(_encounterRole ? SUMMON_GROUP_ENCOUNTER_REALM_CONTROLLER : SUMMON_GROUP_REALM_CONTROLLER, &controllers);
-        for (TempSummon* controller : controllers)
-            controller->AI()->SetData(_encounterRole ? DATA_REALM_OPEN_ENCOUNTER : DATA_REALM_OPEN_SOLO, _data.DataId);
-
-        Scheduler.Schedule(2s, [this](TaskContext /*context*/)
-        {
-            Talk(EMOTE_REALM_ADDS);
-        });
-    }
+    virtual void OnTwilightRealm() = 0;
 
     void KilledUnit(Unit* who) override
     {
@@ -379,21 +384,21 @@ struct dummy_dragonAI : public ScriptedAI
     {
         Scheduler.CancelAll();
 
-        if (_encounterRole)
+        if (_flags.HasFlag(DRAKE_FLAG_ENCOUNTER_ROLE))
         {
             me->SetLootRecipient(nullptr);
             me->RemoveDynamicFlag(UNIT_DYNFLAG_LOOTABLE);
         }
         else
-            Instance->SetBossState(_data.DataId, DONE);
+            Instance->SetBossState(_drakeData.DataId, DONE);
 
-        if (!(Instance->GetData(DATA_OPEN_REALMS) & ~(1 << _data.DataId)))
+        if (!(Instance->GetData(DATA_OPEN_REALMS) & ~(1 << _drakeData.DataId)))
             DoCastAOE(SPELL_TWILIGHT_SHIFT_REMOVAL_ALL, true);
-        Instance->SetData(DATA_REALM_CLOSE_REQUEST, _data.DataId);
+        Instance->SetData(DATA_REALM_CLOSE_REQUEST, _drakeData.DataId);
 
         Talk(SAY_DEATH);
 
-        if (!_encounterRole)
+        if (!_flags.HasFlag(DRAKE_FLAG_ENCOUNTER_ROLE))
             return;
 
         Creature* sartharion = Instance->GetCreature(DATA_SARTHARION);
@@ -422,10 +427,8 @@ protected:
     TaskScheduler Scheduler;
 
 private:
-    DrakeData const& _data;
-    bool _encounterRole;
-    bool _called;
-    bool _realmOverdue;
+    ObsidianSanctumDrakeData const& _drakeData;
+    EnumFlag<ObsidianSanctumDrakeFlags> _flags;
 };
 
 struct npc_tenebron : public dummy_dragonAI
@@ -435,7 +438,6 @@ struct npc_tenebron : public dummy_dragonAI
     void JustEngagedWith(Unit* who) override
     {
         dummy_dragonAI::JustEngagedWith(who);
-        ScheduleRealmOpening(17s, 60s, 60s);
 
         if (!GetData(DATA_ENCOUNTER_ROLE))
             return;
@@ -446,7 +448,7 @@ struct npc_tenebron : public dummy_dragonAI
         });
     }
 
-    void RealmOpened() override
+    void OnTwilightRealm() override
     {
         Talk(EMOTE_REALM_ADDS);
 
@@ -465,10 +467,17 @@ struct npc_shadron : public dummy_dragonAI
 {
     npc_shadron(Creature* creature) : dummy_dragonAI(creature, ShadronData) { }
 
-    void JustEngagedWith(Unit* who) override
+    void OnTwilightRealm() override
     {
-        dummy_dragonAI::JustEngagedWith(who);
-        ScheduleRealmOpening(17s, 60s, 65s);
+        std::list<TempSummon*> controllers;
+        me->SummonCreatureGroup(GetData(DATA_ENCOUNTER_ROLE) ? SUMMON_GROUP_ENCOUNTER_REALM_CONTROLLER : SUMMON_GROUP_REALM_CONTROLLER, &controllers);
+        for (TempSummon* controller : controllers)
+            controller->AI()->SetData(GetData(DATA_ENCOUNTER_ROLE) ? DATA_REALM_OPEN_ENCOUNTER : DATA_REALM_OPEN_SOLO, DATA_SHADRON);
+
+        Scheduler.Schedule(2s, [this](TaskContext /*context*/)
+        {
+            Talk(EMOTE_REALM_ADDS);
+        });
     }
 };
 
@@ -476,10 +485,17 @@ struct npc_vesperon : public dummy_dragonAI
 {
     npc_vesperon(Creature* creature) : dummy_dragonAI(creature, VesperonData) { }
 
-    void JustEngagedWith(Unit* who) override
+    void OnTwilightRealm() override
     {
-        dummy_dragonAI::JustEngagedWith(who);
-        ScheduleRealmOpening(20s, 60s, 70s);
+        std::list<TempSummon*> controllers;
+        me->SummonCreatureGroup(GetData(DATA_ENCOUNTER_ROLE) ? SUMMON_GROUP_ENCOUNTER_REALM_CONTROLLER : SUMMON_GROUP_REALM_CONTROLLER, &controllers);
+        for (TempSummon* controller : controllers)
+            controller->AI()->SetData(GetData(DATA_ENCOUNTER_ROLE) ? DATA_REALM_OPEN_ENCOUNTER : DATA_REALM_OPEN_SOLO, DATA_VESPERON);
+
+        Scheduler.Schedule(2s, [this](TaskContext /*context*/)
+        {
+            Talk(EMOTE_REALM_ADDS);
+        });
     }
 };
 
