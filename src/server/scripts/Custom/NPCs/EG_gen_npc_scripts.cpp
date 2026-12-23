@@ -796,7 +796,7 @@ struct EG_npc_crystalline_frayer : public ScriptedAI
         {
             me->SetUnitFlag(UNIT_FLAG_UNINTERACTIBLE);
             me->SetIsCombatDisallowed(true);
-            me->SetImmuneToAll(true);
+            me->SetImmuneToAll(true, false);
             DoCastSelf(SPELL_SUMMON_SEED_POD, true);
             DoCastSelf(SPELL_SEED_POD, true);
             DoCastSelf(IsHeroic() ? SPELL_AURA_OF_REGENERATION_HC : SPELL_AURA_OF_REGENERATION, true);
