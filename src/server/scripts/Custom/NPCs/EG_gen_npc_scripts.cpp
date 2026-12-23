@@ -795,6 +795,7 @@ struct EG_npc_crystalline_frayer : public ScriptedAI
         _scheduler.Schedule(1500ms, [this](TaskContext /*context*/)
         {
             me->SetUnitFlag(UNIT_FLAG_UNINTERACTIBLE);
+            me->SetIsCombatDisallowed(true);
             me->SetImmuneToAll(true);
             DoCastSelf(SPELL_SUMMON_SEED_POD, true);
             DoCastSelf(SPELL_SEED_POD, true);
@@ -821,6 +822,7 @@ struct EG_npc_crystalline_frayer : public ScriptedAI
     {
         me->RemoveUnitFlag(UNIT_FLAG_UNINTERACTIBLE);
         me->SetImmuneToAll(false);
+        me->SetIsCombatDisallowed(false);
     }
 
     void JustDied(Unit* /*killer*/) override
