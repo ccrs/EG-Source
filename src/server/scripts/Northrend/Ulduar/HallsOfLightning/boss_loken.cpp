@@ -25,9 +25,11 @@ EndScriptData */
 #include "ScriptMgr.h"
 #include "halls_of_lightning.h"
 #include "InstanceScript.h"
+#include "PassiveAI.h"
 #include "ScriptedCreature.h"
 #include "SpellMgr.h"
 #include "SpellScript.h"
+#include "TaskScheduler.h"
 
 enum LokenTexts
 {
@@ -47,6 +49,8 @@ enum LokenSpells
 {
     SPELL_ARC_LIGHTNING                           = 52921,
     SPELL_LIGHTNING_NOVA                          = 52960,
+    SPELL_LIGHTNING_NOVA_VISUAL                   = 56502,
+    SPELL_LIGHTNING_MARKER_VISUAL                 = 61585,
 
     SPELL_PULSING_SHOCKWAVE                       = 52961,
     SPELL_PULSING_SHOCKWAVE_AURA                  = 59414
@@ -54,7 +58,8 @@ enum LokenSpells
 
 enum LokenEvents
 {
-    EVENT_ARC_LIGHTNING = 1,
+    EVENT_SUMMON_CONTROLLER = 1,
+    EVENT_ARC_LIGHTNING,
     EVENT_LIGHTNING_NOVA,
     EVENT_RESUME_PULSING_SHOCKWAVE,
     EVENT_INTRO_DIALOGUE
@@ -69,7 +74,8 @@ enum LokenPhases
 
 enum LokenMisc
 {
-    ACHIEV_TIMELY_DEATH_START_EVENT               = 20384
+    ACHIEV_TIMELY_DEATH_START_EVENT               = 20384,
+    SUMMON_GROUP_CONTROLLER                       = 1
 };
 
 /*######
@@ -101,9 +107,10 @@ struct boss_loken : public BossAI
         BossAI::JustEngagedWith(who);
         Talk(SAY_AGGRO);
         events.SetPhase(PHASE_NORMAL);
-        events.ScheduleEvent(EVENT_ARC_LIGHTNING, 15s);
-        events.ScheduleEvent(EVENT_LIGHTNING_NOVA, 20s);
-        events.ScheduleEvent(EVENT_RESUME_PULSING_SHOCKWAVE, 1s);
+        events.ScheduleEvent(EVENT_SUMMON_CONTROLLER, 400ms);
+        events.ScheduleEvent(EVENT_ARC_LIGHTNING, 22700ms);
+        events.ScheduleEvent(EVENT_LIGHTNING_NOVA, 18s);
+        events.ScheduleEvent(EVENT_RESUME_PULSING_SHOCKWAVE, 10700ms);
         instance->DoStartTimedAchievement(ACHIEVEMENT_TIMED_TYPE_EVENT, ACHIEV_TIMELY_DEATH_START_EVENT);
     }
 
@@ -138,26 +145,32 @@ struct boss_loken : public BossAI
 
         events.Update(diff);
 
+        if (me->HasUnitState(UNIT_STATE_CASTING))
+            return;
+
         while (uint32 eventId = events.ExecuteEvent())
         {
             switch (eventId)
             {
+                case EVENT_SUMMON_CONTROLLER:
+                    me->SummonCreatureGroup(SUMMON_GROUP_CONTROLLER);
+                    break;
                 case EVENT_ARC_LIGHTNING:
                     if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0, 0.0f, true))
                         DoCast(target, SPELL_ARC_LIGHTNING);
-                    events.ScheduleEvent(EVENT_ARC_LIGHTNING, 15s, 16s);
+                    events.ScheduleEvent(EVENT_ARC_LIGHTNING, 12s, 18s);
                     break;
                 case EVENT_LIGHTNING_NOVA:
                     Talk(SAY_NOVA);
                     Talk(EMOTE_NOVA);
+                    DoCastSelf(SPELL_LIGHTNING_NOVA_VISUAL, true);
+                    DoCastSelf(SPELL_LIGHTNING_MARKER_VISUAL, true);
                     DoCastAOE(SPELL_LIGHTNING_NOVA);
                     me->RemoveAurasDueToSpell(sSpellMgr->GetSpellIdForDifficulty(SPELL_PULSING_SHOCKWAVE, me));
                     events.ScheduleEvent(EVENT_RESUME_PULSING_SHOCKWAVE, DUNGEON_MODE(5s, 4s)); // Pause Pulsing Shockwave aura
                     events.ScheduleEvent(EVENT_LIGHTNING_NOVA, 20s, 21s);
                     break;
                 case EVENT_RESUME_PULSING_SHOCKWAVE:
-                    DoCast(me, SPELL_PULSING_SHOCKWAVE_AURA, true);
-                    me->ClearUnitState(UNIT_STATE_CASTING); // Workaround to allow DoMeleeAttackIfReady work
                     DoCast(me, SPELL_PULSING_SHOCKWAVE, true);
                     break;
                 case EVENT_INTRO_DIALOGUE:
@@ -167,6 +180,9 @@ struct boss_loken : public BossAI
                 default:
                     break;
             }
+
+            if (me->HasUnitState(UNIT_STATE_CASTING))
+                return;
         }
 
         DoMeleeAttackIfReady();
@@ -199,6 +215,29 @@ struct boss_loken : public BossAI
         bool _isIntroDone;
 };
 
+// 30492 - Loken Controller
+struct EG_npc_loken_controller : public NullCreatureAI
+{
+    EG_npc_loken_controller(Creature* creature) : NullCreatureAI(creature) { }
+
+    void JustAppeared() override
+    {
+        _scheduler.Schedule(2s, [this](TaskContext context)
+        {
+            DoCastSelf(SPELL_PULSING_SHOCKWAVE_AURA, TRIGGERED_IGNORE_CAST_IN_PROGRESS);
+            context.Repeat(2400ms, 4800ms);
+        });
+    }
+
+    void UpdateAI(uint32 diff) override
+    {
+        _scheduler.Update(diff);
+    }
+
+    private:
+        TaskScheduler _scheduler;
+};
+
 // 52942, 59837 - Pulsing Shockwave
 class spell_loken_pulsing_shockwave : public SpellScript
 {
@@ -206,22 +245,18 @@ class spell_loken_pulsing_shockwave : public SpellScript
 
     void CalculateDamage(SpellEffIndex /*effIndex*/)
     {
-        if (!GetHitUnit())
-            return;
-
-        float distance = GetCaster()->GetDistance2d(GetHitUnit());
-        if (distance > 1.0f)
-            SetHitDamage(int32(GetHitDamage() * distance));
+        SetEffectValue(GetEffectValue() + int32(100.0f * GetCaster()->GetExactDist2d(GetHitUnit())));
     }
 
     void Register() override
     {
-        OnEffectHitTarget += SpellEffectFn(spell_loken_pulsing_shockwave::CalculateDamage, EFFECT_0, SPELL_EFFECT_SCHOOL_DAMAGE);
+        OnEffectLaunchTarget += SpellEffectFn(spell_loken_pulsing_shockwave::CalculateDamage, EFFECT_0, SPELL_EFFECT_SCHOOL_DAMAGE);
     }
 };
 
 void AddSC_boss_loken()
 {
     RegisterHallsOfLightningCreatureAI(boss_loken);
+    RegisterHallsOfLightningCreatureAI(EG_npc_loken_controller);
     RegisterSpellScript(spell_loken_pulsing_shockwave);
 }
