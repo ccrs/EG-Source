@@ -23,6 +23,7 @@
 #include "GameObjectAI.h"
 #include "Log.h"
 #include "MapManager.h"
+#include "ObjectAccessor.h"
 #include "ObjectMgr.h"
 #include "ScriptMgr.h"
 #include "Spline.h"
@@ -249,12 +250,21 @@ void Transport::AddPassenger(WorldObject* passenger)
     if (_passengers.insert(passenger).second)
     {
         passenger->SetTransport(this);
-        passenger->m_movementInfo.AddMovementFlag(MOVEMENTFLAG_ONTRANSPORT);
-        passenger->m_movementInfo.transport.guid = GetGUID();
+        if (!passenger->ToUnit() || !passenger->ToUnit()->GetVehicle()) // EG
+        {
+            passenger->m_movementInfo.AddMovementFlag(MOVEMENTFLAG_ONTRANSPORT);
+            passenger->m_movementInfo.transport.guid = GetGUID();
+        }
+
         TC_LOG_DEBUG("entities.transport", "Object {} boarded transport {}.", passenger->GetName(), GetName());
 
         if (Player* plr = passenger->ToPlayer())
             sScriptMgr->OnAddPassenger(this, plr);
+
+        if (Unit* unit = passenger->ToUnit(); unit && unit->IsVehicle()) // EG
+            for (auto const& [_, seat] : unit->GetVehicleKit()->Seats)
+                if (Unit* rider = ObjectAccessor::GetUnit(*unit, seat.Passenger.Guid); rider && rider->IsPlayer() && !rider->GetTransport())
+                    AddPassenger(rider);
     }
 }
 
@@ -279,8 +289,12 @@ void Transport::RemovePassenger(WorldObject* passenger)
     if (erased || _staticPassengers.erase(passenger)) // static passenger can remove itself in case of grid unload
     {
         passenger->SetTransport(nullptr);
-        passenger->m_movementInfo.RemoveMovementFlag(MOVEMENTFLAG_ONTRANSPORT);
-        passenger->m_movementInfo.transport.Reset();
+        if (!passenger->ToUnit() || !passenger->ToUnit()->GetVehicle()) // EG
+        {
+            passenger->m_movementInfo.RemoveMovementFlag(MOVEMENTFLAG_ONTRANSPORT);
+            passenger->m_movementInfo.transport.Reset();
+        }
+
         TC_LOG_DEBUG("entities.transport", "Object {} removed from transport {}.", passenger->GetName(), GetName());
 
         if (Player* plr = passenger->ToPlayer())
@@ -288,6 +302,11 @@ void Transport::RemovePassenger(WorldObject* passenger)
             sScriptMgr->OnRemovePassenger(this, plr);
             plr->SetFallInformation(0, plr->GetPositionZ());
         }
+
+        if (Unit* unit = passenger->ToUnit(); unit && unit->IsVehicle()) // EG
+            for (auto const& [_, seat] : unit->GetVehicleKit()->Seats)
+                if (Unit* rider = ObjectAccessor::GetUnit(*unit, seat.Passenger.Guid); rider && rider->GetTransport() == this)
+                    RemovePassenger(rider);
     }
 }
 

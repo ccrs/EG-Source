@@ -744,6 +744,7 @@ class spell_skadi_ride_vehicle : public AuraScript
         if (!caster)
             return;
 
+        GetTarget()->GetVehicleKit()->RemovePendingEventsForPassenger(caster);
         GetTarget()->GetVehicleKit()->RemovePassenger(caster);
         caster->SetControlled(false, UNIT_STATE_ROOT);
     }

@@ -898,6 +898,15 @@ bool Unit::HasShieldedCast() const
     return 0.0f;
 }
 
+void Vehicle::CancelBoarding(VehicleJoinEvent* event)
+{
+    TC_LOG_DEBUG("entities.vehicle", "Passenger {}, board on vehicle {} cancelled", event->Passenger->GetGUID().ToString(), _me->GetGUID().ToString());
+
+    _pendingJoinEvents.remove(event);
+    event->Target = nullptr;
+    _me->RemoveAurasByType(SPELL_AURA_CONTROL_VEHICLE, event->Passenger->GetGUID());
+}
+
 float Vehicle::GetSeatOrientationOffsetForPassenger(Unit const* passenger) const
 {
     return GetSeatOrientationOffset(GetSeatForPassenger(passenger), GetSeatAddonForSeatOfPassenger(passenger));
@@ -921,13 +930,6 @@ bool Vehicle::NormalizePassengerMovementInfo(Unit const* passenger, MovementInfo
 
     VehicleSeatEntry const* seatInfo = seat->second.SeatInfo;
     VehicleSeatAddon const* seatAddon = seat->second.SeatAddon;
-
-    if (!seatAddon && (seatInfo->Flags & VEHICLE_SEAT_FLAG_ALLOW_TURNING))
-    {
-        static std::unordered_set<uint32> warnedIds;
-        if (warnedIds.insert(seatInfo->ID).second)
-            TC_LOG_WARN("vehicles", "VehicleSeat ID {} has VEHICLE_SEAT_FLAG_ALLOW_TURNING but no VehicleSeatAddon DB row; orientation offset defaults to 0.0f", seatInfo->ID);
-    }
 
     float localX = seatInfo->AttachmentOffset.X;
     float localY = seatInfo->AttachmentOffset.Y;
@@ -1183,13 +1185,16 @@ bool WorldSession::NormalizeTransportMovementInfo(Unit* mover, MovementInfo& mov
             if (moverTransport->GetGUID() == movementInfo.transport.guid)
             {
                 movementInfo.transport.guid = moverTransport->GetGUID();
-                movementInfo.transport.pos  = mover->m_movementInfo.transport.pos;
+                movementInfo.transport.pos.Relocate(mover->GetTransOffsetX(), mover->GetTransOffsetY(), mover->GetTransOffsetZ());
 
                 float wx = movementInfo.transport.pos.GetPositionX();
                 float wy = movementInfo.transport.pos.GetPositionY();
                 float wz = movementInfo.transport.pos.GetPositionZ();
                 float wo = movementInfo.transport.pos.GetOrientation();
                 moverTransport->CalculatePassengerPosition(wx, wy, wz, &wo);
+                if (!Trinity::IsValidMapCoord(wx, wy, wz, wo))
+                    return false;
+
                 movementInfo.pos.Relocate(wx, wy, wz, wo);
                 return true;
             }

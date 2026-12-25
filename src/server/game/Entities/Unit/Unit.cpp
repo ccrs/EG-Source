@@ -9678,6 +9678,17 @@ void Unit::RemoveFromWorld()
         RemoveAllDynObjects();
 
         ExitVehicle();  // Remove applied auras with SPELL_AURA_CONTROL_VEHICLE
+
+        for (auto const& [_, event] : m_Events.GetEvents()) // EG
+        {
+            if (event->Type == EventType::EVENT_TYPE_VEHICLE_JOIN)
+                if (VehicleJoinEvent* joinEvent = static_cast<VehicleJoinEvent*>(event); joinEvent->Target)
+                    joinEvent->Target->CancelBoarding(joinEvent);
+
+            if (!IsInWorld())
+                break;
+        }
+
         UnsummonAllTotems();
         RemoveAllControlled();
 
@@ -12676,12 +12687,10 @@ void Unit::_EnterVehicle(Vehicle* vehicle, int8 seatId, AuraApplication const* a
         }
         else if (seatId >= 0 && seatId == GetTransSeat())
             return;
-        else
-        {
-            //Exit the current vehicle because unit will reenter in a new seat.
-            m_vehicle->GetBase()->RemoveAurasByType(SPELL_AURA_CONTROL_VEHICLE, GetGUID(), aurApp->GetBase());
-        }
     }
+
+    // Exit the current seat or cancel the pending boarding because unit will reenter in a new seat.
+    aurApp->GetTarget()->RemoveAurasByType(SPELL_AURA_CONTROL_VEHICLE, GetGUID(), aurApp->GetBase()); // EG
 
     if (aurApp->GetRemoveMode())
         return;
@@ -12702,12 +12711,6 @@ void Unit::_EnterVehicle(Vehicle* vehicle, int8 seatId, AuraApplication const* a
         }
     }
 
-    // If vehicle flag for fixed position set (cannons), or if the following hardcoded units, then set state rooted
-    //  30236 | Argent Cannon
-    //  39759 | Tankbuster Cannon
-    if ((vehicle->GetVehicleInfo()->Flags & VEHICLE_FLAG_FIXED_POSITION) || vehicle->GetBase()->GetEntry() == 30236 || vehicle->GetBase()->GetEntry() == 39759)
-        SetControlled(true, UNIT_STATE_ROOT);
-
     ASSERT(!m_vehicle);
     (void)vehicle->AddPassenger(this, seatId);
 }
@@ -12715,6 +12718,9 @@ void Unit::_EnterVehicle(Vehicle* vehicle, int8 seatId, AuraApplication const* a
 void Unit::ChangeSeat(int8 seatId, bool next)
 {
     if (!m_vehicle)
+        return;
+
+    if (IsPlayer() && IsInCombat() && m_vehicle->GetBase()->IsPlayer()) // EG
         return;
 
     // Don't change if current and new seat are identical
@@ -12771,9 +12777,14 @@ void Unit::_ExitVehicle(Position const* exitPosition)
 {
     /// It's possible m_vehicle is NULL, when this function is called indirectly from @VehicleJoinEvent::Abort.
     /// In that case it was not possible to add the passenger to the vehicle. The vehicle aura has already been removed
-    /// from the target in the aforementioned function and we don't need to do anything else at this point.
+    /// from the target in the aforementioned function and only the root of the previous seat may be left to release.
     if (!m_vehicle)
+    {
+        if (HasUnitState(UNIT_STATE_ROOT)) // EG
+            SetControlled(false, UNIT_STATE_ROOT);
+
         return;
+    }
 
     UnitVehicleExitParameters parameters = UnitVehicleExitParameters{ };
     if (Creature* creature = m_vehicle->GetBase()->ToCreature())

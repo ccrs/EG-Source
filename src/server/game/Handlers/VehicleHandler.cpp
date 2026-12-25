@@ -30,6 +30,9 @@ void WorldSession::HandleMoveDismissVehicle(WorldPackets::Vehicle::MoveDismissVe
     if (!ValidateMovementInfo(mover, &moveDismissVehicle.Status))
         return;
 
+    if (mover != _player->GetVehicleBase()) // EG
+        return;
+
     // EG - normalize/validate passenger (vehicle) or transport movement info before dismiss
     if (Vehicle* vehicle = mover->GetVehicle())
     {
@@ -107,6 +110,15 @@ void WorldSession::HandleMoveChangeVehicleSeats(WorldPackets::Vehicle::MoveChang
     if (!ValidateMovementInfo(mover, &moveChangeVehicleSeats.Status))
         return;
 
+    if (Vehicle* moverVehicle = mover->GetVehicle()) // EG
+    {
+        if (!moverVehicle->NormalizePassengerMovementInfo(mover, moveChangeVehicleSeats.Status))
+            return;
+    }
+    else if (!NormalizeTransportMovementInfo(mover, moveChangeVehicleSeats.Status))
+        return;
+
+    moveChangeVehicleSeats.Status.time = AdjustClientMovementTime(moveChangeVehicleSeats.Status.time);
     mover->m_movementInfo = moveChangeVehicleSeats.Status;
 
     if (moveChangeVehicleSeats.DstVehicle.IsEmpty())
@@ -144,6 +156,8 @@ void WorldSession::HandleRideVehicleInteract(WorldPackets::Vehicle::RideVehicleI
     if (Player* player = ObjectAccessor::GetPlayer(*_player, rideVehicleInteract.Vehicle))
     {
         if (!player->GetVehicleKit())
+            return;
+        if (_player->IsOnVehicle(player)) // EG
             return;
         if (!player->IsInRaidWith(_player))
             return;
@@ -219,6 +233,6 @@ void WorldSession::HandleMoveSetVehicleRecAck(WorldPackets::Vehicle::MoveSetVehi
 
     WorldPackets::Vehicle::SetVehicleRecID setVehicleRec; // EG
     setVehicleRec.VehicleGUID = mover->GetGUID();
-    setVehicleRec.VehicleRecID = setVehicleRecIdAck.VehicleRecID;
+    setVehicleRec.VehicleRecID = expectedVehicleId;
     mover->SendMessageToSet(setVehicleRec.Write(), _player);
 }

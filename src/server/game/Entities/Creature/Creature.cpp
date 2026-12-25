@@ -2099,6 +2099,7 @@ void Creature::setDeathState(DeathState s)
 
         if (!IsPet())
         {
+            LoadTemplateRoot(); // EG
             LoadCreaturesAddon();
             InitializeMovementFlags(); // EG
         }

@@ -1098,8 +1098,6 @@ void Map::PlayerRelocation(Player* player, float x, float y, float z, float orie
     Cell new_cell(x, y);
 
     player->Relocate(x, y, z, orientation);
-    if (player->IsVehicle())
-        player->GetVehicleKit()->RelocatePassengers();
 
     if (old_cell.DiffGrid(new_cell) || old_cell.DiffCell(new_cell))
     {
@@ -1112,6 +1110,9 @@ void Map::PlayerRelocation(Player* player, float x, float y, float z, float orie
 
         AddToGrid(player, new_cell);
     }
+
+    if (player->IsVehicle()) // EG
+        player->GetVehicleKit()->RelocatePassengers();
 
     player->UpdatePositionData();
     player->UpdateObjectVisibility(false);
