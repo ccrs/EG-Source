@@ -252,13 +252,11 @@ void Vehicle::RemoveAllPassengers()
     /// This will properly "reset" the pending join process for the passenger.
     {
         /// Update vehicle pointer in every pending join event - Abort may be called after vehicle is deleted
-        Vehicle* eventVehicle = _status != STATUS_UNINSTALLING ? this : nullptr;
-
         while (!_pendingJoinEvents.empty())
         {
             VehicleJoinEvent* e = _pendingJoinEvents.front();
             e->ScheduleAbort();
-            e->Target = eventVehicle;
+            e->Target = nullptr; // EG
             _pendingJoinEvents.pop_front();
         }
     }

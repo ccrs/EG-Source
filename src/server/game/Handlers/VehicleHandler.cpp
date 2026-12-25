@@ -93,6 +93,9 @@ void WorldSession::HandleMoveChangeVehicleSeats(WorldPackets::Vehicle::MoveChang
     if (!vehicle)
         return;
 
+    if (mover != vehicle->GetBase()) // EG
+        return;
+
     VehicleSeatEntry const* seat = vehicle->GetSeatForPassenger(GetPlayer());
     if (!seat->CanSwitchFromSeat())
     {
@@ -214,5 +217,8 @@ void WorldSession::HandleMoveSetVehicleRecAck(WorldPackets::Vehicle::MoveSetVehi
     if (expectedVehicleId != setVehicleRecIdAck.VehicleRecID)
         return;
 
-    mover->FinishVehicleKitChange(expectedVehicleId);
+    WorldPackets::Vehicle::SetVehicleRecID setVehicleRec; // EG
+    setVehicleRec.VehicleGUID = mover->GetGUID();
+    setVehicleRec.VehicleRecID = setVehicleRecIdAck.VehicleRecID;
+    mover->SendMessageToSet(setVehicleRec.Write(), _player);
 }

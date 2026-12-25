@@ -9712,12 +9712,9 @@ void Unit::CleanupBeforeRemoveFromMap(bool finalCleanup)
 
     if (IsInWorld())
         RemoveFromWorld();
-    else
-    {
-        // cleanup that must happen even if not in world
-        if (IsVehicle())
-            RemoveVehicleKit();
-    }
+
+    if (IsVehicle()) // EG
+        RemoveVehicleKit(true);
 
     ASSERT(GetGUID());
 
@@ -11861,6 +11858,8 @@ bool Unit::CreateVehicleKit(uint32 id, uint32 creatureEntry, bool loading /*= fa
     VehicleEntry const* vehInfo = sVehicleStore.LookupEntry(id);
     if (!vehInfo)
         return false;
+
+    RemoveVehicleKit(true); // EG
 
     m_vehicleKit = Trinity::make_unique_trackable<Vehicle>(this, vehInfo, creatureEntry);
     m_updateFlag |= UPDATEFLAG_VEHICLE;
