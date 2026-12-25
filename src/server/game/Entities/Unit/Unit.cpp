@@ -8184,15 +8184,7 @@ void Unit::Mount(uint32 mount, uint32 VehicleId, uint32 creatureEntry)
     {
         // mount as a vehicle
         if (VehicleId)
-        {
-            if (CreateVehicleKit(VehicleId, creatureEntry))
-            {
-                player->SendOnCancelExpectedVehicleRideAura();
-
-                // mounts can also have accessories
-                GetVehicleKit()->InstallAllAccessories(false);
-            }
-        }
+            CreateVehicleKit(VehicleId, creatureEntry, !IsInWorld());
 
         // unsummon pet
         Pet* pet = player->GetPet();
@@ -9671,7 +9663,12 @@ void Unit::RemoveFromWorld()
             ai->OnDespawn();
 
         if (IsVehicle())
-            RemoveVehicleKit(true);
+        {
+            if (IsPlayer())
+                GetVehicleKit()->RemoveAllPassengers();
+            else
+                RemoveVehicleKit(true);
+        }
 
         RemoveCharmAuras();
         RemoveBindSightAuras();
@@ -11891,6 +11888,22 @@ void Unit::RemoveVehicleKit(bool onRemoveFromWorld /*= false*/)
     RemoveNpcFlag(UNIT_NPC_FLAG_SPELLCLICK | UNIT_NPC_FLAG_PLAYER_VEHICLE);
 }
 
+void Unit::FinishVehicleKitChange(uint32 vehicleId)
+{
+    WorldPackets::Vehicle::SetVehicleRecID setVehicleRec;
+    setVehicleRec.VehicleGUID = GetGUID();
+    setVehicleRec.VehicleRecID = vehicleId;
+    SendMessageToSet(setVehicleRec.Write(), true);
+
+    if (vehicleId && IsPlayer())
+    {
+        ToPlayer()->SendOnCancelExpectedVehicleRideAura();
+
+        // mounts can also have accessories
+        GetVehicleKit()->InstallAllAccessories(false);
+    }
+}
+
 bool Unit::IsOnVehicle(Unit const* vehicle) const
 {
     return m_vehicle && m_vehicle == vehicle->GetVehicleKit();
@@ -13690,10 +13703,7 @@ void Unit::SendSetVehicleRecId(uint32 vehicleId)
         playerMover->SendDirectMessage(moveSetVehicleRec.Write());
     }
 
-    WorldPackets::Vehicle::SetVehicleRecID setVehicleRec;
-    setVehicleRec.VehicleGUID = GetGUID();
-    setVehicleRec.VehicleRecID = vehicleId;
-    SendMessageToSet(setVehicleRec.Write(), true);
+    FinishVehicleKitChange(vehicleId);
 }
 
 bool Unit::IsSplineEnabled() const
