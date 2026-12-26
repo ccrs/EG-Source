@@ -19076,10 +19076,11 @@ void Player::SaveToDB(CharacterDatabaseTransaction trans, bool create /* = false
             stmt->setFloat(index++, finiteAlways(GetTeleportDest().GetOrientation()));
         }
 
-        stmt->setFloat(index++, finiteAlways(GetTransOffsetX()));
-        stmt->setFloat(index++, finiteAlways(GetTransOffsetY()));
-        stmt->setFloat(index++, finiteAlways(GetTransOffsetZ()));
-        stmt->setFloat(index++, finiteAlways(GetTransOffsetO()));
+        Position const& transOffset = GetTransport() && GetVehicleRoot() ? GetVehicleRoot()->GetTransOffset() : GetTransOffset(); // EG
+        stmt->setFloat(index++, finiteAlways(transOffset.GetPositionX()));
+        stmt->setFloat(index++, finiteAlways(transOffset.GetPositionY()));
+        stmt->setFloat(index++, finiteAlways(transOffset.GetPositionZ()));
+        stmt->setFloat(index++, finiteAlways(transOffset.GetOrientation()));
         ObjectGuid::LowType transLowGUID = 0;
         if (Transport* transport = GetTransport())
             if (transport->GetGUID().IsMOTransport())

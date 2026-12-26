@@ -702,7 +702,7 @@ void Spell::SendForcedSpellCooldown()
 
 void Unit::ExitVehicleHandling(Vehicle* vehicle, Position const& pos, UnitVehicleExitParameters params)
 {
-    if (params.ExitSpline && IsInWorld() && !m_Events.HasEventType(EventType::EVENT_TYPE_VEHICLE_JOIN))
+    if (params.ExitSpline && IsInWorld() && !IsDuringRemoveFromWorld() && (!GetTransport() || GetTransport()->IsInWorld()) && !m_Events.HasEventType(EventType::EVENT_TYPE_VEHICLE_JOIN))
     {
         Position safePos = pos;
         bool const posValid = !(std::fabs(pos.GetPositionX()) < 0.01f && std::fabs(pos.GetPositionY()) < 0.01f) && pos.GetPositionZ() > INVALID_HEIGHT;
@@ -714,6 +714,8 @@ void Unit::ExitVehicleHandling(Vehicle* vehicle, Position const& pos, UnitVehicl
         }
 
         float const vehicleCollisionHeight = vehicle->GetBase()->GetCollisionHeight();
+
+        GetMotionMaster()->Remove(EFFECT_MOTION_TYPE, MOTION_SLOT_ACTIVE, MOTION_PRIORITY_HIGHEST, MOTION_MODE_OVERRIDE);
 
         if (!IsAlive() && GetTypeId() == TYPEID_PLAYER)
         {
@@ -759,12 +761,22 @@ void Unit::ExitVehicleHandling(Vehicle* vehicle, Position const& pos, UnitVehicl
                 init.SetTransportExit();
             };
 
-            GenericMovementGenerator* movement = new GenericMovementGenerator(std::move(initializer), EFFECT_MOTION_TYPE, EVENT_VEHICLE_EXIT);
-            movement->Priority = MOTION_PRIORITY_HIGHEST;
-            movement->Mode = MOTION_MODE_OVERRIDE;
-            if (serverDrivenFallEligible)
-                movement->AddFlag(MOVEMENTGENERATOR_FLAG_PERSIST_ON_DEATH);
-            GetMotionMaster()->Add(movement);
+            if (vehicle->GetBase()->IsPlayer())
+            {
+                ImmediateMovementGenerator* movement = new ImmediateMovementGenerator(std::move(initializer), EFFECT_MOTION_TYPE, EVENT_VEHICLE_EXIT);
+                movement->Priority = MOTION_PRIORITY_HIGHEST;
+                movement->Mode = MOTION_MODE_OVERRIDE;
+                GetMotionMaster()->Add(movement);
+            }
+            else
+            {
+                GenericMovementGenerator* movement = new GenericMovementGenerator(std::move(initializer), EFFECT_MOTION_TYPE, EVENT_VEHICLE_EXIT);
+                movement->Priority = MOTION_PRIORITY_HIGHEST;
+                movement->Mode = MOTION_MODE_OVERRIDE;
+                if (serverDrivenFallEligible)
+                    movement->AddFlag(MOVEMENTGENERATOR_FLAG_PERSIST_ON_DEATH);
+                GetMotionMaster()->Add(movement);
+            }
         }
     }
 

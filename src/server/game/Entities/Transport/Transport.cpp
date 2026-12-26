@@ -699,9 +699,10 @@ void Transport::DelayedTeleportTransport()
     for (_passengerTeleportItr = _passengers.begin(); _passengerTeleportItr != _passengers.end();)
     {
         WorldObject* obj = (*_passengerTeleportItr++);
+        Unit* vehicleRoot = obj->ToUnit() ? obj->ToUnit()->GetVehicleRoot() : nullptr; // EG
 
         float destX, destY, destZ, destO;
-        obj->m_movementInfo.transport.pos.GetPosition(destX, destY, destZ, destO);
+        (vehicleRoot ? vehicleRoot : obj)->GetTransOffset().GetPosition(destX, destY, destZ, destO); // EG
         TransportBase::CalculatePassengerPosition(destX, destY, destZ, &destO, x, y, z, o);
 
         switch (obj->GetTypeId())

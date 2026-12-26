@@ -848,6 +848,9 @@ bool VehicleJoinEvent::Execute(uint64, uint32)
     Passenger->SetVehicle(Target);
     Seat->second.Passenger.Guid = Passenger->GetGUID();
     Seat->second.Passenger.IsUninteractible = Passenger->HasUnitFlag(UNIT_FLAG_UNINTERACTIBLE);
+    if (Transport* transport = Target->GetBase()->GetTransport(); transport && Passenger->IsPlayer() && !Passenger->GetTransport()) // EG
+        transport->AddPassenger(Passenger);
+
     if (Seat->second.SeatInfo->CanEnterOrExit())
     {
         ASSERT(Target->UsableSeatNum);

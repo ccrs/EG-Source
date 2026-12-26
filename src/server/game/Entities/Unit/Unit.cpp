@@ -8220,16 +8220,17 @@ void Unit::Dismount()
     if (Player* thisPlayer = ToPlayer())
         thisPlayer->SendMovementSetCollisionHeight(thisPlayer->GetCollisionHeight());
 
-    WorldPacket data(SMSG_DISMOUNT, 8);
-    data << GetPackGUID();
-    SendMessageToSet(&data, true);
-
     // dismount as a vehicle
     if (GetTypeId() == TYPEID_PLAYER && GetVehicleKit())
     {
         // Remove vehicle from player
+        GetVehicleKit()->RemoveAllPassengers(); // EG
         RemoveVehicleKit();
     }
+
+    WorldPacket data(SMSG_DISMOUNT, 8); // EG
+    data << GetPackGUID();
+    SendMessageToSet(&data, true);
 
     RemoveAurasWithInterruptFlags(AURA_INTERRUPT_FLAG_NOT_MOUNTED);
 
@@ -12842,7 +12843,14 @@ void Unit::_ExitVehicle(Position const* exitPosition)
         {
             if (seatAddon->ExitParameter == VehicleExitParameters::VehicleExitParamOffset)
             {
-                pos.RelocateOffset({ seatAddon->ExitParameterX, seatAddon->ExitParameterY, seatAddon->ExitParameterZ, seatAddon->ExitParameterO });
+                if (vehicle->GetBase()->IsPlayer())
+                {
+                    Position const collisionPos = vehicle->GetBase()->GetFirstCollisionPosition(std::hypot(seatAddon->ExitParameterX, seatAddon->ExitParameterY), std::atan2(seatAddon->ExitParameterY, seatAddon->ExitParameterX));
+                    pos.Relocate(collisionPos.GetPositionX(), collisionPos.GetPositionY(), std::max(pos.GetPositionZ(), collisionPos.GetPositionZ()) + seatAddon->ExitParameterZ);
+                }
+                else
+                    pos.RelocateOffset({ seatAddon->ExitParameterX, seatAddon->ExitParameterY, seatAddon->ExitParameterZ, seatAddon->ExitParameterO });
+
                 pos.SetOrientation(GetOrientation());
             }
             else if (seatAddon->ExitParameter == VehicleExitParameters::VehicleExitParamDest)
