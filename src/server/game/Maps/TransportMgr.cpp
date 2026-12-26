@@ -127,7 +127,7 @@ void TransportMgr::GeneratePath(GameObjectTemplate const* goInfo, TransportTempl
     uint32 pathId = goInfo->moTransport.taxiPathId;
     TaxiPathNodeList const& path = sTaxiPathNodesByPath[pathId];
     std::vector<KeyFrame>& keyFrames = transport->keyFrames;
-    Movement::PointsArray splinePath, allPoints;
+    Movement::PointsArray allPoints; // EG
     bool mapChange = false;
     for (size_t i = 0; i < path.size(); ++i)
         allPoints.push_back(G3D::Vector3(path[i]->Loc.X, path[i]->Loc.Y, path[i]->Loc.Z));
@@ -160,7 +160,6 @@ void TransportMgr::GeneratePath(GameObjectTemplate const* goInfo, TransportTempl
                 k.InitialOrientation = Position::NormalizeOrientation(std::atan2(h.y, h.x) + float(M_PI));
 
                 keyFrames.push_back(k);
-                splinePath.push_back(G3D::Vector3(node_i->Loc.X, node_i->Loc.Y, node_i->Loc.Z));
                 transport->mapsUsed.insert(k.Node->ContinentID);
             }
         }
@@ -168,19 +167,12 @@ void TransportMgr::GeneratePath(GameObjectTemplate const* goInfo, TransportTempl
             mapChange = false;
     }
 
-    if (splinePath.size() >= 2)
+    if (keyFrames.size() >= 2) // EG
     {
         // Remove special catmull-rom spline points
-        if (!keyFrames.front().IsStopFrame() && !keyFrames.front().Node->ArrivalEventID && !keyFrames.front().Node->DepartureEventID)
-        {
-            splinePath.erase(splinePath.begin());
-            keyFrames.erase(keyFrames.begin());
-        }
+        keyFrames.erase(keyFrames.begin());
         if (!keyFrames.back().IsStopFrame() && !keyFrames.back().Node->ArrivalEventID && !keyFrames.back().Node->DepartureEventID)
-        {
-            splinePath.pop_back();
             keyFrames.pop_back();
-        }
     }
 
     ASSERT(!keyFrames.empty());
@@ -205,17 +197,9 @@ void TransportMgr::GeneratePath(GameObjectTemplate const* goInfo, TransportTempl
     transport->accelTime = speed / accel;
     transport->accelDist = accel_dist;
 
-    int32 firstStop = -1;
-    int32 lastStop = -1;
-
     // first cell is arrived at by teleportation :S
     keyFrames[0].DistFromPrev = 0;
     keyFrames[0].Index = 1;
-    if (keyFrames[0].IsStopFrame())
-    {
-        firstStop = 0;
-        lastStop = 0;
-    }
 
     // find the rest of the distances between key points
     // Every path segment has its own spline
@@ -226,8 +210,23 @@ void TransportMgr::GeneratePath(GameObjectTemplate const* goInfo, TransportTempl
         {
             size_t extra = !keyFrames[i - 1].Teleport ? 1 : 0;
             std::shared_ptr<TransportSpline> spline = std::make_shared<TransportSpline>();
-            spline->init_spline(&splinePath[start], i - start + extra, Movement::SplineBase::ModeCatmullrom);
-            spline->initLengths();
+            Movement::PointsArray legPoints(allPoints.begin() + keyFrames[start].Node->NodeIndex, allPoints.begin() + keyFrames[i + extra - 1].Node->NodeIndex + 3); // EG
+            SplineRawInitializer legIniter(legPoints);
+            spline->init_spline_custom(legIniter);
+            double legLength = 0.0;
+            auto lengthCacher = [&legLength](TransportSpline const& legSpline, int32 index)
+            {
+                G3D::Vector3 previousPoint = legSpline.getPoint(index);
+                for (uint32 step = 1; step <= 20; ++step)
+                {
+                    G3D::Vector3 point;
+                    legSpline.evaluate_percent(index, float(step) / 20.0f, point);
+                    legLength += (point - previousPoint).length();
+                    previousPoint = point;
+                }
+                return legLength;
+            };
+            spline->initLengths(lengthCacher);
             for (size_t j = start; j < i + extra; ++j)
             {
                 keyFrames[j].Index = j - start + 1;
@@ -247,42 +246,33 @@ void TransportMgr::GeneratePath(GameObjectTemplate const* goInfo, TransportTempl
 
             start = i;
         }
-
-        if (keyFrames[i].IsStopFrame())
-        {
-            // remember first stop frame
-            if (firstStop == -1)
-                firstStop = i;
-            lastStop = i;
-        }
     }
 
     keyFrames.back().NextDistFromPrev = keyFrames.front().DistFromPrev;
 
-    if (firstStop == -1 || lastStop == -1)
-        firstStop = lastStop = 0;
-
     // at stopping keyframes, we define distSinceStop == 0,
     // and distUntilStop is to the next stopping keyframe.
     // this is required to properly handle cases of two stopping frames in a row (yes they do exist)
-    float tmpDist = 0.0f;
+    float tmpDist = 2.0f * accel_dist; // EG
     for (size_t i = 0; i < keyFrames.size(); ++i)
     {
-        int32 j = (i + lastStop) % keyFrames.size();
-        if (keyFrames[j].IsStopFrame() || j == lastStop)
+        if (keyFrames[i].IsStopFrame())
             tmpDist = 0.0f;
         else
-            tmpDist += keyFrames[j].DistFromPrev;
-        keyFrames[j].DistSinceStop = tmpDist;
+            tmpDist += keyFrames[i].DistFromPrev;
+        keyFrames[i].DistSinceStop = tmpDist;
+        if (keyFrames[i].Teleport)
+            tmpDist = 2.0f * accel_dist;
     }
 
-    tmpDist = 0.0f;
-    for (int32 i = int32(keyFrames.size()) - 1; i >= 0; i--)
+    for (int32 i = int32(keyFrames.size()) - 1; i >= 0; i--) // EG
     {
-        int32 j = (i + firstStop) % keyFrames.size();
-        tmpDist += keyFrames[(j + 1) % keyFrames.size()].DistFromPrev;
-        keyFrames[j].DistUntilStop = tmpDist;
-        if (keyFrames[j].IsStopFrame() || j == firstStop)
+        if (keyFrames[i].Teleport)
+            tmpDist = 2.0f * accel_dist;
+        else
+            tmpDist += keyFrames[i + 1].DistFromPrev;
+        keyFrames[i].DistUntilStop = tmpDist;
+        if (keyFrames[i].IsStopFrame())
             tmpDist = 0.0f;
     }
 
@@ -312,16 +302,8 @@ void TransportMgr::GeneratePath(GameObjectTemplate const* goInfo, TransportTempl
             keyFrames[i].TimeTo = std::sqrt(2 * keyFrames[i].DistUntilStop / accel);
         else // at full speed
             keyFrames[i].TimeTo = (keyFrames[i].DistUntilStop / speed) + (0.5f * speed / accel);
-    }
 
-    // calculate tFrom times from tTo times
-    float segmentTime = 0.0f;
-    for (size_t i = 0; i < keyFrames.size(); ++i)
-    {
-        int32 j = (i + lastStop) % keyFrames.size();
-        if (keyFrames[j].IsStopFrame() || j == lastStop)
-            segmentTime = keyFrames[j].TimeTo;
-        keyFrames[j].TimeFrom = segmentTime - keyFrames[j].TimeTo;
+        keyFrames[i].TimeFrom = (total_dist < 2 * accel_dist ? 2.0f * std::sqrt(total_dist / accel) : total_dist / speed + speed / accel) - keyFrames[i].TimeTo; // EG
     }
 
     // calculate path times
@@ -335,7 +317,9 @@ void TransportMgr::GeneratePath(GameObjectTemplate const* goInfo, TransportTempl
 
     for (size_t i = 1; i < keyFrames.size(); ++i)
     {
-        curPathTime += keyFrames[i - 1].TimeTo;
+        if (!keyFrames[i - 1].Teleport) // EG
+            curPathTime += keyFrames[i - 1].TimeTo - (keyFrames[i].IsStopFrame() ? 0.0f : keyFrames[i].TimeTo);
+
         if (keyFrames[i].IsStopFrame())
         {
             keyFrames[i].ArriveTime = uint32(curPathTime * float(IN_MILLISECONDS));
@@ -345,7 +329,6 @@ void TransportMgr::GeneratePath(GameObjectTemplate const* goInfo, TransportTempl
         }
         else
         {
-            curPathTime -= keyFrames[i].TimeTo;
             keyFrames[i].ArriveTime = uint32(curPathTime * float(IN_MILLISECONDS));
             keyFrames[i - 1].NextArriveTime = keyFrames[i].ArriveTime;
             keyFrames[i].DepartureTime = keyFrames[i].ArriveTime;

@@ -49,11 +49,10 @@ class TC_GAME_API LocalTransport : public Transport
         // Full length of the animation in milliseconds.
         uint32 GetPeriod() const { return m_goValue.Transport.AnimationInfo ? m_goValue.Transport.AnimationInfo->TotalTime : GetPauseTime() + 2; }
 
-        // Length the path-progress fraction is taken over: the full animation length, overriding the base.
+        // Full animation length, overriding the pause time the base returns.
         uint32 GetTransportPeriod() const override;
         uint32 GetTransportPathTimer() const override;
 
-        bool IsTransportStopped() const override { return _stopped; }
         bool IsPhaseVisibleFor(uint32 phaseMask) const override { return InSamePhase(phaseMask); }
 
         void SetNeedDoInitialRelocation(bool val) { _needDoInitialRelocation = val; }

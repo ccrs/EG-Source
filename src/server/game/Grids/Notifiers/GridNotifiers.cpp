@@ -23,6 +23,7 @@
 #include "Transport.h"
 #include "ObjectAccessor.h"
 #include "CellImpl.h"
+#include "Vehicle.h"
 
 using namespace Trinity;
 
@@ -56,6 +57,28 @@ void VisibleNotifier::SendToSelf()
                         break;
                     default:
                         break;
+                }
+            }
+        }
+    }
+
+    std::vector<Unit*> carriers(i_visibleNow.begin(), i_visibleNow.end()); // EG
+    for (std::size_t i = 0; i < carriers.size(); ++i)
+    {
+        if (Vehicle* vehicle = carriers[i]->GetVehicleKit())
+        {
+            for (auto const& [_, seat] : vehicle->Seats)
+            {
+                if (Unit* passenger = ObjectAccessor::GetUnit(i_player, seat.Passenger.Guid))
+                {
+                    vis_guids.erase(passenger->GetGUID());
+
+                    if (Player* player = passenger->ToPlayer())
+                        i_player.UpdateVisibilityOf(player, i_data, i_visibleNow);
+                    else
+                        i_player.UpdateVisibilityOf(passenger->ToCreature(), i_data, i_visibleNow);
+
+                    carriers.push_back(passenger);
                 }
             }
         }
@@ -154,6 +177,11 @@ void PlayerRelocationNotifier::Visit(PlayerMapType &m)
             continue;
 
         player->UpdateVisibilityOf(&i_player);
+
+        if (Vehicle* vehicle = i_player.GetVehicleKit()) // EG
+            for (auto const& [_, seat] : vehicle->Seats)
+                if (Unit* passenger = ObjectAccessor::GetUnit(i_player, seat.Passenger.Guid))
+                    player->UpdateVisibilityOf(passenger);
     }
 }
 

@@ -112,6 +112,7 @@
 #include "UpdateFieldFlags.h"
 #include "UpdateMask.h"
 #include "Util.h"
+#include "Vehicle.h"
 #include "VehiclePackets.h"
 #include "Weather.h"
 #include "WeatherMgr.h"
@@ -1442,7 +1443,12 @@ bool Player::TeleportTo(uint32 mapid, float x, float y, float z, float orientati
                 transport->RemovePassenger(this);
         }
         else
+        {
+            if (mapid != GetMapId() && IsVehicle()) // EG
+                GetVehicleKit()->RemoveAllPassengers();
+
             transport->RemovePassenger(this);
+        }
     }
 
     // The player was ported to another map and loses the duel immediately.
@@ -19214,10 +19220,11 @@ void Player::SaveToDB(CharacterDatabaseTransaction trans, bool create /* = false
             stmt->setFloat(index++, finiteAlways(GetTeleportDest().GetOrientation()));
         }
 
-        stmt->setFloat(index++, finiteAlways(GetTransOffsetX()));
-        stmt->setFloat(index++, finiteAlways(GetTransOffsetY()));
-        stmt->setFloat(index++, finiteAlways(GetTransOffsetZ()));
-        stmt->setFloat(index++, finiteAlways(GetTransOffsetO()));
+        Position const& transOffset = GetTransport() && GetVehicleRoot() ? GetVehicleRoot()->GetTransOffset() : GetTransOffset(); // EG
+        stmt->setFloat(index++, finiteAlways(transOffset.GetPositionX()));
+        stmt->setFloat(index++, finiteAlways(transOffset.GetPositionY()));
+        stmt->setFloat(index++, finiteAlways(transOffset.GetPositionZ()));
+        stmt->setFloat(index++, finiteAlways(transOffset.GetOrientation()));
         ObjectGuid::LowType transLowGUID = 0;
         if (Transport* transport = GetTransport())
             if (transport->GetGUID().IsMOTransport())
@@ -22605,6 +22612,24 @@ void Player::SendInitialPacketsAfterAddToMap()
         setCompoundState << uint16(SMSG_MOVE_SET_CAN_FLY);
         setCompoundState << GetPackGUID();
         setCompoundState << uint32(GetMovementCounterAndInc());
+    }
+
+    if (Vehicle const* vehicleKit = GetVehicleKit())
+    {
+        setCompoundState << uint8(2 + GetPackGUID().size() + 4 + 4);
+        setCompoundState << uint16(SMSG_FORCE_SET_VEHICLE_REC_ID);
+        setCompoundState << GetPackGUID();
+        setCompoundState << uint32(GetMovementCounterAndInc());
+        setCompoundState << int32(vehicleKit->GetVehicleInfo()->ID);
+
+        // SMSG_FORCE_SET_VEHICLE_REC_ID is not handled by client, we won't be expecting ACK
+        // It also cannot be immediately handled during login because control vehicle aura fails due to visibility
+        // HACK: just delay to next update
+        m_Events.AddEventAtOffset([this]
+        {
+            if (Vehicle const* vehicleKit = GetVehicleKit())
+                FinishVehicleKitChange(vehicleKit->GetVehicleInfo()->ID);
+        }, 0ms);
     }
 
     if (setCompoundState.size() > 4)

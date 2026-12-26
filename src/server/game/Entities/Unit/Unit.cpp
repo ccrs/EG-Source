@@ -8184,15 +8184,7 @@ void Unit::Mount(uint32 mount, uint32 VehicleId, uint32 creatureEntry)
     {
         // mount as a vehicle
         if (VehicleId)
-        {
-            if (CreateVehicleKit(VehicleId, creatureEntry))
-            {
-                player->SendOnCancelExpectedVehicleRideAura();
-
-                // mounts can also have accessories
-                GetVehicleKit()->InstallAllAccessories(false);
-            }
-        }
+            CreateVehicleKit(VehicleId, creatureEntry, !IsInWorld());
 
         // unsummon pet
         Pet* pet = player->GetPet();
@@ -8228,16 +8220,17 @@ void Unit::Dismount()
     if (Player* thisPlayer = ToPlayer())
         thisPlayer->SendMovementSetCollisionHeight(thisPlayer->GetCollisionHeight());
 
-    WorldPacket data(SMSG_DISMOUNT, 8);
-    data << GetPackGUID();
-    SendMessageToSet(&data, true);
-
     // dismount as a vehicle
     if (GetTypeId() == TYPEID_PLAYER && GetVehicleKit())
     {
         // Remove vehicle from player
+        GetVehicleKit()->RemoveAllPassengers(); // EG
         RemoveVehicleKit();
     }
+
+    WorldPacket data(SMSG_DISMOUNT, 8); // EG
+    data << GetPackGUID();
+    SendMessageToSet(&data, true);
 
     RemoveAurasWithInterruptFlags(AURA_INTERRUPT_FLAG_NOT_MOUNTED);
 
@@ -9671,7 +9664,12 @@ void Unit::RemoveFromWorld()
             ai->OnDespawn();
 
         if (IsVehicle())
-            RemoveVehicleKit(true);
+        {
+            if (IsPlayer())
+                GetVehicleKit()->RemoveAllPassengers();
+            else
+                RemoveVehicleKit(true);
+        }
 
         RemoveCharmAuras();
         RemoveBindSightAuras();
@@ -9681,6 +9679,17 @@ void Unit::RemoveFromWorld()
         RemoveAllDynObjects();
 
         ExitVehicle();  // Remove applied auras with SPELL_AURA_CONTROL_VEHICLE
+
+        for (auto const& [_, event] : m_Events.GetEvents()) // EG
+        {
+            if (event->Type == EventType::EVENT_TYPE_VEHICLE_JOIN)
+                if (VehicleJoinEvent* joinEvent = static_cast<VehicleJoinEvent*>(event); joinEvent->Target)
+                    joinEvent->Target->CancelBoarding(joinEvent);
+
+            if (!IsInWorld())
+                break;
+        }
+
         UnsummonAllTotems();
         RemoveAllControlled();
 
@@ -9715,12 +9724,9 @@ void Unit::CleanupBeforeRemoveFromMap(bool finalCleanup)
 
     if (IsInWorld())
         RemoveFromWorld();
-    else
-    {
-        // cleanup that must happen even if not in world
-        if (IsVehicle())
-            RemoveVehicleKit();
-    }
+
+    if (IsVehicle()) // EG
+        RemoveVehicleKit(true);
 
     ASSERT(GetGUID());
 
@@ -11874,6 +11880,8 @@ bool Unit::CreateVehicleKit(uint32 id, uint32 creatureEntry, bool loading /*= fa
     if (!vehInfo)
         return false;
 
+    RemoveVehicleKit(true); // EG
+
     m_vehicleKit = Trinity::make_unique_trackable<Vehicle>(this, vehInfo, creatureEntry);
     m_updateFlag |= UPDATEFLAG_VEHICLE;
     m_unitTypeMask |= UNIT_MASK_VEHICLE;
@@ -11898,6 +11906,22 @@ void Unit::RemoveVehicleKit(bool onRemoveFromWorld /*= false*/)
     m_updateFlag &= ~UPDATEFLAG_VEHICLE;
     m_unitTypeMask &= ~UNIT_MASK_VEHICLE;
     RemoveNpcFlag(UNIT_NPC_FLAG_SPELLCLICK | UNIT_NPC_FLAG_PLAYER_VEHICLE);
+}
+
+void Unit::FinishVehicleKitChange(uint32 vehicleId)
+{
+    WorldPackets::Vehicle::SetVehicleRecID setVehicleRec;
+    setVehicleRec.VehicleGUID = GetGUID();
+    setVehicleRec.VehicleRecID = vehicleId;
+    SendMessageToSet(setVehicleRec.Write(), true);
+
+    if (vehicleId && IsPlayer())
+    {
+        ToPlayer()->SendOnCancelExpectedVehicleRideAura();
+
+        // mounts can also have accessories
+        GetVehicleKit()->InstallAllAccessories(false);
+    }
 }
 
 bool Unit::IsOnVehicle(Unit const* vehicle) const
@@ -12700,12 +12724,10 @@ void Unit::_EnterVehicle(Vehicle* vehicle, int8 seatId, AuraApplication const* a
         }
         else if (seatId >= 0 && seatId == GetTransSeat())
             return;
-        else
-        {
-            //Exit the current vehicle because unit will reenter in a new seat.
-            m_vehicle->GetBase()->RemoveAurasByType(SPELL_AURA_CONTROL_VEHICLE, GetGUID(), aurApp->GetBase());
-        }
     }
+
+    // Exit the current seat or cancel the pending boarding because unit will reenter in a new seat.
+    aurApp->GetTarget()->RemoveAurasByType(SPELL_AURA_CONTROL_VEHICLE, GetGUID(), aurApp->GetBase()); // EG
 
     if (aurApp->GetRemoveMode())
         return;
@@ -12726,12 +12748,6 @@ void Unit::_EnterVehicle(Vehicle* vehicle, int8 seatId, AuraApplication const* a
         }
     }
 
-    // If vehicle flag for fixed position set (cannons), or if the following hardcoded units, then set state rooted
-    //  30236 | Argent Cannon
-    //  39759 | Tankbuster Cannon
-    if ((vehicle->GetVehicleInfo()->Flags & VEHICLE_FLAG_FIXED_POSITION) || vehicle->GetBase()->GetEntry() == 30236 || vehicle->GetBase()->GetEntry() == 39759)
-        SetControlled(true, UNIT_STATE_ROOT);
-
     ASSERT(!m_vehicle);
     (void)vehicle->AddPassenger(this, seatId);
 }
@@ -12739,6 +12755,9 @@ void Unit::_EnterVehicle(Vehicle* vehicle, int8 seatId, AuraApplication const* a
 void Unit::ChangeSeat(int8 seatId, bool next)
 {
     if (!m_vehicle)
+        return;
+
+    if (IsPlayer() && IsInCombat() && m_vehicle->GetBase()->IsPlayer()) // EG
         return;
 
     // Don't change if current and new seat are identical
@@ -12795,9 +12814,14 @@ void Unit::_ExitVehicle(Position const* exitPosition)
 {
     /// It's possible m_vehicle is NULL, when this function is called indirectly from @VehicleJoinEvent::Abort.
     /// In that case it was not possible to add the passenger to the vehicle. The vehicle aura has already been removed
-    /// from the target in the aforementioned function and we don't need to do anything else at this point.
+    /// from the target in the aforementioned function and only the root of the previous seat may be left to release.
     if (!m_vehicle)
+    {
+        if (HasUnitState(UNIT_STATE_ROOT)) // EG
+            SetControlled(false, UNIT_STATE_ROOT);
+
         return;
+    }
 
     UnitVehicleExitParameters parameters = UnitVehicleExitParameters{ };
     if (Creature* creature = m_vehicle->GetBase()->ToCreature())
@@ -12855,7 +12879,14 @@ void Unit::_ExitVehicle(Position const* exitPosition)
         {
             if (seatAddon->ExitParameter == VehicleExitParameters::VehicleExitParamOffset)
             {
-                pos.RelocateOffset({ seatAddon->ExitParameterX, seatAddon->ExitParameterY, seatAddon->ExitParameterZ, seatAddon->ExitParameterO });
+                if (vehicle->GetBase()->IsPlayer())
+                {
+                    Position const collisionPos = vehicle->GetBase()->GetFirstCollisionPosition(std::hypot(seatAddon->ExitParameterX, seatAddon->ExitParameterY), std::atan2(seatAddon->ExitParameterY, seatAddon->ExitParameterX));
+                    pos.Relocate(collisionPos.GetPositionX(), collisionPos.GetPositionY(), std::max(pos.GetPositionZ(), collisionPos.GetPositionZ()) + seatAddon->ExitParameterZ);
+                }
+                else
+                    pos.RelocateOffset({ seatAddon->ExitParameterX, seatAddon->ExitParameterY, seatAddon->ExitParameterZ, seatAddon->ExitParameterO });
+
                 pos.SetOrientation(GetOrientation());
             }
             else if (seatAddon->ExitParameter == VehicleExitParameters::VehicleExitParamDest)
@@ -13726,10 +13757,7 @@ void Unit::SendSetVehicleRecId(uint32 vehicleId)
         playerMover->SendDirectMessage(moveSetVehicleRec.Write());
     }
 
-    WorldPackets::Vehicle::SetVehicleRecID setVehicleRec;
-    setVehicleRec.VehicleGUID = GetGUID();
-    setVehicleRec.VehicleRecID = vehicleId;
-    SendMessageToSet(setVehicleRec.Write(), true);
+    FinishVehicleKitChange(vehicleId);
 }
 
 bool Unit::IsSplineEnabled() const

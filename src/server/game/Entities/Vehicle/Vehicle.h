@@ -70,6 +70,7 @@ class TC_GAME_API Vehicle : public TransportBase
         VehicleSeatEntry const* GetSeatForPassenger(Unit const* passenger) const;
 
         void RemovePendingEventsForPassenger(Unit* passenger);
+        void CancelBoarding(VehicleJoinEvent* event); // EG
 
         Milliseconds GetDespawnDelay();
 
@@ -109,7 +110,7 @@ class TC_GAME_API Vehicle : public TransportBase
         }
 
         void RemovePendingEvent(VehicleJoinEvent* e);
-        void RemovePendingEventsForSeat(int8 seatId);
+        void RemovePendingEventsForSeat(VehicleJoinEvent const* e); // EG
 
         bool HasPendingEventForSeat(int8 seatId) const;
 
@@ -128,6 +129,7 @@ class TC_GAME_API Vehicle : public TransportBase
 class TC_GAME_API VehicleJoinEvent : public BasicEvent
 {
     friend class Vehicle;
+    friend class Unit; // EG
     protected:
         VehicleJoinEvent(Vehicle* v, Unit* u) : Target(v), Passenger(u), Seat(Target->Seats.end())
         {

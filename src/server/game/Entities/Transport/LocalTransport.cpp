@@ -97,7 +97,6 @@ void LocalTransport::BoardScriptedPassenger(WorldObject* passenger)
 
 uint32 LocalTransport::GetTransportPeriod() const
 {
-    // the progress fraction is taken over the full animation length, not the pause time the base returns
     return GetPeriod();
 }
 
