@@ -1968,6 +1968,7 @@ public:
             handler->PSendSysMessage("| - Visuals flags = %u", target->GetCustomFlags(CustomFlagsIndex::CUSTOM_VISUALS));
             handler->PSendSysMessage("| - Hardcore flags = %u", target->GetCustomFlags(CustomFlagsIndex::CUSTOM_HARDCORE));
             handler->PSendSysMessage("| - Realm First block flags = %u", target->GetCustomFlags(CustomFlagsIndex::CUSTOM_REALM_FIRST_BLOCK));
+            handler->PSendSysMessage("| - Auto Learn flags = %u", target->GetCustomFlags(CustomFlagsIndex::CUSTOM_AUTO_LEARN));
         }
 
         return true;

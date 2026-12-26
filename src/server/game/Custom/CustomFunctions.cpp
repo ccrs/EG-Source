@@ -300,6 +300,9 @@ bool EG::CanEarnRealmFirst(Player const* player, AchievementEntry const* achieve
     if (player->GetCustomFlags(CustomFlagsIndex::CUSTOM_XPRATE_FLAGS) > CustomFlags::CUSTOM_FLAG_NONE)
         return false;
 
+    if (player->GetCustomFlags(CustomFlagsIndex::CUSTOM_AUTO_LEARN) > CustomFlags::CUSTOM_FLAG_NONE)
+        return false;
+
     return true;
 }
 

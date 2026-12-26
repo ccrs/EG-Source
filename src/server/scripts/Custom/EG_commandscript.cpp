@@ -475,8 +475,8 @@ public:
 
         if (active)
         {
-            player->AddCustomFlag(CustomFlagsIndex::CUSTOM_AUTO_LEARN, CustomFlags::CUSTOM_FLAG_AUTO_LEARN_ACTIVE);
-            handler->SendSysMessage("Auto learn activated, class spells from trainers and class quests will be learned automatically and for free. Class mounts, flight forms, mage teleports and mage portals are still learned at the trainer.");
+            player->AddCustomFlag(CustomFlagsIndex::CUSTOM_AUTO_LEARN, CustomFlags(CUSTOM_FLAG_AUTO_LEARN_ACTIVE | CUSTOM_FLAG_AUTO_LEARN_USED));
+            handler->SendSysMessage("Auto learn activated, class spells from trainers and class quests will be learned automatically and for free. Class mounts, flight forms, mage teleports and mage portals are still learned at the trainer. This character can no longer earn realm first achievements, even if auto learn is deactivated.");
             EG::LearnClassSpells(player);
         }
         else

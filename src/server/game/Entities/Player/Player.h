@@ -977,6 +977,7 @@ enum CustomFlags : uint16
     CUSTOM_FLAG_REALM_FIRST_BLOCKED = 0x01,
 
     CUSTOM_FLAG_AUTO_LEARN_ACTIVE = 0x01,
+    CUSTOM_FLAG_AUTO_LEARN_USED = 0x02,
 };
 
 class TC_GAME_API Player : public Unit, public GridObject<Player>
