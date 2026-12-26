@@ -30,6 +30,7 @@
 #include "ScriptMgr.h"
 #include "SpellAuraEffects.h"
 #include "TemporarySummon.h"
+#include "Transport.h"
 #include "Unit.h"
 #include "Util.h"
 
@@ -206,22 +207,14 @@ void Vehicle::ApplyAllImmunities()
         _me->ApplySpellImmune(0, IMMUNITY_STATE, SPELL_AURA_MOD_DAMAGE_PERCENT_TAKEN, true);
     }
 
-    // If vehicle flag for fixed position set (cannons), or if the following hardcoded units, then set state rooted
-    //  30236 | Argent Cannon
-    //  39759 | Tankbuster Cannon
-    if ((GetVehicleInfo()->Flags & VEHICLE_FLAG_FIXED_POSITION) || GetBase()->GetEntry() == 30236 || GetBase()->GetEntry() == 39759)
-        _me->SetControlled(true, UNIT_STATE_ROOT);
-
     // Different immunities for vehicles goes below
     switch (GetVehicleInfo()->ID)
     {
-        // code below prevents a bug with movable cannons
         case 160: // Strand of the Ancients
         case 244: // Wintergrasp
         case 510: // Isle of Conquest
         case 452: // Isle of Conquest
         case 543: // Isle of Conquest
-            _me->SetControlled(true, UNIT_STATE_ROOT);
             // why we need to apply this? we can simple add immunities to slow mechanic in DB
             _me->ApplySpellImmune(0, IMMUNITY_STATE, SPELL_AURA_MOD_DECREASE_SPEED, true);
             break;
@@ -255,17 +248,14 @@ void Vehicle::RemoveAllPassengers()
 {
     TC_LOG_DEBUG("entities.vehicle", "Vehicle::RemoveAllPassengers. Entry: {}, {}", _creatureEntry, _me->GetGUID().ToString());
 
-    /// Setting to_Abort to true will cause @VehicleJoinEvent::Abort to be executed on next @Unit::UpdateEvents call
+    /// A join event without a vehicle executes @VehicleJoinEvent::Abort on next @Unit::UpdateEvents call
     /// This will properly "reset" the pending join process for the passenger.
     {
         /// Update vehicle pointer in every pending join event - Abort may be called after vehicle is deleted
-        Vehicle* eventVehicle = _status != STATUS_UNINSTALLING ? this : nullptr;
-
         while (!_pendingJoinEvents.empty())
         {
             VehicleJoinEvent* e = _pendingJoinEvents.front();
-            e->ScheduleAbort();
-            e->Target = eventVehicle;
+            e->Target = nullptr; // EG
             _pendingJoinEvents.pop_front();
         }
     }
@@ -475,7 +465,7 @@ bool Vehicle::AddPassenger(Unit* unit, int8 seatId)
 
         if (seat == Seats.end()) // no available seat
         {
-            e->ScheduleAbort();
+            CancelBoarding(e); // EG
             return false;
         }
 
@@ -487,7 +477,7 @@ bool Vehicle::AddPassenger(Unit* unit, int8 seatId)
         seat = Seats.find(seatId);
         if (seat == Seats.end())
         {
-            e->ScheduleAbort();
+            CancelBoarding(e); // EG
             return false;
         }
 
@@ -746,24 +736,27 @@ void Vehicle::RemovePendingEvent(VehicleJoinEvent* e)
 }
 
 /**
- * @fn void Vehicle::RemovePendingEventsForSeat(uint8 seatId)
+ * @fn void Vehicle::RemovePendingEventsForSeat(VehicleJoinEvent const* e)
  *
- * @brief Removes any pending events for given seatId. Executed when a @VehicleJoinEvent::Execute is called
+ * @brief Cancels any other pending events for the seat of given event. Executed when a @VehicleJoinEvent::Execute is called
  *
  * @author Machiavelli
  * @date 23-2-2013
  *
- * @param seatId Identifier for the seat.
+ * @param e The VehicleJoinEvent* that takes the seat. It loses its vehicle if a cancelled passenger caused an Uninstall.
  */
 
-void Vehicle::RemovePendingEventsForSeat(int8 seatId)
+void Vehicle::RemovePendingEventsForSeat(VehicleJoinEvent const* e)
 {
     for (PendingJoinEventContainer::iterator itr = _pendingJoinEvents.begin(); itr != _pendingJoinEvents.end();)
     {
-        if ((*itr)->Seat->first == seatId)
+        if (*itr != e && (*itr)->Seat->first == e->Seat->first) // EG
         {
-            (*itr)->ScheduleAbort();
-            _pendingJoinEvents.erase(itr++);
+            CancelBoarding(*itr);
+            if (!e->Target)
+                return;
+
+            itr = _pendingJoinEvents.begin();
         }
         else
             ++itr;
@@ -787,7 +780,7 @@ void Vehicle::RemovePendingEventsForPassenger(Unit* passenger)
     {
         if ((*itr)->Passenger == passenger)
         {
-            (*itr)->ScheduleAbort();
+            (*itr)->Target = nullptr; // EG
             _pendingJoinEvents.erase(itr++);
         }
         else
@@ -812,6 +805,14 @@ void Vehicle::RemovePendingEventsForPassenger(Unit* passenger)
 
 bool VehicleJoinEvent::Execute(uint64, uint32)
 {
+    if (!Target) // EG
+    {
+        if (!Passenger->GetVehicle() && !Passenger->m_Events.HasEventType(EventType::EVENT_TYPE_VEHICLE_JOIN))
+            Abort(0);
+
+        return true;
+    }
+
     ASSERT(Passenger->IsInWorld());
     ASSERT(Target && Target->GetBase()->IsInWorld());
 
@@ -825,11 +826,10 @@ bool VehicleJoinEvent::Execute(uint64, uint32)
     AuraApplication const* aurApp = (*itr)->GetBase()->GetApplicationOfTarget(Target->GetBase()->GetGUID());
     ASSERT(aurApp && !aurApp->GetRemoveMode());
 
-    Target->RemovePendingEventsForSeat(Seat->first);
-    Target->RemovePendingEventsForPassenger(Passenger);
+    Target->RemovePendingEventsForSeat(this); // EG
 
     // Passenger might've died in the meantime - abort if this is the case
-    if (!Passenger->IsAlive())
+    if (!Target || !Passenger->IsAlive() || Passenger->IsInFlight() || Target->GetBase()->IsOnVehicle(Passenger)) // EG
     {
         Abort(0);
         return true;
@@ -840,9 +840,24 @@ bool VehicleJoinEvent::Execute(uint64, uint32)
     if (Passenger->GetVehicle())
         Passenger->ExitVehicle();
 
+    if (!Target || !Passenger->IsInWorld() || !Passenger->IsAlive()) // EG
+    {
+        Abort(0);
+        return true;
+    }
+
+    VehicleSeatEntry const* veSeat = Seat->second.SeatInfo; // EG
+    VehicleSeatAddon const* veSeatAddon = Seat->second.SeatAddon;
+
+    if (Transport* transport = Passenger->GetTransport(); transport && Passenger->IsPlayer() && transport != Target->GetBase()->GetTransport()) // EG
+        transport->RemovePassenger(Passenger);
+
     Passenger->SetVehicle(Target);
     Seat->second.Passenger.Guid = Passenger->GetGUID();
     Seat->second.Passenger.IsUninteractible = Passenger->HasUnitFlag(UNIT_FLAG_UNINTERACTIBLE);
+    if (Transport* transport = Target->GetBase()->GetTransport(); transport && Passenger->IsPlayer() && !Passenger->GetTransport()) // EG
+        transport->AddPassenger(Passenger);
+
     if (Seat->second.SeatInfo->CanEnterOrExit())
     {
         ASSERT(Target->UsableSeatNum);
@@ -859,9 +874,6 @@ bool VehicleJoinEvent::Execute(uint64, uint32)
     Passenger->InterruptNonMeleeSpells(false);
     Passenger->RemoveAurasByType(SPELL_AURA_MOUNTED);
 
-    VehicleSeatEntry const* veSeat = Seat->second.SeatInfo;
-    VehicleSeatAddon const* veSeatAddon = Seat->second.SeatAddon;
-
     Player* player = Passenger->ToPlayer();
     if (player)
     {
@@ -877,6 +889,12 @@ bool VehicleJoinEvent::Execute(uint64, uint32)
 
         // This is not perfectly mirroring official behavior (aura removal is delayed, most likely on heartbeat)
         player->RemoveAurasWithInterruptFlags(AURA_INTERRUPT_FLAG_NOT_SEATED);
+    }
+
+    if (!Target) // EG
+    {
+        Abort(0);
+        return true;
     }
 
     if (veSeat->HasFlag(VEHICLE_SEAT_FLAG_PASSENGER_NOT_SELECTABLE))
@@ -912,13 +930,15 @@ bool VehicleJoinEvent::Execute(uint64, uint32)
         veSeat->HasFlag(VEHICLE_SEAT_FLAG_CAN_CONTROL))
     {
         // handles SMSG_CLIENT_CONTROL
-        if (!Target->GetBase()->SetCharmedBy(Passenger, CHARM_TYPE_VEHICLE, aurApp))
+        if (!Target->GetBase()->SetCharmedBy(Passenger, CHARM_TYPE_VEHICLE, aurApp) || !Target) // EG
         {
             // charming failed, probably aura was removed by relocation/scripts/whatever
             Abort(0);
             return true;
         }
     }
+
+    Target->RemovePendingEvent(this); // EG
 
     Passenger->SendClearTarget();                            // SMSG_BREAK_TARGET
     Passenger->SetControlled(true, UNIT_STATE_ROOT);         // SMSG_FORCE_ROOT - In some cases we send SMSG_SPLINE_MOVE_ROOT here (for creatures)
@@ -964,23 +984,9 @@ bool VehicleJoinEvent::Execute(uint64, uint32)
 
 void VehicleJoinEvent::Abort(uint64)
 {
-    /// Check if the Vehicle was already uninstalled, in which case all auras were removed already
-    if (Target)
-    {
-        TC_LOG_DEBUG("entities.vehicle", "Passenger {}, board on vehicle {} SeatId: {} cancelled",
-            Passenger->GetGUID().ToString(), Target->GetBase()->GetGUID().ToString(), (int32)Seat->first);
-
-        /// Remove the pending event when Abort was called on the event directly
-        Target->RemovePendingEvent(this);
-
-        /// @SPELL_AURA_CONTROL_VEHICLE auras can be applied even when the passenger is not (yet) on the vehicle.
-        /// When this code is triggered it means that something went wrong in @Vehicle::AddPassenger, and we should remove
-        /// the aura manually.
-        Target->GetBase()->RemoveAurasByType(SPELL_AURA_CONTROL_VEHICLE, Passenger->GetGUID());
-    }
-    else
-        TC_LOG_DEBUG("entities.vehicle", "Passenger {}, board on uninstalled vehicle SeatId: {} cancelled",
-            Passenger->GetGUID().ToString(), (int32)Seat->first);
+    /// A cancelled event has no vehicle anymore, its aura was already removed
+    if (Target) // EG
+        Target->CancelBoarding(this);
 
     if (Passenger->IsInWorld() && Passenger->HasUnitTypeMask(UNIT_MASK_ACCESSORY))
         Passenger->ToCreature()->DespawnOrUnsummon();

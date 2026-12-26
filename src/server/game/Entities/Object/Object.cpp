@@ -423,7 +423,9 @@ void Object::BuildMovementUpdate(ByteBuffer* data, uint16 flags) const
         ASSERT(unit->GetVehicleKit());
         ASSERT(unit->GetVehicleKit()->GetVehicleInfo());
         *data << uint32(unit->GetVehicleKit()->GetVehicleInfo()->ID);
-        if (unit->HasUnitMovementFlag(MOVEMENTFLAG_ONTRANSPORT))
+        if (unit->IsCreature() && unit->GetVehicleKit()->GetVehicleInfo()->Flags & VEHICLE_FLAG_FIXED_POSITION) // EG
+            *data << float((unit->HasUnitMovementFlag(MOVEMENTFLAG_ONTRANSPORT) ? unit->ToCreature()->GetTransportHomePosition() : unit->ToCreature()->GetHomePosition()).GetOrientation());
+        else if (unit->HasUnitMovementFlag(MOVEMENTFLAG_ONTRANSPORT))
             *data << float(unit->GetTransOffsetO());
         else
             *data << float(unit->GetOrientation());

@@ -2792,13 +2792,21 @@ void GameObject::BuildValuesUpdate(uint8 updateType, ByteBuffer* data, Player co
                     case GAMEOBJECT_TYPE_TRANSPORT:
                     case GAMEOBJECT_TYPE_MAP_OBJ_TRANSPORT:
                     {
-                        if (uint32 transportPeriod = GetTransportPeriod())
+                        uint32 const transportPeriod = GetTransportPeriod(); // EG
+                        uint32 const pauseTime = GetGoType() == GAMEOBJECT_TYPE_TRANSPORT && ToTransport() ? GetUInt32Value(GAMEOBJECT_LEVEL) : 0;
+                        if (pauseTime && pauseTime < transportPeriod)
+                        {
+                            uint32 const progress = m_goValue.Transport.PathProgress;
+                            if (GetGoState() == GO_STATE_ACTIVE)
+                                pathProgress = int16(uint16(float(std::min(progress, pauseTime)) / float(pauseTime) * 65535.0f));
+                            else if (progress >= pauseTime)
+                                pathProgress = int16(uint16(float(progress - pauseTime) / float(transportPeriod - pauseTime) * 65535.0f));
+                        }
+                        else if (transportPeriod)
                         {
                             float timer = float(m_goValue.Transport.PathProgress % transportPeriod);
                             pathProgress = int16(timer / float(transportPeriod) * 65535.0f);
                         }
-                        if (pathProgress == 0 && IsTransportStopped())
-                            pathProgress = -1;
                         break;
                     }
                     default:

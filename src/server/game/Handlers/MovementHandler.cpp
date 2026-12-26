@@ -21,6 +21,7 @@
 #include "Battleground.h"
 #include "Common.h"
 #include "Corpse.h"
+#include "Creature.h"
 #include "GameTime.h"
 #include "GameClient.h"
 #include "InstanceSaveMgr.h"
@@ -75,7 +76,7 @@ bool WorldSession::ValidateMovementInfo(Unit const* mover, MovementInfo* mi) con
     if (!mi->pos.IsPositionValid())
         return false;
 
-    if (!GetPlayer()->GetVehicleBase() || !(GetPlayer()->GetVehicle()->GetVehicleInfo()->Flags & VEHICLE_FLAG_FIXED_POSITION))
+    if ((!GetPlayer()->GetVehicleBase() || !(GetPlayer()->GetVehicle()->GetVehicleInfo()->Flags & VEHICLE_FLAG_FIXED_POSITION)) && (!mover->IsCreature() || !mover->ToCreature()->GetMovementTemplate().IsRooted())) // EG
         REMOVE_VIOLATING_FLAGS(mi->HasMovementFlag(MOVEMENTFLAG_ROOT), MOVEMENTFLAG_ROOT);
 
     /*! This must be a packet spoofing attempt. MOVEMENTFLAG_ROOT sent from the client is not valid
