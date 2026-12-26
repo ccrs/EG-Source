@@ -433,6 +433,34 @@ class EG_Hardcore : public PlayerScript
         }
 };
 
+class EG_AutoLearn : public PlayerScript
+{
+    public:
+        EG_AutoLearn() : PlayerScript("EG_AutoLearn") { }
+
+        void OnFreeTalentPointsChanged(Player* player, uint32 /*points*/) override
+        {
+            LearnIfActive(player);
+        }
+
+        void OnLevelChanged(Player* player, uint8 /*oldLevel*/) override
+        {
+            LearnIfActive(player);
+        }
+
+        void OnLogin(Player* player, bool /*firstLogin*/) override
+        {
+            LearnIfActive(player);
+        }
+
+    private:
+        static void LearnIfActive(Player* player)
+        {
+            if (player->IsInWorld() && player->HasCustomFlag(CustomFlagsIndex::CUSTOM_AUTO_LEARN, CustomFlags::CUSTOM_FLAG_AUTO_LEARN_ACTIVE))
+                EG::LearnClassSpells(player);
+        }
+};
+
 class EG_AnticheatPlayerScript : public PlayerScript
 {
     public:
@@ -457,6 +485,7 @@ void AddSC_EG_player_scripts()
     new EG_XPRate();
     new EG_LevelMilestones();
     new EG_Hardcore();
+    new EG_AutoLearn();
     if (sWorld->getBoolConfig(CONFIG_ANTICHEAT_ENABLE))
         new EG_AnticheatPlayerScript();
 }

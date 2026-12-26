@@ -907,6 +907,7 @@ enum CustomFlagsIndex : uint16
     CUSTOM_XPRATE_CREDIT = 11,
     CUSTOM_MILESTONE_REWARD = 12,
     CUSTOM_REALM_FIRST_BLOCK = 13,
+    CUSTOM_AUTO_LEARN = 14,
     CUSTOM_FLAGS_MAX
 };
 
@@ -974,6 +975,8 @@ enum CustomFlags : uint16
     CUSTOM_FLAG_MILESTONE_REWARD_80 = 0x08,
 
     CUSTOM_FLAG_REALM_FIRST_BLOCKED = 0x01,
+
+    CUSTOM_FLAG_AUTO_LEARN_ACTIVE = 0x01,
 };
 
 class TC_GAME_API Player : public Unit, public GridObject<Player>

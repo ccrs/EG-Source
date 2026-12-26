@@ -66,6 +66,7 @@ public:
             { "transmogrification", transmogrificationSettings },
             { "aoeloot",            HandleAOELoot, rbac::RBAC_PERM_COMMAND_CUSTOM_CHARACTER_SETTINGS, Console::No },
             { "account",            accountSettings },
+            { "autoLearn",          HandleAutoLearn, rbac::RBAC_PERM_COMMAND_CUSTOM_CHARACTER_SETTINGS, Console::No },
             { "xpRate",             HandleXPRate, rbac::RBAC_PERM_COMMAND_CUSTOM_CHARACTER_SETTINGS, Console::No },
             { "masquerade",         HandleRaceMasquerade, rbac::RBAC_PERM_COMMAND_CUSTOM_CHARACTER_SETTINGS, Console::No },
             { "weaponSkill",        HandleWeaponSkill, rbac::RBAC_PERM_COMMAND_CUSTOM_CHARACTER_SETTINGS, Console::No },
@@ -459,6 +460,29 @@ public:
         {
             player->RemoveCustomFlag(CustomFlagsIndex::CUSTOM_WEAPON_SKILL, CustomFlags::CUSTOM_FLAG_WEAPON_SKILL_ACTIVE);
             handler->SendSysMessage("Weapon Skill setting deactivated, related skills may need leveling from now on.");
+        }
+        return true;
+    }
+
+    static bool HandleAutoLearn(ChatHandler* handler, bool active)
+    {
+        Player* player = handler->GetSession()->GetPlayer();
+        if (!player)
+            return false;
+
+        if (CheckHardcore(handler, player))
+            return true;
+
+        if (active)
+        {
+            player->AddCustomFlag(CustomFlagsIndex::CUSTOM_AUTO_LEARN, CustomFlags::CUSTOM_FLAG_AUTO_LEARN_ACTIVE);
+            handler->SendSysMessage("Auto learn activated, class spells from trainers and class quests will be learned automatically and for free. Class mounts, flight forms, mage teleports and mage portals are still learned at the trainer.");
+            EG::LearnClassSpells(player);
+        }
+        else
+        {
+            player->RemoveCustomFlag(CustomFlagsIndex::CUSTOM_AUTO_LEARN, CustomFlags::CUSTOM_FLAG_AUTO_LEARN_ACTIVE);
+            handler->SendSysMessage("Auto learn deactivated.");
         }
         return true;
     }

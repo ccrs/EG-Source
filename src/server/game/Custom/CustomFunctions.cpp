@@ -76,6 +76,7 @@
 #include "StringConvert.h"
 #include "TemporarySummon.h"
 #include "TradeData.h"
+#include "Trainer.h"
 #include "Transmogrification.h"
 #include "Transport.h"
 #include "Unit.h"
@@ -115,6 +116,81 @@ namespace
         54729, // spell_winged_steed_of_the_ebon_blade
         75973, // spell_x53_touring_rocket
     };
+
+    constexpr std::array<uint32, 34> AutoLearnExcludedSpellIds =
+    {
+        1710, // Summon Felsteed
+        3561, // Teleport: Stormwind
+        3562, // Teleport: Ironforge
+        3563, // Teleport: Undercity
+        3565, // Teleport: Darnassus
+        3566, // Teleport: Thunder Bluff
+        3567, // Teleport: Orgrimmar
+        10059, // Portal: Stormwind
+        11416, // Portal: Ironforge
+        11417, // Portal: Orgrimmar
+        11418, // Portal: Undercity
+        11419, // Portal: Darnassus
+        11420, // Portal: Thunder Bluff
+        13820, // Summon Warhorse
+        23161, // Dreadsteed
+        23214, // Charger
+        32266, // Portal: Exodar
+        32267, // Portal: Silvermoon
+        32271, // Teleport: Exodar
+        32272, // Teleport: Silvermoon
+        33690, // Teleport: Shattrath
+        33691, // Portal: Shattrath
+        33950, // Flight Form
+        34767, // Summon Charger
+        34768, // Summon Warhorse
+        35715, // Teleport: Shattrath
+        35717, // Portal: Shattrath
+        40120, // Swift Flight Form
+        49358, // Teleport: Stonard
+        49359, // Teleport: Theramore
+        49360, // Portal: Theramore
+        49361, // Portal: Stonard
+        53140, // Teleport: Dalaran
+        53142, // Portal: Dalaran
+    };
+
+    constexpr std::array<uint32, 23> AutoLearnQuestSpellIds =
+    {
+        71, // Defensive Stance
+        355, // Taunt
+        691, // Summon Felhunter
+        697, // Summon Voidwalker
+        712, // Summon Succubus
+        883, // Call Pet
+        982, // Revive Pet
+        1122, // Inferno
+        1515, // Tame Beast
+        2458, // Berserker Stance
+        2641, // Dismiss Pet
+        3599, // Searing Totem
+        5394, // Healing Stream Totem
+        5487, // Bear Form
+        6795, // Growl
+        6807, // Maul
+        6991, // Feed Pet
+        7328, // Redemption
+        7386, // Sunder Armor
+        8071, // Stoneskin Totem
+        8946, // Cure Poison
+        18540, // Ritual of Doom
+        18960, // Teleport: Moonglade
+    };
+
+    constexpr std::array<std::pair<uint8 /*level*/, uint32 /*item*/>, 4> AutoLearnShamanTotemItems =
+    {
+        {
+            { 4, 5175 }, // Earth Totem
+            { 10, 5176 }, // Fire Totem
+            { 20, 5177 }, // Water Totem
+            { 30, 5178 } // Air Totem
+        }
+    };
 }
 
 void EG::SendHardcoreDeathMessage(Player const* player)
@@ -141,6 +217,53 @@ bool EG::IsBoostedDay()
 void EG::SetBoostedDay(bool active)
 {
     BoostedDayActive = active;
+}
+
+void EG::LearnClassSpells(Player* player)
+{
+    uint32 learnedCount = 0;
+    for (uint32 spellId : AutoLearnQuestSpellIds)
+    {
+        if (player->HasSpell(spellId) || player->GetLevel() < sSpellMgr->AssertSpellInfo(spellId)->BaseLevel || !player->IsSpellFitByClassAndRace(spellId))
+            continue;
+
+        player->LearnSpell(spellId, false);
+        ++learnedCount;
+    }
+
+    if (player->GetClass() == CLASS_SHAMAN)
+        for (auto const& [level, itemId] : AutoLearnShamanTotemItems)
+            if (player->GetLevel() >= level && !player->HasItemCount(itemId, 1, true) && !player->HasItemTotemCategory(sObjectMgr->GetItemTemplate(itemId)->GetTotemCategory()))
+                player->AddItem(itemId, 1);
+
+    bool hadNew = false;
+    do
+    {
+        hadNew = false;
+        for (Trainer::Trainer const* trainer : sObjectMgr->GetClassTrainers(player->GetClass()))
+        {
+            for (Trainer::Spell const& trainerSpell : trainer->GetSpells())
+            {
+                if (!trainer->CanTeachSpell(player, &trainerSpell) || std::ranges::find(AutoLearnExcludedSpellIds, trainerSpell.SpellId) != AutoLearnExcludedSpellIds.end())
+                    continue;
+
+                if (trainerSpell.IsCastable())
+                    player->CastSpell(player, trainerSpell.SpellId, true);
+                else
+                    player->LearnSpell(trainerSpell.SpellId, false);
+
+                if (trainer->CanTeachSpell(player, &trainerSpell))
+                    continue;
+
+                ++learnedCount;
+                hadNew = true;
+            }
+        }
+    }
+    while (hadNew);
+
+    if (learnedCount)
+        ChatHandler(player->GetSession()).PSendSysMessage(LANG_AUTO_LEARN_SPELLS_LEARNED, learnedCount);
 }
 
 void EG::LoadRealmFirstRetiredOrigins(std::string const& originRealmIds)

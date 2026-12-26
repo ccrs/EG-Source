@@ -46,6 +46,8 @@ namespace EG
     TC_GAME_API bool IsBoostedDay();
     TC_GAME_API void SetBoostedDay(bool active);
 
+    TC_GAME_API void LearnClassSpells(Player* player);
+
     TC_GAME_API void LoadRealmFirstRetiredOrigins(std::string const& originRealmIds);
     TC_GAME_API bool IsRealmFirstRetiredOrigin(uint32 originRealmId);
     TC_GAME_API std::set<uint32> const& GetRealmFirstRetiredOrigins();
