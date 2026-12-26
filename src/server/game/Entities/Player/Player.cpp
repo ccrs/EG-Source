@@ -1416,7 +1416,12 @@ bool Player::TeleportTo(uint32 mapid, float x, float y, float z, float orientati
                 transport->RemovePassenger(this);
         }
         else
+        {
+            if (mapid != GetMapId() && IsVehicle()) // EG
+                GetVehicleKit()->RemoveAllPassengers();
+
             transport->RemovePassenger(this);
+        }
     }
 
     // The player was ported to another map and loses the duel immediately.
