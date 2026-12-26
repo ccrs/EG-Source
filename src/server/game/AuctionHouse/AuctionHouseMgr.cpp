@@ -862,12 +862,12 @@ void AuctionEntry::BuildAuctionInfo(std::vector<WorldPackets::AuctionHouse::Auct
     auctionItem.Flags = item->GetUInt32Value(ITEM_FIELD_FLAGS);
     auctionItem.Owner = ObjectGuid::Create<HighGuid::Player>(owner);
     auctionItem.MinBid = startbid;
-    auctionItem.MinIncrement = bidder ? GetAuctionOutBid() : 0;
+    auctionItem.MinIncrement = bid ? GetAuctionOutBid() : 0; // EG
     // Minimal outbid
     auctionItem.BuyoutPrice = buyout;
     auctionItem.DurationLeft = (expire_time - GameTime::GetGameTime()) * IN_MILLISECONDS;
     auctionItem.Bidder = bidder ? ObjectGuid::Create<HighGuid::Player>(bidder) : ObjectGuid::Empty;
-    auctionItem.BidAmount = bidder ? bid : 0;
+    auctionItem.BidAmount = bid; // EG
 }
 
 uint32 AuctionEntry::GetAuctionCut() const

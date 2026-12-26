@@ -704,7 +704,7 @@ void WorldSession::HandleAuctionListItems(WorldPackets::AuctionHouse::AuctionLis
 
     auctionHouse->BuildListAuctionItems(result, _player,
         wsearchedname, packet.Offset, packet.MinLevel, packet.MaxLevel, packet.OnlyUsable,
-        packet.InvType, packet.ItemClass, packet.ItemSubclass, packet.Quality, result.TotalCount, packet.Replicate);
+        packet.InvType, packet.ItemClass, packet.ItemSubclass, packet.Quality, result.TotalCount, packet.Replicate && sWorld->getIntConfig(CONFIG_AUCTION_GETALL_DELAY) != 0); // EG
 
     result.DesiredDelay = sWorld->getIntConfig(CONFIG_AUCTION_SEARCH_DELAY);
     SendPacket(result.Write());
