@@ -291,6 +291,9 @@ bool EG::CanEarnRealmFirst(Player const* player, AchievementEntry const* achieve
     if (achievement->Flags != ACHIEVEMENT_FLAG_REALM_FIRST_REACH)
         return true;
 
+    if (player->GetClass() == CLASS_DEATH_KNIGHT)
+        return false;
+
     if (IsRealmFirstRetiredOrigin(player->GetOriginRealmId()))
         return false;
 
