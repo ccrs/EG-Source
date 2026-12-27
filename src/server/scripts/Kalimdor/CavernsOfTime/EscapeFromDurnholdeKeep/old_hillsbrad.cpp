@@ -570,7 +570,7 @@ struct npc_thrall_old_hillsbrad : public EscortAI
         if (me->IsQuestGiver())
         {
             player->PrepareQuestMenu(me->GetGUID());
-            player->SendPreparedQuest(me->GetGUID());
+            player->SendPreparedQuest(me);
         }
 
         uint32 const escortState = instance->GetData(TYPE_THRALL_EVENT);
