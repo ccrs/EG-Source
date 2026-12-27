@@ -844,7 +844,7 @@ struct EG_npc_brann_hos_sjonnir : public ScriptedAI
 
         if (_phase == PHASE_DEFEATED && !player->PlayerTalkClass->GetQuestMenu().Empty())
         {
-            player->SendPreparedQuest(me->GetGUID());
+            player->SendPreparedQuest(me);
             return true;
         }
 
