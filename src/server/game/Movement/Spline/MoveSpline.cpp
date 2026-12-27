@@ -104,6 +104,14 @@ enum{
     minimal_duration = 1
 };
 
+struct ConstantInitializer
+{
+    inline int32 operator()(Spline<int32> const& /*s*/, int32 /*i*/) const
+    {
+        return minimal_duration;
+    }
+};
+
 struct CommonInitializer
 {
     CommonInitializer(float _velocity) : velocityInv(1000.f/_velocity), time(minimal_duration) { }
@@ -133,6 +141,11 @@ void MoveSpline::init_spline(MoveSplineInitArgs const& args)
     if (splineflags.falling)
     {
         FallInitializer init(spline.getPoint(spline.first()).z);
+        spline.initLengths(init);
+    }
+    else if (splineflags.transportEnter || splineflags.transportExit) // EG
+    {
+        ConstantInitializer init;
         spline.initLengths(init);
     }
     else

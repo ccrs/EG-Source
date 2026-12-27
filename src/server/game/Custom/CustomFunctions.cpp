@@ -1493,83 +1493,8 @@ void Spell::SendForcedSpellCooldown()
 
 void Unit::ExitVehicleHandling(Vehicle* vehicle, Position const& pos, UnitVehicleExitParameters params)
 {
-    if (params.ExitSpline && IsInWorld() && !IsDuringRemoveFromWorld() && (!GetTransport() || GetTransport()->IsInWorld()) && !m_Events.HasEventType(EventType::EVENT_TYPE_VEHICLE_JOIN))
-    {
-        Position safePos = pos;
-        bool const posValid = !(std::fabs(pos.GetPositionX()) < 0.01f && std::fabs(pos.GetPositionY()) < 0.01f) && pos.GetPositionZ() > INVALID_HEIGHT;
-        if (!posValid)
-        {
-            TC_LOG_WARN("entities.vehicle", "Unit {} vehicle exit pos invalid ({:.2f}, {:.2f}, {:.2f}); falling back to passenger pos ({:.2f}, {:.2f}, {:.2f})",
-                GetGUID().ToString(), pos.GetPositionX(), pos.GetPositionY(), pos.GetPositionZ(), GetPositionX(), GetPositionY(), GetPositionZ());
-            safePos = GetPosition();
-        }
-
-        float const vehicleCollisionHeight = vehicle->GetBase()->GetCollisionHeight();
-
-        GetMotionMaster()->Remove(EFFECT_MOTION_TYPE, MOTION_SLOT_ACTIVE, MOTION_PRIORITY_HIGHEST, MOTION_MODE_OVERRIDE);
-
-        if (!IsAlive() && GetTypeId() == TYPEID_PLAYER)
-        {
-            float const startHeight = safePos.GetPositionZ() + vehicleCollisionHeight;
-            float groundHeight = startHeight;
-            float const waterOrGroundLevel = GetMap()->GetWaterOrGroundLevel(GetPhaseMask(), safePos.GetPositionX(), safePos.GetPositionY(), startHeight, &groundHeight, false, DEFAULT_COLLISION_HEIGHT, 1000.0f);
-
-            if (waterOrGroundLevel > INVALID_HEIGHT)
-            {
-                Position groundPos(safePos.GetPositionX(), safePos.GetPositionY(), groundHeight, safePos.GetOrientation());
-                DisableSpline();
-                GetMotionMaster()->InterruptOnTeleport();
-                SendTeleportPacket(groundPos);
-                UpdatePosition(groundPos, true);
-                UpdateObjectVisibility();
-            }
-        }
-        else
-        {
-            bool const serverDrivenFallEligible = !IsAlive() || (GetTypeId() == TYPEID_UNIT && !CanFly());
-
-            std::function<void(Movement::MoveSplineInit&)> initializer = [safePos, vehicleCollisionHeight, serverDrivenFallEligible, this](Movement::MoveSplineInit& init)
-            {
-                float const startHeight = safePos.GetPositionZ() + vehicleCollisionHeight;
-                float groundHeight = startHeight;
-                float const waterOrGroundLevel = GetMap()->GetWaterOrGroundLevel(GetPhaseMask(), safePos.GetPositionX(), safePos.GetPositionY(), startHeight, &groundHeight, false, DEFAULT_COLLISION_HEIGHT, 1000.0f);
-
-                float const dropTolerance = 10.0f;
-                bool const groundFound = waterOrGroundLevel > INVALID_HEIGHT;
-                bool const safePlacement = groundFound && (safePos.GetPositionZ() - waterOrGroundLevel) <= dropTolerance;
-
-                if (safePlacement)
-                    init.MoveTo(safePos.GetPositionX(), safePos.GetPositionY(), std::max(groundHeight + 0.25f, std::min(safePos.GetPositionZ(), waterOrGroundLevel)), false);
-                else if (groundFound && serverDrivenFallEligible)
-                {
-                    init.SetFall();
-                    init.MoveTo(safePos.GetPositionX(), safePos.GetPositionY(), groundHeight, false);
-                }
-                else
-                    init.MoveTo(safePos.GetPositionX(), safePos.GetPositionY(), safePos.GetPositionZ(), false);
-
-                init.SetFacing(safePos.GetOrientation());
-                init.SetTransportExit();
-            };
-
-            if (vehicle->GetBase()->IsPlayer())
-            {
-                ImmediateMovementGenerator* movement = new ImmediateMovementGenerator(std::move(initializer), EFFECT_MOTION_TYPE, EVENT_VEHICLE_EXIT);
-                movement->Priority = MOTION_PRIORITY_HIGHEST;
-                movement->Mode = MOTION_MODE_OVERRIDE;
-                GetMotionMaster()->Add(movement);
-            }
-            else
-            {
-                GenericMovementGenerator* movement = new GenericMovementGenerator(std::move(initializer), EFFECT_MOTION_TYPE, EVENT_VEHICLE_EXIT);
-                movement->Priority = MOTION_PRIORITY_HIGHEST;
-                movement->Mode = MOTION_MODE_OVERRIDE;
-                if (serverDrivenFallEligible)
-                    movement->AddFlag(MOVEMENTGENERATOR_FLAG_PERSIST_ON_DEATH);
-                GetMotionMaster()->Add(movement);
-            }
-        }
-    }
+    if (params.ExitSpline)
+        GetMotionMaster()->MoveExitVehicle(pos, vehicle->GetBase());
 
     if (Player* player = ToPlayer())
     {
