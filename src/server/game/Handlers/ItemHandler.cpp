@@ -110,12 +110,11 @@ void WorldSession::HandleAutoEquipItemSlotOpcode(WorldPackets::Item::AutoEquipIt
 
     Item* item = _player->GetItemByGuid(autoEquipItemSlot.Item);
     uint16 dstPos = autoEquipItemSlot.ItemDstSlot | (INVENTORY_SLOT_BAG_0 << 8);
-    uint16 srcPos = item->GetPos();
 
-    if (!item || srcPos == dstPos)
+    if (!item || item->GetPos() == dstPos) // EG
         return;
 
-    _player->SwapItem(srcPos, dstPos);
+    _player->SwapItem(item->GetPos(), dstPos); // EG
 }
 
 void WorldSession::HandleSwapItem(WorldPackets::Item::SwapItem& swapItem)

@@ -5486,7 +5486,7 @@ void ObjectMgr::LoadQuestGreetingLocales()
                 }
                 break;
             default:
-                break;
+                continue; // EG
         }
 
         std::string localeName = fields[2].GetString();
