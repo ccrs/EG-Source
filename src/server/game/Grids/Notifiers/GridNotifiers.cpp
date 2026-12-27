@@ -244,7 +244,7 @@ void DelayedUnitRelocation::Visit(CreatureMapType &m)
         TypeContainerVisitor<CreatureRelocationNotifier, GridTypeMapContainer >  c2grid_relocation(relocate);
 
         cell.Visit(p, c2world_relocation, i_map, *unit, i_radius);
-        cell.Visit(p, c2grid_relocation, i_map, *unit, i_radius);
+        cell.Visit(p, c2grid_relocation, i_map, *unit, VISIBILITY_DISTANCE_LARGE); // EG
     }
 }
 
