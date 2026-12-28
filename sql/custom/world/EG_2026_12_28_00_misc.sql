@@ -2,3 +2,13 @@
 DELETE FROM `spell_proc` WHERE `SpellId` = 57934;
 INSERT INTO `spell_proc` (`SpellId`, `SchoolMask`, `SpellFamilyName`, `SpellFamilyMask0`, `SpellFamilyMask1`, `SpellFamilyMask2`, `ProcFlags`, `SpellTypeMask`, `SpellPhaseMask`, `HitMask`, `AttributesMask`, `DisableEffectsMask`, `ProcsPerMinute`, `Chance`, `Cooldown`, `Charges`) VALUES
 (57934, 0, 0, 0, 0, 0, 0, 1, 2, 0, 0, 0, 0, 0, 0, 0); -- Tricks of the Trade
+
+UPDATE `creature_template` SET `ScriptName` = 'EG_npc_pet_dk_army_of_the_dead' WHERE `entry` = 24207;
+
+DELETE FROM `creature_template_addon` WHERE `entry` = 24207;
+INSERT INTO `creature_template_addon` (`entry`, `auras`) VALUES
+(24207, '62137 61697 51996');
+
+DELETE FROM `spell_script_names` WHERE `spell_id` = 43263;
+INSERT INTO `spell_script_names` (`spell_id`, `ScriptName`) VALUES
+(43263, 'EG_spell_dk_ghoul_taunt');

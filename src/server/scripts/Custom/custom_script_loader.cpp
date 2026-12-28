@@ -20,7 +20,15 @@
 // The name of this function should match:
 void AddSC_anticheat_commandscript();
 
+void AddSC_EG_pet_scripts();
+
+void AddSC_EG_dk_spell_scripts();
+
 void AddCustomScripts()
 {
     AddSC_anticheat_commandscript();
+
+    AddSC_EG_pet_scripts();
+
+    AddSC_EG_dk_spell_scripts();
 }
