@@ -56,6 +56,17 @@ namespace WorldPackets
             uint32 LfgCompletedMask = 0;
             std::vector<uint32> LfgSlots;
         };
+
+        class SwapSubGroups final : public ClientPacket // EG
+        {
+        public:
+            explicit SwapSubGroups(WorldPacket&& packet) : ClientPacket(CMSG_GROUP_SWAP_SUB_GROUP, std::move(packet)) { }
+
+            void Read() override;
+
+            std::string FirstTarget;
+            std::string SecondTarget;
+        };
     }
 }
 
