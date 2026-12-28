@@ -3279,12 +3279,14 @@ SpellCastResult Spell::prepare(SpellCastTargets const& targets, AuraEffect const
             // skip triggered spell (item equip spell casting and other not explicit character casts/item uses)
             if (!(_triggeredCastFlags & TRIGGERED_IGNORE_AURA_INTERRUPT_FLAGS) && m_spellInfo->IsBreakingStealth())
             {
-                unitCaster->RemoveAurasWithInterruptFlags(AURA_INTERRUPT_FLAG_CAST);
+                Spell const* channeledSpell = unitCaster->GetCurrentSpell(CURRENT_CHANNELED_SPELL); // EG
+                uint32 const keptChannelId = channeledSpell && channeledSpell->m_spellInfo->HasAttribute(SPELL_ATTR2_NOT_RESET_AUTO_ACTIONS) ? channeledSpell->m_spellInfo->Id : 0;
+                unitCaster->RemoveAurasWithInterruptFlags(AURA_INTERRUPT_FLAG_CAST, keptChannelId);
                 for (SpellEffectInfo const& spellEffectInfo : m_spellInfo->GetEffects())
                 {
                     if (spellEffectInfo.GetUsedTargetObjectType() == TARGET_OBJECT_TYPE_UNIT)
                     {
-                        unitCaster->RemoveAurasWithInterruptFlags(AURA_INTERRUPT_FLAG_SPELL_ATTACK);
+                        unitCaster->RemoveAurasWithInterruptFlags(AURA_INTERRUPT_FLAG_SPELL_ATTACK, keptChannelId); // EG
                         break;
                     }
                 }
