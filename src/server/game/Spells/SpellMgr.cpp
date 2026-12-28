@@ -4994,8 +4994,10 @@ void SpellMgr::LoadSpellInfoCorrections()
         spellInfo->AttributesCu |= SPELL_ATTR0_CU_ALLOW_GHOST_TARGET;
     });
 
-    // Happy Pet (Spirit Guide)
-    ApplySpellFix({ 24722 }, [](SpellInfo* spellInfo)
+    ApplySpellFix({
+        24722, // Happy Pet
+        57894 // Glyph of Mend Pet
+    }, [](SpellInfo* spellInfo)
     {
         spellInfo->AttributesEx |= SPELL_ATTR1_NO_THREAT;
     });
