@@ -17,3 +17,7 @@ DELETE FROM `spell_script_names` WHERE `spell_id` IN (-20243, 7386, 58387);
 INSERT INTO `spell_script_names` (`spell_id`, `ScriptName`) VALUES
 (-20243, 'EG_spell_warr_glyph_of_sunder_armor'),
 (7386, 'EG_spell_warr_glyph_of_sunder_armor');
+
+DELETE FROM `spell_proc` WHERE `SpellId` = 60519;
+INSERT INTO `spell_proc` (`SpellId`, `SchoolMask`, `SpellFamilyName`, `SpellFamilyMask0`, `SpellFamilyMask1`, `SpellFamilyMask2`, `ProcFlags`, `SpellTypeMask`, `SpellPhaseMask`, `HitMask`, `AttributesMask`, `DisableEffectsMask`, `ProcsPerMinute`, `Chance`, `Cooldown`, `Charges`) VALUES
+(60519, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 50000, 0); -- Spark of Life
