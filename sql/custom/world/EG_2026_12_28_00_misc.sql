@@ -48,3 +48,19 @@ INSERT INTO `spell_proc` (`SpellId`, `SchoolMask`, `SpellFamilyName`, `SpellFami
 DELETE FROM `spell_script_names` WHERE `spell_id` = -14143;
 INSERT INTO `spell_script_names` (`spell_id`, `ScriptName`) VALUES
 (-14143, 'EG_spell_rog_remorseless');
+
+DELETE FROM `spell_proc` WHERE `SpellId` = -51682;
+INSERT INTO `spell_proc` (`SpellId`, `SchoolMask`, `SpellFamilyName`, `SpellFamilyMask0`, `SpellFamilyMask1`, `SpellFamilyMask2`, `ProcFlags`, `SpellTypeMask`, `SpellPhaseMask`, `HitMask`, `AttributesMask`, `DisableEffectsMask`, `ProcsPerMinute`, `Chance`, `Cooldown`, `Charges`) VALUES
+(-51682, 0, 8, 0, 524288, 0, 0, 5, 2, 0, 2, 0, 0, 0, 0, 0); -- Savage Combat
+
+DELETE FROM `spell_script_names` WHERE `spell_id` IN (-2818, 3409, 5760, -13218) AND `ScriptName` = 'EG_spell_rog_savage_combat';
+INSERT INTO `spell_script_names` (`spell_id`, `ScriptName`) VALUES
+(-2818, 'EG_spell_rog_savage_combat'),
+(3409, 'EG_spell_rog_savage_combat'),
+(5760, 'EG_spell_rog_savage_combat'),
+(-13218, 'EG_spell_rog_savage_combat');
+
+DELETE FROM `spell_custom_attr` WHERE `entry` IN (58683, 58684);
+INSERT INTO `spell_custom_attr` (`entry`, `attributes`) VALUES
+(58683, 16777216), -- Savage Combat
+(58684, 16777216); -- Savage Combat
