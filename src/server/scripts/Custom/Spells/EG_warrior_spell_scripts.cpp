@@ -91,7 +91,34 @@ class EG_spell_warr_glyph_of_sunder_armor : public SpellScript
     }
 };
 
+enum VictoryRushMisc
+{
+    SPELL_WARRIOR_VICTORIOUS = 32216
+};
+
+// 34428 - Victory Rush
+class EG_spell_warr_victory_rush : public SpellScript
+{
+    PrepareSpellScript(EG_spell_warr_victory_rush);
+
+    bool Validate(SpellInfo const* /*spellInfo*/) override
+    {
+        return ValidateSpellInfo({ SPELL_WARRIOR_VICTORIOUS });
+    }
+
+    void HandleCast()
+    {
+        GetCaster()->RemoveAurasDueToSpell(SPELL_WARRIOR_VICTORIOUS);
+    }
+
+    void Register() override
+    {
+        OnCast += SpellCastFn(EG_spell_warr_victory_rush::HandleCast);
+    }
+};
+
 void AddSC_EG_warrior_spell_scripts()
 {
     RegisterSpellScript(EG_spell_warr_glyph_of_sunder_armor);
+    RegisterSpellScript(EG_spell_warr_victory_rush);
 }
