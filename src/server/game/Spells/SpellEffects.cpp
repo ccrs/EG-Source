@@ -3259,6 +3259,9 @@ void Spell::EffectWeaponDmg()
         }
     }
 
+    if (m_spellInfo->SpellFamilyName == SPELLFAMILY_DEATHKNIGHT && m_attackType == OFF_ATTACK) // EG
+        fixed_bonus *= 2;
+
     // if (addPctMods) { percent mods are added in Unit::CalculateDamage } else { percent mods are added in Unit::MeleeDamageBonusDone }
     // this distinction is neccessary to properly inform the client about his autoattack damage values from Script_UnitDamage
     bool const addPctMods = !m_spellInfo->HasAttribute(SPELL_ATTR6_LIMIT_PCT_DAMAGE_MODS) && (m_spellSchoolMask & SPELL_SCHOOL_MASK_NORMAL);
@@ -3281,6 +3284,13 @@ void Spell::EffectWeaponDmg()
     }
 
     int32 weaponDamage = unitCaster->CalculateDamage(m_attackType, normalized, addPctMods);
+
+    if (m_attackType == OFF_ATTACK && !(m_spellSchoolMask & SPELL_SCHOOL_MASK_NORMAL)) // EG
+    {
+        float const offHandPct = 0.5f * unitCaster->GetTotalAuraMultiplier(SPELL_AURA_MOD_OFFHAND_DAMAGE_PCT, std::bind(&Unit::CheckAttackFitToAuraRequirement, unitCaster, OFF_ATTACK, std::placeholders::_1));
+        weaponDamage = int32(weaponDamage * offHandPct);
+        fixed_bonus = int32(fixed_bonus * offHandPct);
+    }
 
     // Sequence is important
     for (SpellEffectInfo const& spellEffectInfo : m_spellInfo->GetEffects())
