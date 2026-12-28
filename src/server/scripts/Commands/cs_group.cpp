@@ -76,6 +76,8 @@ public:
     {
         if (level < 1)
             return false;
+        if (level > static_cast<int16>(STRONG_MAX_LEVEL))
+            level = static_cast<int16>(STRONG_MAX_LEVEL);
         if (!player)
             player = PlayerIdentifier::FromTargetOrSelf(handler);
         if (!player)
@@ -98,8 +100,7 @@ public:
 
                 if (level != oldlevel)
                 {
-                    target->SetLevel(static_cast<uint8>(level));
-                    target->InitTalentForLevel();
+                    target->GiveLevel(static_cast<uint8>(level));
                     target->SetXP(0);
                 }
 

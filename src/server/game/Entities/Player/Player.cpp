@@ -5063,33 +5063,7 @@ float Player::OCTRegenHPPerSpirit() const
 
 void Player::ApplyRatingMod(CombatRating combatRating, int32 value, bool apply)
 {
-    float oldRating = m_baseRatingValue[combatRating];
-    m_baseRatingValue[combatRating] += (apply ? value : -value);
-
-    // explicit affected values
-    float const multiplier = GetRatingMultiplier(combatRating);
-    float const oldVal = oldRating * multiplier;
-    float const newVal = m_baseRatingValue[combatRating] * multiplier;
-    switch (combatRating)
-    {
-        case CR_HASTE_MELEE:
-            ApplyAttackTimePercentMod(BASE_ATTACK, oldVal, false);
-            ApplyAttackTimePercentMod(OFF_ATTACK, oldVal, false);
-            ApplyAttackTimePercentMod(BASE_ATTACK, newVal, true);
-            ApplyAttackTimePercentMod(OFF_ATTACK, newVal, true);
-            break;
-        case CR_HASTE_RANGED:
-            ApplyAttackTimePercentMod(RANGED_ATTACK, oldVal, false);
-            ApplyAttackTimePercentMod(RANGED_ATTACK, newVal, true);
-            break;
-        case CR_HASTE_SPELL:
-            ApplyCastTimePercentMod(oldVal, false);
-            ApplyCastTimePercentMod(newVal, true);
-            break;
-        default:
-            break;
-    }
-
+    m_baseRatingValue[combatRating] += (apply ? value : -value); // EG
     UpdateRating(combatRating);
 }
 
@@ -5158,10 +5132,34 @@ void Player::UpdateRating(CombatRating cr)
             break;
         case CR_CRIT_TAKEN_SPELL:                           // Implemented in Unit::SpellCriticalBonus (only for chance to crit)
             break;
-        case CR_HASTE_MELEE:                                // Implemented in Player::ApplyRatingMod
+        case CR_HASTE_MELEE: // EG
         case CR_HASTE_RANGED:
         case CR_HASTE_SPELL:
+        {
+            float const newPct = amount * GetRatingMultiplier(cr);
+            float const oldPct = std::exchange(_hasteRatingPct[cr - CR_HASTE_MELEE], newPct);
+            if (oldPct == newPct)
+                break;
+
+            if (cr == CR_HASTE_MELEE)
+            {
+                ApplyAttackTimePercentMod(BASE_ATTACK, oldPct, false);
+                ApplyAttackTimePercentMod(OFF_ATTACK, oldPct, false);
+                ApplyAttackTimePercentMod(BASE_ATTACK, newPct, true);
+                ApplyAttackTimePercentMod(OFF_ATTACK, newPct, true);
+            }
+            else if (cr == CR_HASTE_RANGED)
+            {
+                ApplyAttackTimePercentMod(RANGED_ATTACK, oldPct, false);
+                ApplyAttackTimePercentMod(RANGED_ATTACK, newPct, true);
+            }
+            else
+            {
+                ApplyCastTimePercentMod(oldPct, false);
+                ApplyCastTimePercentMod(newPct, true);
+            }
             break;
+        }
         case CR_WEAPON_SKILL_MAINHAND:                      // Implemented in Unit::RollMeleeOutcomeAgainst
         case CR_WEAPON_SKILL_OFFHAND:
         case CR_WEAPON_SKILL_RANGED:
@@ -5221,12 +5219,13 @@ bool Player::UpdateSkill(uint32 skill_id, uint32 step)
     if (value < max)
     {
         uint16 new_value = std::min(uint16(value + step), max);
+        uint16 const oldSkillValue = GetSkillValue(skill_id); // EG
 
         SetSkillRank(itr->second.pos, new_value);
         if (itr->second.uState != SKILL_NEW)
             itr->second.uState = SKILL_CHANGED;
 
-        UpdateSkillEnchantments(skill_id, value, new_value);
+        UpdateSkillEnchantments(skill_id, oldSkillValue, GetSkillValue(skill_id)); // EG
         UpdateAchievementCriteria(ACHIEVEMENT_CRITERIA_TYPE_REACH_SKILL_LEVEL, skill_id);
         return true;
     }
@@ -5383,6 +5382,7 @@ bool Player::UpdateSkillPro(uint16 skillId, int32 chance, uint32 step)
     if (new_value > max)
         new_value = max;
 
+    uint16 const oldSkillValue = GetSkillValue(skillId); // EG
     SetSkillRank(itr->second.pos, new_value);
     if (itr->second.uState != SKILL_NEW)
         itr->second.uState = SKILL_CHANGED;
@@ -5396,7 +5396,7 @@ bool Player::UpdateSkillPro(uint16 skillId, int32 chance, uint32 step)
         }
     }
 
-    UpdateSkillEnchantments(skillId, value, new_value);
+    UpdateSkillEnchantments(skillId, oldSkillValue, GetSkillValue(skillId)); // EG
     UpdateAchievementCriteria(ACHIEVEMENT_CRITERIA_TYPE_REACH_SKILL_LEVEL, skillId);
     TC_LOG_DEBUG("entities.player.skills", "Player::UpdateSkillPro: Player '{}' ({}), SkillID: {}, Chance: {:3.1f}% taken",
         GetName(), GetGUID().ToString(), skillId, chance / 10.0f);
@@ -5567,11 +5567,12 @@ void Player::SetSkill(uint32 id, uint16 step, uint16 newVal, uint16 maxVal)
     if (itr != mSkillStatus.end() && itr->second.uState != SKILL_DELETED)
     {
         currVal = GetSkillRankByPos(itr->second.pos);
+        uint16 const oldSkillValue = GetSkillValue(id); // EG
         if (newVal)
         {
             // if skill value is going down, update enchantments before setting the new value
             if (newVal < currVal)
-                UpdateSkillEnchantments(id, currVal, newVal);
+                UpdateSkillEnchantments(id, oldSkillValue, oldSkillValue - currVal + newVal); // EG
             // update step
             SetSkillStep(itr->second.pos, step);
             // update value
@@ -5583,14 +5584,14 @@ void Player::SetSkill(uint32 id, uint16 step, uint16 newVal, uint16 maxVal)
             LearnSkillRewardedSpells(id, newVal);
             // if skill value is going up, update enchantments after setting the new value
             if (newVal > currVal)
-                UpdateSkillEnchantments(id, currVal, newVal);
+                UpdateSkillEnchantments(id, oldSkillValue, GetSkillValue(id)); // EG
             UpdateAchievementCriteria(ACHIEVEMENT_CRITERIA_TYPE_REACH_SKILL_LEVEL, id);
             UpdateAchievementCriteria(ACHIEVEMENT_CRITERIA_TYPE_LEARN_SKILL_LEVEL, id);
         }
         else                                                //remove
         {
             //remove enchantments needing this skill
-            UpdateSkillEnchantments(id, currVal, 0);
+            UpdateSkillEnchantments(id, oldSkillValue, 0); // EG
             // clear skill fields
             SetSkillLineId(itr->second.pos, 0);
             SetSkillStep(itr->second.pos, 0);
@@ -7755,7 +7756,17 @@ void Player::_ApplyAllLevelScaleItemMods(bool apply)
     {
         if (m_items[i])
         {
-            if (m_items[i]->IsBroken() || !CanUseAttackType(GetAttackBySlot(i)))
+            if (m_items[i]->IsBroken()) // EG
+                continue;
+
+            for (uint8 slot = 0; slot < MAX_ENCHANTMENT_SLOT; ++slot) // EG
+            {
+                SpellItemEnchantmentEntry const* enchantment = sSpellItemEnchantmentStore.LookupEntry(m_items[i]->GetEnchantmentId(EnchantmentSlot(slot)));
+                if (enchantment && enchantment->MinLevel)
+                    ApplyEnchantment(m_items[i], EnchantmentSlot(slot), apply);
+            }
+
+            if (!CanUseAttackType(GetAttackBySlot(i))) // EG
                 continue;
 
             ItemTemplate const* proto = m_items[i]->GetTemplate();
