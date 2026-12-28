@@ -3324,7 +3324,8 @@ void Spell::EffectWeaponDmg()
 
     // Add melee damage bonuses (also check for negative)
     weaponDamage = unitCaster->MeleeDamageBonusDone(unitTarget, weaponDamage, m_attackType, m_spellInfo);
-    m_damage += unitTarget->MeleeDamageBonusTaken(unitCaster, weaponDamage, m_attackType, m_spellInfo);
+    SpellSchoolMask const takenSchoolMask = m_spellInfo->HasAttribute(SPELL_ATTR0_CU_SCHOOLMASK_NORMAL_WITH_MAGIC) ? SPELL_SCHOOL_MASK_NORMAL : m_spellSchoolMask; // EG
+    m_damage += unitTarget->MeleeDamageBonusTaken(unitCaster, weaponDamage, m_attackType, m_spellInfo, takenSchoolMask);
 }
 
 void Spell::EffectThreat()
