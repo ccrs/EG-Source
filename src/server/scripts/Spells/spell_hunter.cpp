@@ -743,6 +743,12 @@ class spell_hun_misdirection : public AuraScript
         return ValidateSpellInfo({ SPELL_HUNTER_MISDIRECTION_PROC });
     }
 
+    bool CheckProc(ProcEventInfo& eventInfo)
+    {
+        SpellInfo const* spellInfo = eventInfo.GetSpellInfo();
+        return !spellInfo || !spellInfo->IsPositive();
+    }
+
     void OnRemove(AuraEffect const* /*aurEff*/, AuraEffectHandleModes /*mode*/)
     {
         if (GetTargetApplication()->GetRemoveMode() != AURA_REMOVE_BY_DEFAULT || !GetTarget()->HasAura(SPELL_HUNTER_MISDIRECTION_PROC))
@@ -757,6 +763,7 @@ class spell_hun_misdirection : public AuraScript
 
     void Register() override
     {
+        DoCheckProc += AuraCheckProcFn(spell_hun_misdirection::CheckProc);
         AfterEffectRemove += AuraEffectRemoveFn(spell_hun_misdirection::OnRemove, EFFECT_1, SPELL_AURA_DUMMY, AURA_EFFECT_HANDLE_REAL);
         OnEffectProc += AuraEffectProcFn(spell_hun_misdirection::HandleProc, EFFECT_1, SPELL_AURA_DUMMY);
     }
