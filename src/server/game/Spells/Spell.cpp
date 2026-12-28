@@ -3959,6 +3959,20 @@ void Spell::update(uint32 difftime)
                 SendChannelUpdate(0);
                 finish();
 
+                if (m_spellInfo->IsCooldownStartedOnEvent() && m_spellInfo->HasEffect(SPELL_EFFECT_TRANS_DOOR)) // EG
+                {
+                    if (Player* player = m_caster->ToPlayer())
+                    {
+                        player->RemoveGameObject(player->GetGameObject(m_spellInfo->Id), true);
+                        player->GetSpellHistory()->ResetCooldown(m_spellInfo->Id);
+
+                        WorldPackets::Spells::ClearCooldown clearCooldown;
+                        clearCooldown.SpellID = m_spellInfo->Id;
+                        clearCooldown.CasterGUID = player->GetGUID();
+                        player->SendDirectMessage(clearCooldown.Write());
+                    }
+                }
+
                 // We call the hook here instead of in Spell::finish because we only want to call it for completed channeling. Everything else is handled by interrupts
                 if (Creature* creatureCaster = m_caster->ToCreature())
                     if (creatureCaster->IsAIEnabled())
@@ -5196,13 +5210,13 @@ SpellCastResult Spell::CheckCast(bool strict, uint32* param1 /*= nullptr*/, uint
                 return SPELL_FAILED_SPELL_IN_PROGRESS;
 
             // check if we are using a potion in combat for the 2nd+ time. Cooldown is added only after caster gets out of combat
-            if (!IsIgnoringCooldowns() && m_caster->ToPlayer()->GetLastPotionId() && m_CastItem && (m_CastItem->IsPotion() || m_spellInfo->IsCooldownStartedOnEvent()))
+            if (!IsIgnoringCooldowns() && m_caster->ToPlayer()->GetLastPotionId() && m_CastItem && (m_CastItem->IsPotion() || SpellHistory::IsCooldownStartedOnEvent(m_spellInfo, m_CastItem->GetEntry()))) // EG
                 return SPELL_FAILED_NOT_READY;
         }
 
         if (m_caster->ToUnit() && !m_caster->ToUnit()->GetSpellHistory()->IsReady(m_spellInfo, m_castItemEntry, IsIgnoringCooldowns()))
         {
-            if (m_triggeredByAuraSpell || (m_spellInfo->IsCooldownStartedOnEvent() && !m_caster->ToUnit()->GetSpellHistory()->HasCooldownOnHold(m_spellInfo->Id)))
+            if (m_triggeredByAuraSpell || (SpellHistory::IsCooldownStartedOnEvent(m_spellInfo, m_castItemEntry) && !m_caster->ToUnit()->GetSpellHistory()->HasCooldownOnHold(m_spellInfo->Id))) // EG
                 return SPELL_FAILED_DONT_REPORT;
 
             return SPELL_FAILED_NOT_READY;

@@ -744,6 +744,18 @@ void Spell::SendForcedSpellCooldown()
     player->SendDirectMessage(spellCooldown.Write());
 }
 
+bool SpellHistory::IsCooldownStartedOnEvent(SpellInfo const* spellInfo, uint32 itemId)
+{
+    if (spellInfo->HasAttribute(SPELL_ATTR0_DISABLED_WHILE_ACTIVE))
+        return true;
+
+    uint32 categoryId = 0;
+    GetCooldownDurations(spellInfo, itemId, nullptr, &categoryId, nullptr);
+
+    SpellCategoryEntry const* category = sSpellCategoryStore.LookupEntry(categoryId);
+    return category && category->Flags & SPELL_CATEGORY_FLAG_COOLDOWN_STARTS_ON_EVENT;
+}
+
 Optional<uint32> Unit::AdvancePowerRegen(Powers power, uint32 elapsed)
 {
     uint32 const maxValue = GetMaxPower(power);

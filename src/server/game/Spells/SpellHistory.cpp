@@ -167,12 +167,14 @@ void SpellHistory::HandleCooldowns(SpellInfo const* spellInfo, uint32 itemID, Sp
     if (spell && spell->IsIgnoringCooldowns())
         return;
 
+    bool const cooldownStartedOnEvent = IsCooldownStartedOnEvent(spellInfo, itemID); // EG
+
     if (Player* player = _owner->ToPlayer())
     {
         // potions start cooldown until exiting combat
         if (ItemTemplate const* itemTemplate = sObjectMgr->GetItemTemplate(itemID))
         {
-            if (itemTemplate->IsPotion() || spellInfo->IsCooldownStartedOnEvent())
+            if (itemTemplate->IsPotion() || cooldownStartedOnEvent) // EG
             {
                 player->SetLastPotionId(itemID);
                 return;
@@ -180,7 +182,7 @@ void SpellHistory::HandleCooldowns(SpellInfo const* spellInfo, uint32 itemID, Sp
         }
     }
 
-    if (spellInfo->IsCooldownStartedOnEvent() || spellInfo->IsPassive())
+    if (cooldownStartedOnEvent || spellInfo->IsPassive()) // EG
         return;
 
     StartCooldown(spellInfo, itemID, spell);
