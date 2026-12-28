@@ -96,3 +96,7 @@ DELETE FROM `spell_script_names` WHERE `spell_id` IN (50401, 56903) AND `ScriptN
 INSERT INTO `spell_script_names` (`spell_id`, `ScriptName`) VALUES
 (50401, 'EG_spell_dk_rune_damage'),
 (56903, 'EG_spell_dk_rune_damage');
+
+DELETE FROM `spell_proc` WHERE `SpellId` = -16511;
+INSERT INTO `spell_proc` (`SpellId`, `SchoolMask`, `SpellFamilyName`, `SpellFamilyMask0`, `SpellFamilyMask1`, `SpellFamilyMask2`, `ProcFlags`, `SpellTypeMask`, `SpellPhaseMask`, `HitMask`, `AttributesMask`, `DisableEffectsMask`, `ProcsPerMinute`, `Chance`, `Cooldown`, `Charges`) VALUES
+(-16511, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0); -- Hemorrhage
