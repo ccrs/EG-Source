@@ -4,6 +4,7 @@
 #include "InstanceScript.h"
 #include "BattlefieldMgr.h"
 #include "CellImpl.h"
+#include "CombatPackets.h"
 #include "Containers.h"
 #include "Creature.h"
 #include "CreatureAI.h"
@@ -707,6 +708,19 @@ uint32 SellerConfiguration::GetRandomStackMaxPerClass(ItemClass itemClass) const
 void SellerConfiguration::SetRandomStackMaxPerClass(ItemClass itemClass, uint32 value)
 {
     _itemSharedClassInfo[itemClass].RandomStackMax = value;
+}
+
+void Spell::SendCurrentPower(Player const* receiver) const
+{
+    Unit const* unitCaster = m_caster->ToUnit();
+    if (!unitCaster || m_spellInfo->PowerType < POWER_MANA || m_spellInfo->PowerType >= MAX_POWERS || m_spellInfo->PowerType == POWER_RUNE)
+        return;
+
+    WorldPackets::Combat::PowerUpdate packet;
+    packet.Guid = unitCaster->GetGUID();
+    packet.Power.PowerType = m_spellInfo->PowerType;
+    packet.Power.Power = unitCaster->GetPower(m_spellInfo->PowerType);
+    receiver->SendDirectMessage(packet.Write());
 }
 
 void Spell::SendForcedSpellCooldown()

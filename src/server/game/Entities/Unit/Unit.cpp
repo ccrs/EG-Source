@@ -10919,7 +10919,17 @@ float Unit::GetAPMultiplier(WeaponAttackType attType, bool normalized) const
 
 bool Unit::IsUnderLastManaUseEffect() const
 {
-    return getMSTimeDiff(m_lastManaUse, GameTime::GetGameTimeMS()) < 5000;
+    if (getMSTimeDiff(m_lastManaUse, GameTime::GetGameTimeMS()) < 5000) // EG
+        return true;
+
+    if (GetTypeId() != TYPEID_PLAYER && !IsPet())
+        return false;
+
+    Spell const* channel = GetCurrentSpell(CURRENT_CHANNELED_SPELL);
+    if (!channel || channel->getState() != SPELL_STATE_CASTING || channel->GetSpellInfo()->PowerType != POWER_MANA)
+        return false;
+
+    return channel->GetSpellInfo()->CalcPowerCost(this, channel->GetSpellInfo()->GetSchoolMask()) > 0;
 }
 
 Pet* Unit::CreateTamedPetFrom(Creature* creatureTarget, uint32 spell_id)

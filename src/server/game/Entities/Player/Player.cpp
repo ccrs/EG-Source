@@ -1814,19 +1814,15 @@ void Player::RegenerateAll()
 
 void Player::Regenerate(Powers power)
 {
-    // EG - fix mana regen rollbacks caused by stale POWER_REGEN_INTERRUPTED field
-    if (power == POWER_MANA && HasLastManaUse() && !IsUnderLastManaUseEffect())
-    {
-        SetFloatValue(UNIT_FIELD_POWER_REGEN_INTERRUPTED_FLAT_MODIFIER + AsUnderlyingType(POWER_MANA), 0.f);
-        SetLastManaUse(0);
-    }
-
     Optional<uint32> value = AdvancePowerRegen(power, m_regenTimer); // EG
     if (!value)
         return;
 
     if (m_regenTimerCount >= 2000 || *value == GetMaxPower(power) || *value == 0)
-        SetPower(power, *value, true, true);
+    {
+        SetPower(power, *value, false, true);
+        ForceValuesUpdateAtIndex(UNIT_FIELD_POWER1 + AsUnderlyingType(power));
+    }
     else
         UpdateUInt32Value(UNIT_FIELD_POWER1 + AsUnderlyingType(power), *value);
 }

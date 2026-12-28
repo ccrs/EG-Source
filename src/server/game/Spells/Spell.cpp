@@ -4203,6 +4203,8 @@ void Spell::SendCastResult(SpellCastResult result, uint32* param1 /*= nullptr*/,
         result = SPELL_FAILED_DONT_REPORT;
 
     SendCastResult(m_caster->ToPlayer(), m_spellInfo, m_cast_count, result, m_customError, param1, param2);
+    if (result == SPELL_FAILED_NO_POWER) // EG
+        SendCurrentPower(m_caster->ToPlayer());
 }
 
 void Spell::SendPetCastResult(SpellCastResult result)
@@ -4224,6 +4226,8 @@ void Spell::SendPetCastResult(SpellCastResult result)
     WorldPackets::Spells::PetCastFailed petCastFailed;
     FillSpellCastFailedArgs(petCastFailed, m_cast_count, m_spellInfo, result, m_customError, nullptr, nullptr);
     player->SendDirectMessage(petCastFailed.Write());
+    if (result == SPELL_FAILED_NO_POWER) // EG
+        SendCurrentPower(player);
 }
 
 void Spell::SendMountResult(MountResult result)
@@ -4870,11 +4874,7 @@ void Spell::TakePower()
 
     // Set the five second timer
     if (powerType == POWER_MANA && m_powerCost > 0)
-    {
         unitCaster->SetLastManaUse(GameTime::GetGameTimeMS());
-        if (Player* playerCaster = unitCaster->ToPlayer())
-            playerCaster->UpdatePowerRegen(POWER_MANA);
-    }
 }
 
 void Spell::TakeAmmo()

@@ -957,7 +957,7 @@ float Unit::OCTRegenMPPerSpirit() const
         return 0.0f;
 
     // Formula get from PaperDollFrame script
-    return GetStat(STAT_SPIRIT) * moreRatio->Data; // EG
+    return GetStat(STAT_SPIRIT) * moreRatio->Data;
 }
 
 void Unit::UpdatePowerRegen(Powers power)
@@ -965,7 +965,7 @@ void Unit::UpdatePowerRegen(Powers power)
     if (power < POWER_MANA || power >= MAX_POWERS)
         return;
 
-    if (GetTypeId() != TYPEID_PLAYER && !IsPet()) // EG
+    if (GetTypeId() != TYPEID_PLAYER && !IsPet())
         return;
 
     PowerRegenBase const& base = PowerRegenInfo[AsUnderlyingType(power)];
@@ -973,7 +973,7 @@ void Unit::UpdatePowerRegen(Powers power)
     float combat = 0.f; // In combat / with last mana use effect
 
     /// @todo possible use of miscvalueb instead of amount
-    if (!HasAuraTypeWithValue(SPELL_AURA_PREVENT_REGENERATE_POWER, power)) // EG
+    if (!HasAuraTypeWithValue(SPELL_AURA_PREVENT_REGENERATE_POWER, power))
     {
         float modifier = base.Rate ? sWorld->getRate(*base.Rate) : 1.f; // Config rate or any other modifiers
         float const pct = GetTotalAuraMultiplierByMiscValue(SPELL_AURA_MOD_POWER_REGEN_PERCENT, AsUnderlyingType(power));
@@ -1001,10 +1001,8 @@ void Unit::UpdatePowerRegen(Powers power)
         }
         else
         {
-            peace = base.Peace * pct;
+            peace = base.Peace * pct + flat;
             combat = base.Combat * pct + flat;
-            if (power != POWER_RUNIC_POWER) // Butchery requires combat
-                peace += flat;
         }
 
         peace *= modifier;
@@ -1012,7 +1010,7 @@ void Unit::UpdatePowerRegen(Powers power)
     }
 
     // Unit fields contain an offset relative to the base power regeneration.
-    SetFloatValue(UNIT_FIELD_POWER_REGEN_FLAT_MODIFIER + AsUnderlyingType(power), peace - base.Peace); // EG
+    SetFloatValue(UNIT_FIELD_POWER_REGEN_FLAT_MODIFIER + AsUnderlyingType(power), peace - base.Peace);
     SetFloatValue(UNIT_FIELD_POWER_REGEN_INTERRUPTED_FLAT_MODIFIER + AsUnderlyingType(power), combat - base.Combat);
 }
 
@@ -1021,8 +1019,8 @@ float Unit::GetPowerRegen(Powers power) const
     if (power < POWER_MANA || power >= MAX_POWERS)
         return 0.f;
 
-    PowerRegenBase const& base = PowerRegenInfo[AsUnderlyingType(power)]; // EG
-    if (HasAuraType(SPELL_AURA_INTERRUPT_REGEN) || (power == POWER_MANA ? IsUnderLastManaUseEffect() : IsInCombat()))
+    PowerRegenBase const& base = PowerRegenInfo[AsUnderlyingType(power)];
+    if (power == POWER_MANA ? IsUnderLastManaUseEffect() : (IsInCombat() || HasAuraType(SPELL_AURA_INTERRUPT_REGEN)))
         return base.Combat + GetFloatValue(UNIT_FIELD_POWER_REGEN_INTERRUPTED_FLAT_MODIFIER + AsUnderlyingType(power));
 
     return base.Peace + GetFloatValue(UNIT_FIELD_POWER_REGEN_FLAT_MODIFIER + AsUnderlyingType(power));
