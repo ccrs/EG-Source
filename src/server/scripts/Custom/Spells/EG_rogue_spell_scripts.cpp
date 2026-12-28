@@ -40,7 +40,43 @@ class EG_spell_rog_remorseless : public AuraScript
     }
 };
 
+enum SavageCombatMisc
+{
+    SPELL_ROGUE_SAVAGE_COMBAT_R1 = 58684,
+    SPELL_ROGUE_SAVAGE_COMBAT_R2 = 58683
+};
+
+// -2818 - Deadly Poison
+// 3409 - Crippling Poison
+// 5760 - Mind-numbing Poison
+// -13218 - Wound Poison
+class EG_spell_rog_savage_combat : public AuraScript
+{
+    PrepareAuraScript(EG_spell_rog_savage_combat);
+
+    bool Validate(SpellInfo const* /*spellInfo*/) override
+    {
+        return ValidateSpellInfo({ SPELL_ROGUE_SAVAGE_COMBAT_R1, SPELL_ROGUE_SAVAGE_COMBAT_R2 });
+    }
+
+    void HandleRemove(AuraEffect const* /*aurEff*/, AuraEffectHandleModes /*mode*/)
+    {
+        Unit* target = GetTarget();
+        if (target->GetAuraEffect(SPELL_AURA_MOD_ATTACKER_SPELL_AND_WEAPON_CRIT_CHANCE, SPELLFAMILY_ROGUE, 0, 0x80000, 0))
+            return;
+
+        target->RemoveAurasDueToSpell(SPELL_ROGUE_SAVAGE_COMBAT_R1);
+        target->RemoveAurasDueToSpell(SPELL_ROGUE_SAVAGE_COMBAT_R2);
+    }
+
+    void Register() override
+    {
+        AfterEffectRemove += AuraEffectRemoveFn(EG_spell_rog_savage_combat::HandleRemove, EFFECT_2, SPELL_AURA_MOD_ATTACKER_SPELL_AND_WEAPON_CRIT_CHANCE, AURA_EFFECT_HANDLE_REAL);
+    }
+};
+
 void AddSC_EG_rogue_spell_scripts()
 {
     RegisterSpellScript(EG_spell_rog_remorseless);
+    RegisterSpellScript(EG_spell_rog_savage_combat);
 }
