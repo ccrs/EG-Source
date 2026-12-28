@@ -29,3 +29,8 @@ INSERT INTO `spell_proc` (`SpellId`, `SchoolMask`, `SpellFamilyName`, `SpellFami
 DELETE FROM `spell_script_names` WHERE `spell_id` = 33953;
 INSERT INTO `spell_script_names` (`spell_id`, `ScriptName`) VALUES
 (33953, 'EG_spell_item_essence_of_life');
+
+DELETE FROM `spell_proc` WHERE `SpellId` IN (-34497, -29074);
+INSERT INTO `spell_proc` (`SpellId`, `SchoolMask`, `SpellFamilyName`, `SpellFamilyMask0`, `SpellFamilyMask1`, `SpellFamilyMask2`, `ProcFlags`, `SpellTypeMask`, `SpellPhaseMask`, `HitMask`, `AttributesMask`, `DisableEffectsMask`, `ProcsPerMinute`, `Chance`, `Cooldown`, `Charges`) VALUES
+(-34497, 0, 9, 399360, 8388609, 513, 0, 1, 2, 2, 0, 0, 0, 0, 0, 0), -- Thrill of the Hunt
+(-29074, 0, 3, 0, 0, 0, 0, 0, 2, 2, 0, 0, 0, 0, 8, 0); -- Master of Elements
