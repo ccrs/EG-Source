@@ -5210,7 +5210,7 @@ SpellCastResult Spell::CheckCast(bool strict, uint32* param1 /*= nullptr*/, uint
                 return SPELL_FAILED_SPELL_IN_PROGRESS;
 
             // check if we are using a potion in combat for the 2nd+ time. Cooldown is added only after caster gets out of combat
-            if (!IsIgnoringCooldowns() && m_caster->ToPlayer()->GetLastPotionId() && m_CastItem && (m_CastItem->IsPotion() || SpellHistory::IsCooldownStartedOnEvent(m_spellInfo, m_CastItem->GetEntry()))) // EG
+            if (!IsIgnoringCooldowns() && m_caster->ToPlayer()->GetLastPotionId() && m_CastItem && SpellHistory::IsCooldownStartedOnEvent(m_spellInfo, m_CastItem->GetEntry())) // EG
                 return SPELL_FAILED_NOT_READY;
         }
 
