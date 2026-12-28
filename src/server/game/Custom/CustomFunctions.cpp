@@ -152,6 +152,36 @@ bool EG::AnyFriendlyUnitInObjectRangeCheck::operator()(Unit const* unit) const
     return false;
 }
 
+void EG::WorldObjectViewerCollector::Visit(GridRefManager<Creature>& creatures)
+{
+    for (GridReference<Creature> const& ref : creatures)
+        if (ref.GetSource() != _removedObject)
+            for (Player* player : ref.GetSource()->GetSharedVisionList())
+                _viewers.push_back(player);
+}
+
+void EG::WorldObjectViewerCollector::Visit(GridRefManager<DynamicObject>& dynamicObjects)
+{
+    for (GridReference<DynamicObject> const& ref : dynamicObjects)
+        if (Unit* caster = ref.GetSource()->GetCaster())
+            if (Player* player = caster->ToPlayer(); player && player->m_seer == ref.GetSource())
+                _viewers.push_back(player);
+}
+
+void EG::WorldObjectViewerCollector::Visit(GridRefManager<Player>& players)
+{
+    for (GridReference<Player> const& ref : players)
+    {
+        if (ref.GetSource() == _removedObject)
+            continue;
+
+        _viewers.push_back(ref.GetSource());
+
+        for (Player* player : ref.GetSource()->GetSharedVisionList())
+            _viewers.push_back(player);
+    }
+}
+
 void Aura::AddGenerator(ObjectGuid generatorGuid)
 {
     if (std::find(_generatorGuids.begin(), _generatorGuids.end(), generatorGuid) == _generatorGuids.end())
