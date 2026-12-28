@@ -81,3 +81,9 @@ INSERT INTO `spell_script_names` (`spell_id`, `ScriptName`) VALUES
 DELETE FROM `spell_proc` WHERE `SpellId` = 11129;
 INSERT INTO `spell_proc` (`SpellId`, `SchoolMask`, `SpellFamilyName`, `SpellFamilyMask0`, `SpellFamilyMask1`, `SpellFamilyMask2`, `ProcFlags`, `SpellTypeMask`, `SpellPhaseMask`, `HitMask`, `AttributesMask`, `DisableEffectsMask`, `ProcsPerMinute`, `Chance`, `Cooldown`, `Charges`) VALUES
 (11129, 4, 3, 146800663, 200768, 0, 0, 1, 2, 0, 0, 0, 0, 0, 0, 0); -- Combustion
+
+DELETE FROM `spell_bonus_data` WHERE `entry` IN (2818, 8680, 13218);
+INSERT INTO `spell_bonus_data` (`entry`, `direct_bonus`, `dot_bonus`, `ap_bonus`, `ap_dot_bonus`, `comments`) VALUES
+(2818, 0, 0, 0, 0.027, 'Rogue - Deadly Poison All Ranks($AP*0.108 / number of ticks)'),
+(8680, 0, 0, 0.09, 0, 'Rogue - Instant Poison'),
+(13218, 0, 0, 0.036, 0, 'Rogue - Wound Poison');
