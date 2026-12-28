@@ -37,7 +37,7 @@ struct EG_npc_pet_dk_army_of_the_dead : public AggressorAI
 
         _scheduler.Schedule(4s, 6s, [this](TaskContext /*taunt*/)
         {
-            DoCastSelf(SPELL_DK_ARMY_PERIODIC_TAUNT);
+            DoCastSelf(SPELL_DK_ARMY_PERIODIC_TAUNT, true);
         })
         .Schedule(1s, [this](TaskContext leap)
         {
@@ -56,7 +56,7 @@ struct EG_npc_pet_dk_army_of_the_dead : public AggressorAI
     bool CanAIAttack(Unit const* target) const override
     {
         Unit* owner = me->GetOwner();
-        if (owner && !target->IsInCombatWith(owner))
+        if (owner && !target->IsInCombatWith(owner) && !target->IsInCombatWith(me))
             return false;
 
         return AggressorAI::CanAIAttack(target);

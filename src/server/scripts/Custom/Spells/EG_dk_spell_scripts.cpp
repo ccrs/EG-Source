@@ -26,10 +26,11 @@ class EG_spell_dk_ghoul_taunt : public SpellScript
 
     void FilterTargets(std::list<WorldObject*>& targets)
     {
-        targets.remove_if([](WorldObject* target)
+        Unit* owner = GetCaster()->GetOwner();
+        targets.remove_if([owner](WorldObject* target)
         {
             Creature* creature = target->ToCreature();
-            return creature && creature->isWorldBoss();
+            return !creature || creature->isWorldBoss() || !creature->IsInCombatWith(owner);
         });
     }
 
