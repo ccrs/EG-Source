@@ -800,6 +800,11 @@ bool SpellHistory::IsCooldownStartedOnEvent(SpellInfo const* spellInfo, uint32 i
     return category && category->Flags & SPELL_CATEGORY_FLAG_COOLDOWN_STARTS_ON_EVENT;
 }
 
+int32 SpellInfo::CalcBaseManaCost(Unit const* caster) const
+{
+    return int32(ManaCost + CalculatePct(caster->GetCreateMana(), ManaCostPercentage));
+}
+
 Optional<uint32> Unit::AdvancePowerRegen(Powers power, uint32 elapsed)
 {
     uint32 const maxValue = GetMaxPower(power);
