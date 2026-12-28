@@ -65,8 +65,40 @@ class EG_spell_dk_glyph_of_the_ghoul : public AuraScript
     }
 };
 
+enum DeathKnightRuneDamageMisc
+{
+    SPELL_LICHFLAME = 56903
+};
+
+// 50401 - Razor Frost
+// 56903 - Lichflame
+class EG_spell_dk_rune_damage : public SpellScript
+{
+    PrepareSpellScript(EG_spell_dk_rune_damage);
+
+    void HandleHit()
+    {
+        Unit* caster = GetCaster();
+        Unit* target = GetHitUnit();
+        int32 damagePct = GetEffectInfo(EFFECT_0).CalcValue(caster);
+        if (GetSpellInfo()->Id == SPELL_LICHFLAME && target->GetCreatureType() == CREATURE_TYPE_UNDEAD)
+            damagePct *= 2;
+
+        uint32 damage = urand(uint32(caster->GetWeaponDamageRange(BASE_ATTACK, MINDAMAGE)), uint32(caster->GetWeaponDamageRange(BASE_ATTACK, MAXDAMAGE)));
+        damage = caster->MeleeDamageBonusDone(target, damage, BASE_ATTACK, GetSpellInfo());
+        damage = target->MeleeDamageBonusTaken(caster, damage, BASE_ATTACK, GetSpellInfo(), GetSpellInfo()->GetSchoolMask());
+        SetHitDamage(CalculatePct(int32(damage), damagePct));
+    }
+
+    void Register() override
+    {
+        OnHit += SpellHitFn(EG_spell_dk_rune_damage::HandleHit);
+    }
+};
+
 void AddSC_EG_dk_spell_scripts()
 {
     RegisterSpellScript(EG_spell_dk_ghoul_taunt);
     RegisterSpellScript(EG_spell_dk_glyph_of_the_ghoul);
+    RegisterSpellScript(EG_spell_dk_rune_damage);
 }
