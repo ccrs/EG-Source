@@ -2358,7 +2358,7 @@ void AuraEffect::HandleAuraModDisarm(AuraApplication const* aurApp, uint8 mode, 
                 flagChangeFunc = [](Unit* u) { u->SetUnitFlag2(UNIT_FLAG2_DISARM_RANGED); };
             else
                 flagChangeFunc = [](Unit* u) { u->RemoveUnitFlag2(UNIT_FLAG2_DISARM_RANGED); };
-            slot = EQUIPMENT_SLOT_MAINHAND;
+            slot = EQUIPMENT_SLOT_RANGED; // EG
             attType = RANGED_ATTACK;
             break;
         default:
@@ -2373,7 +2373,7 @@ void AuraEffect::HandleAuraModDisarm(AuraApplication const* aurApp, uint8 mode, 
     if (target->GetTypeId() == TYPEID_PLAYER && !target->IsInFeralForm())
     {
         Player* player = target->ToPlayer();
-        if (Item* item = player->GetItemByPos(INVENTORY_SLOT_BAG_0, slot))
+        if (Item* item = player->GetItemByPos(INVENTORY_SLOT_BAG_0, slot); item && !item->IsBroken()) // EG
         {
             WeaponAttackType const attackType = Player::GetAttackBySlot(slot);
 

@@ -4844,7 +4844,7 @@ void Player::UpdateDamageDoneMods(WeaponAttackType attackType, int32 skipEnchant
             continue;
 
         SpellItemEnchantmentEntry const* enchantmentEntry = sSpellItemEnchantmentStore.LookupEntry(item->GetEnchantmentId(EnchantmentSlot(slot)));
-        if (!enchantmentEntry)
+        if (!enchantmentEntry || enchantmentEntry->MinLevel > GetLevel()) // EG
             continue;
 
         for (uint8 i = 0; i < MAX_ITEM_ENCHANTMENT_EFFECTS; ++i)
@@ -5627,7 +5627,6 @@ void Player::SetSkill(uint32 id, uint16 step, uint16 newVal, uint16 maxVal)
                 SetSkillStep(i, step);
                 SetSkillRank(i, newVal);
                 SetSkillMaxRank(i, maxVal);
-                UpdateSkillEnchantments(id, currVal, newVal);
 
                 // insert new entry or update if not deleted old entry yet
                 if (itr != mSkillStatus.end())
@@ -5653,6 +5652,8 @@ void Player::SetSkill(uint32 id, uint16 step, uint16 newVal, uint16 maxVal)
                 for (AuraEffectList::const_iterator j = mModSkillTalent.begin(); j != mModSkillTalent.end(); ++j)
                     if ((*j)->GetMiscValue() == int32(id))
                         (*j)->HandleEffect(this, AURA_EFFECT_HANDLE_SKILL, true);
+
+                UpdateSkillEnchantments(id, currVal, GetSkillValue(id)); // EG
 
                 // Learn all spells for skill
                 LearnSkillRewardedSpells(id, newVal);
@@ -7534,7 +7535,7 @@ void Player::CastItemCombatSpell(DamageInfo const& damageInfo, Item* item, ItemT
     {
         uint32 enchant_id = item->GetEnchantmentId(EnchantmentSlot(e_slot));
         SpellItemEnchantmentEntry const* pEnchant = sSpellItemEnchantmentStore.LookupEntry(enchant_id);
-        if (!pEnchant)
+        if (!pEnchant || pEnchant->MinLevel > GetLevel()) // EG
             continue;
 
         for (uint8 s = 0; s < MAX_ITEM_ENCHANTMENT_EFFECTS; ++s)
@@ -7761,9 +7762,6 @@ void Player::_ApplyAllLevelScaleItemMods(bool apply)
                 if (enchantment && enchantment->MinLevel)
                     ApplyEnchantment(m_items[i], EnchantmentSlot(slot), apply);
             }
-
-            if (!CanUseAttackType(GetAttackBySlot(i))) // EG
-                continue;
 
             ItemTemplate const* proto = m_items[i]->GetTemplate();
             if (!proto)
