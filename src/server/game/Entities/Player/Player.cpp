@@ -26186,6 +26186,7 @@ Pet* Player::SummonPet(uint32 entry, float x, float y, float z, float ang, PetTy
         pet->SetClass(CLASS_MAGE);
 
     pet->InitStatsForLevel(GetLevel());
+    pet->SetCanModifyStats(true); // EG
 
     SetMinion(pet, true);
 
