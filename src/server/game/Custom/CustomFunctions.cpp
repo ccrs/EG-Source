@@ -700,6 +700,46 @@ void Spell::SendForcedSpellCooldown()
     player->SendDirectMessage(spellCooldown.Write());
 }
 
+Optional<uint32> Unit::AdvancePowerRegen(Powers power, uint32 elapsed)
+{
+    uint32 const maxValue = GetMaxPower(power);
+    if (!maxValue || !HasUnitFlag2(UNIT_FLAG2_REGENERATE_POWER))
+        return {};
+
+    uint32 curValue = GetPower(power);
+    float change = GetPowerRegen(power) * 0.001f * elapsed;
+    if (change == 0.0f || (change < 0.0f && curValue == 0) || (change > 0.0f && curValue == maxValue))
+        return {};
+
+    change += _powerFraction[power];
+    uint32 const integerValue = uint32(std::fabs(change));
+
+    if (change < 0.0f)
+    {
+        if (curValue <= integerValue)
+        {
+            _powerFraction[power] = 0.0f;
+            return 0;
+        }
+
+        curValue -= integerValue;
+        _powerFraction[power] = change + integerValue;
+    }
+    else
+    {
+        curValue += integerValue;
+        if (curValue > maxValue)
+        {
+            _powerFraction[power] = 0.0f;
+            return maxValue;
+        }
+
+        _powerFraction[power] = change - integerValue;
+    }
+
+    return curValue;
+}
+
 void Unit::ExitVehicleHandling(Vehicle* vehicle, Position const& pos, UnitVehicleExitParameters params)
 {
     if (params.ExitSpline)

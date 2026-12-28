@@ -899,10 +899,8 @@ void Creature::Update(uint32 diff)
                     }
                 }
 
-                if (GetPowerType() == POWER_ENERGY)
-                    Regenerate(POWER_ENERGY);
-                else
-                    Regenerate(POWER_MANA);
+                if (!IsPet()) // EG
+                    Regenerate(GetPowerType() == POWER_ENERGY ? POWER_ENERGY : POWER_MANA);
 
                 m_regenTimer = CREATURE_REGEN_INTERVAL;
             }
@@ -936,15 +934,8 @@ void Creature::Regenerate(Powers power)
 
     switch (power)
     {
-        case POWER_FOCUS:
+        case POWER_ENERGY: // EG
         {
-            // For hunter pets.
-            addvalue = 24 * sWorld->getRate(RATE_POWER_FOCUS);
-            break;
-        }
-        case POWER_ENERGY:
-        {
-            // For deathknight's ghoul.
             addvalue = 20;
             break;
         }
@@ -973,7 +964,7 @@ void Creature::Regenerate(Powers power)
     // Apply modifiers (if any).
     addvalue *= GetTotalAuraMultiplierByMiscValue(SPELL_AURA_MOD_POWER_REGEN_PERCENT, power);
 
-    addvalue += GetTotalAuraModifierByMiscValue(SPELL_AURA_MOD_POWER_REGEN, power) * (IsHunterPet() ? PET_FOCUS_REGEN_INTERVAL : CREATURE_REGEN_INTERVAL) / (5 * IN_MILLISECONDS);
+    addvalue += GetTotalAuraModifierByMiscValue(SPELL_AURA_MOD_POWER_REGEN, power) * CREATURE_REGEN_INTERVAL / (5 * IN_MILLISECONDS); // EG
 
     ModifyPower(power, int32(addvalue));
 }

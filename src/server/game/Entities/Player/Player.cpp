@@ -323,8 +323,6 @@ Player::Player(WorldSession* session): Unit(true)
     m_ChampioningFaction = 0;
 
     m_healthFraction = 0.0f;
-    for (uint8 i = 0; i < MAX_POWERS; ++i)
-        m_powerFraction[i] = 0;
 
     isDebugAreaTriggers = false;
 
@@ -1816,10 +1814,6 @@ void Player::RegenerateAll()
 
 void Player::Regenerate(Powers power)
 {
-    uint32 maxValue = GetMaxPower(power);
-    if (!maxValue)
-        return;
-
     // EG - fix mana regen rollbacks caused by stale POWER_REGEN_INTERRUPTED field
     if (power == POWER_MANA && HasLastManaUse() && !IsUnderLastManaUseEffect())
     {
@@ -1827,54 +1821,14 @@ void Player::Regenerate(Powers power)
         SetLastManaUse(0);
     }
 
-    uint32 curValue = GetPower(power);
-    float addvalue = GetPowerRegen(power) * 0.001f * m_regenTimer;
-
-    if (addvalue < 0.0f)
-    {
-        if (curValue == 0)
-            return;
-    }
-    else if (addvalue > 0.0f)
-    {
-        if (curValue == maxValue)
-            return;
-    }
-    else
+    Optional<uint32> value = AdvancePowerRegen(power, m_regenTimer); // EG
+    if (!value)
         return;
 
-    addvalue += m_powerFraction[power];
-    uint32 integerValue = uint32(std::fabs(addvalue));
-
-    if (addvalue < 0.0f)
-    {
-        if (curValue > integerValue)
-        {
-            curValue -= integerValue;
-            m_powerFraction[power] = addvalue + integerValue;
-        }
-        else
-        {
-            curValue = 0;
-            m_powerFraction[power] = 0;
-        }
-    }
+    if (m_regenTimerCount >= 2000 || *value == GetMaxPower(power) || *value == 0)
+        SetPower(power, *value, true, true);
     else
-    {
-        curValue += integerValue;
-
-        if (curValue > maxValue)
-        {
-            curValue = maxValue;
-            m_powerFraction[power] = 0;
-        }
-        else
-            m_powerFraction[power] = addvalue - integerValue;
-    }
-    if (m_regenTimerCount >= 2000 || curValue == maxValue || curValue == 0)
-        SetPower(power, curValue, true, true);
-    else
-        UpdateUInt32Value(UNIT_FIELD_POWER1 + AsUnderlyingType(power), curValue);
+        UpdateUInt32Value(UNIT_FIELD_POWER1 + AsUnderlyingType(power), *value);
 }
 
 void Player::RegenerateHealth()
@@ -5104,25 +5058,6 @@ float Player::OCTRegenHPPerSpirit() const
         baseSpirit = 50;
     float moreSpirit = spirit - baseSpirit;
     float regen = baseSpirit * baseRatio->Data + moreSpirit * moreRatio->Data;
-    return regen;
-}
-
-float Player::OCTRegenMPPerSpirit() const
-{
-    uint8 level = GetLevel();
-    uint32 pclass = GetClass();
-
-    if (level > GT_MAX_LEVEL)
-        level = GT_MAX_LEVEL;
-
-//    GtOCTRegenMPEntry     const* baseRatio = sGtOCTRegenMPStore.LookupEntry((pclass-1)*GT_MAX_LEVEL + level-1);
-    GtRegenMPPerSptEntry  const* moreRatio = sGtRegenMPPerSptStore.LookupEntry((pclass-1)*GT_MAX_LEVEL + level-1);
-    if (moreRatio == nullptr)
-        return 0.0f;
-
-    // Formula get from PaperDollFrame script
-    float spirit    = GetStat(STAT_SPIRIT);
-    float regen     = spirit * moreRatio->Data;
     return regen;
 }
 
@@ -26219,6 +26154,9 @@ Pet* Player::SummonPet(uint32 entry, float x, float y, float z, float ang, PetTy
     pet->SetFaction(GetFaction());
 
     pet->ReplaceAllNpcFlags(UNIT_NPC_FLAG_NONE);
+    if (petType == SUMMON_PET) // EG
+        pet->SetClass(CLASS_MAGE);
+
     pet->InitStatsForLevel(GetLevel());
 
     SetMinion(pet, true);
@@ -26228,7 +26166,6 @@ Pet* Player::SummonPet(uint32 entry, float x, float y, float z, float ang, PetTy
         case SUMMON_PET:
             // this enables pet details window (Shift+P)
             pet->GetCharmInfo()->SetPetNumber(pet_number, true);
-            pet->SetClass(CLASS_MAGE);
             pet->SetPetExperience(0);
             pet->SetPetNextLevelExperience(1000);
             pet->SetFullHealth();
