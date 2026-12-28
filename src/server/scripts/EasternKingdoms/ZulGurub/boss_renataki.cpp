@@ -21,13 +21,8 @@
 
 enum Spells
 {
-    SPELL_AMBUSH = 34794,
-    SPELL_THOUSANDBLADES = 34799
-};
-
-enum Misc
-{
-    EQUIP_ID_MAIN_HAND = 0 // was item display id 31818, but this id does not exist
+    SPELL_AMBUSH = 24337,
+    SPELL_THOUSANDBLADES = 24649
 };
 
 struct boss_renataki : public BossAI
@@ -52,6 +47,9 @@ struct boss_renataki : public BossAI
     {
         _Reset();
         Initialize();
+        me->RestoreDisplayId();
+        me->RemoveUnitFlag(UNIT_FLAG_UNINTERACTIBLE);
+        SetEquipmentSlots(true);
     }
 
     void UpdateAI(uint32 diff) override
@@ -71,14 +69,14 @@ struct boss_renataki : public BossAI
         else
             _invisibleTimer -= diff;
 
-        if (_invisible)
+        if (_invisible && !_ambushed)
         {
             if (_ambushTimer <= diff)
             {
                 if (Unit* target = SelectTarget(SelectTargetMethod::Random, 0, 100.0f, true))
                 {
                     DoTeleportTo(target->GetPositionX(), target->GetPositionY(), target->GetPositionZ());
-                    DoCast(target, SPELL_AMBUSH);
+                    DoCast(target, SPELL_AMBUSH, true);
                 }
 
                 _ambushed = true;
@@ -94,9 +92,10 @@ struct boss_renataki : public BossAI
             {
                 me->InterruptSpell(CURRENT_GENERIC_SPELL);
                 me->SetDisplayId(15268);
-                SetEquipmentSlots(false, EQUIP_ID_MAIN_HAND, EQUIP_NO_CHANGE, EQUIP_NO_CHANGE);
+                SetEquipmentSlots(true);
                 me->RemoveUnitFlag(UNIT_FLAG_UNINTERACTIBLE);
                 _invisible = false;
+                _ambushed = false;
                 _visibleTimer = 4000;
             }
             else
