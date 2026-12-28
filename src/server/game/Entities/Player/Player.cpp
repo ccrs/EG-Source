@@ -22122,7 +22122,7 @@ void Player::UpdateVisibilityForPlayer()
 {
     // updates visibility of all objects around point of view for current player
     Trinity::VisibleNotifier notifier(*this);
-    Cell::VisitAllObjects(m_seer, notifier, GetSightRange());
+    Cell::VisitAllObjects(m_seer, notifier, MAX_VISIBILITY_DISTANCE); // EG
     notifier.SendToSelf();   // send gathered data
 }
 
