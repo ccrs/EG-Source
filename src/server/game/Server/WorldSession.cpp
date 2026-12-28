@@ -1419,6 +1419,7 @@ uint32 WorldSession::DosProtection::GetMaxPacketCounterAllowed(uint16 opcode) co
         case CMSG_PETITION_SIGN:                        //   9               4         2 sync 1 async db queries
         case CMSG_TURN_IN_PETITION:                     //   8               5.5       2 sync db query
         case CMSG_GROUP_CHANGE_SUB_GROUP:               //   6               5         1 sync 1 async db queries
+        case CMSG_GROUP_SWAP_SUB_GROUP: // EG
         case CMSG_PETITION_QUERY:                       //   4               3.5       1 sync db query
         case CMSG_CHAR_RACE_CHANGE:                     //   5               4         1 sync db query
         case CMSG_CHAR_CUSTOMIZE:                       //   5               5         1 sync db query

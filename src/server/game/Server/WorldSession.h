@@ -345,6 +345,7 @@ namespace WorldPackets
     namespace Party
     {
         class PartyInviteClient;
+        class SwapSubGroups; // EG
     }
 
     namespace Pet
@@ -983,6 +984,7 @@ class TC_GAME_API WorldSession
         void HandleRaidReadyCheckFinishedOpcode(WorldPacket& recvData);
         void HandleGroupRaidConvertOpcode(WorldPacket& recvData);
         void HandleGroupChangeSubGroupOpcode(WorldPacket& recvData);
+        void HandleGroupSwapSubGroupOpcode(WorldPackets::Party::SwapSubGroups& packet); // EG
         void HandleGroupAssistantLeaderOpcode(WorldPacket& recvData);
         void HandlePartyAssignmentOpcode(WorldPacket& recvData);
 

@@ -4,6 +4,7 @@
 #include "InstanceScript.h"
 #include "BattlefieldMgr.h"
 #include "CellImpl.h"
+#include "CharacterCache.h"
 #include "CombatPackets.h"
 #include "Containers.h"
 #include "Creature.h"
@@ -34,6 +35,7 @@
 #include "ObjectMgr.h"
 #include "Optional.h"
 #include "OutdoorPvPMgr.h"
+#include "PartyPackets.h"
 #include "Pet.h"
 #include "Player.h"
 #include "ScriptedCreature.h"
@@ -624,6 +626,48 @@ void Group::InitializeStoredMember(MemberSlot const& member, Player* player)
     }
 }
 
+bool Group::SwapMembersGroups(ObjectGuid firstGuid, ObjectGuid secondGuid)
+{
+    if (!isRaidGroup())
+        return false;
+
+    member_witerator firstSlot = _getMemberWSlot(firstGuid);
+    member_witerator secondSlot = _getMemberWSlot(secondGuid);
+    if (firstSlot == m_memberSlots.end() || secondSlot == m_memberSlots.end() || firstSlot->group == secondSlot->group)
+        return false;
+
+    std::swap(*firstSlot, *secondSlot);
+    std::swap(firstSlot->group, secondSlot->group);
+
+    if (!isBGGroup() && !isBFGroup())
+    {
+        CharacterDatabaseTransaction trans = CharacterDatabase.BeginTransaction();
+        for (member_witerator slot : { firstSlot, secondSlot })
+        {
+            CharacterDatabasePreparedStatement* stmt = CharacterDatabase.GetPreparedStatement(CHAR_UPD_GROUP_MEMBER_SUBGROUP);
+            stmt->setUInt8(0, slot->group);
+            stmt->setUInt32(1, slot->guid.GetCounter());
+            trans->Append(stmt);
+        }
+        CharacterDatabase.CommitTransaction(trans);
+    }
+
+    for (member_witerator slot : { firstSlot, secondSlot })
+    {
+        Player* player = ObjectAccessor::FindConnectedPlayer(slot->guid);
+        if (!player)
+            continue;
+
+        if (player->GetGroup() == this)
+            player->GetGroupRef().setSubGroup(slot->group);
+        else if (player->GetOriginalGroup() == this)
+            player->GetOriginalGroupRef().setSubGroup(slot->group);
+    }
+
+    SendUpdate();
+    return true;
+}
+
 uint32 LootItem::GetItemIdForPlayer(Player const* player) const
 {
     return FactionConvertible ? EG::GetFactionItemId(itemid, player) : itemid;
@@ -1209,6 +1253,20 @@ void SmartAI::SetCombatMovement()
     Optional<ChaseRange> chaseRange = _combatChaseParameters.CombatDistance ? ChaseRange(_combatChaseParameters.CombatDistance) : Optional<ChaseRange>{ };
     Optional<ChaseAngle> chaseAngle = _combatChaseParameters.CombatAngle ? ChaseAngle(_combatChaseParameters.CombatAngle) : Optional<ChaseAngle>{ };
     me->GetMotionMaster()->MoveChase(me->GetVictim(), chaseRange, chaseAngle);
+}
+
+void WorldSession::HandleGroupSwapSubGroupOpcode(WorldPackets::Party::SwapSubGroups& packet)
+{
+    Group* group = GetPlayer()->GetGroup();
+    ObjectGuid senderGuid = GetPlayer()->GetGUID();
+    if (!group || (!group->IsLeader(senderGuid) && !group->IsAssistant(senderGuid)) || !normalizePlayerName(packet.FirstTarget) || !normalizePlayerName(packet.SecondTarget))
+    {
+        SendPartyResult(PARTY_OP_SWAP, "", ERR_GROUP_SWAP_FAILED);
+        return;
+    }
+
+    if (!group->SwapMembersGroups(sCharacterCache->GetCharacterGuidByName(packet.FirstTarget), sCharacterCache->GetCharacterGuidByName(packet.SecondTarget)))
+        SendPartyResult(PARTY_OP_SWAP, "", ERR_GROUP_SWAP_FAILED);
 }
 
 bool WorldSession::NormalizeTransportMovementInfo(Unit* mover, MovementInfo& movementInfo)
