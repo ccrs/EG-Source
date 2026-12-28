@@ -2297,6 +2297,8 @@ void Player::GiveLevel(uint8 level)
     InitTaxiNodesForLevel();
     InitGlyphsForLevel();
 
+    RecalculateLevelScaledPassives(); // EG
+
     UpdateAllStats();
 
     if (sWorld->getBoolConfig(CONFIG_ALWAYS_MAXSKILL)) // Max weapon skill when leveling up
@@ -5547,6 +5549,8 @@ void Player::UpdateWeaponsSkillsToMaxSkillsForLevel()
         if (pskill == SKILL_DEFENSE)
             UpdateDefenseBonusesMod();
     }
+
+    UpdateAllCritPercentages(); // EG
 }
 
 // This functions sets a skill line value (and adds if doesn't exist yet)
@@ -7668,7 +7672,7 @@ void Player::_RemoveAllItemMods()
             if (proto->GetItemSet())
                 RemoveItemsSetItem(this, proto);
 
-            if (m_items[i]->IsBroken() || !CanUseAttackType(GetAttackBySlot(i)))
+            if (m_items[i]->IsBroken()) // EG
                 continue;
 
             ApplyItemEquipSpell(m_items[i], false);
@@ -7680,7 +7684,7 @@ void Player::_RemoveAllItemMods()
     {
         if (m_items[i])
         {
-            if (m_items[i]->IsBroken() || !CanUseAttackType(GetAttackBySlot(i)))
+            if (m_items[i]->IsBroken()) // EG
                 continue;
             ItemTemplate const* proto = m_items[i]->GetTemplate();
             if (!proto)
@@ -7705,7 +7709,7 @@ void Player::_ApplyAllItemMods()
     {
         if (m_items[i])
         {
-            if (m_items[i]->IsBroken() || !CanUseAttackType(GetAttackBySlot(i)))
+            if (m_items[i]->IsBroken()) // EG
                 continue;
 
             ItemTemplate const* proto = m_items[i]->GetTemplate();
@@ -7736,7 +7740,7 @@ void Player::_ApplyAllItemMods()
             if (proto->GetItemSet())
                 AddItemsSetItem(this, m_items[i]);
 
-            if (m_items[i]->IsBroken() || !CanUseAttackType(GetAttackBySlot(i)))
+            if (m_items[i]->IsBroken()) // EG
                 continue;
 
             ApplyItemEquipSpell(m_items[i], true);

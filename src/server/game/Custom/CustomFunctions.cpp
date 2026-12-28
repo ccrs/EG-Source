@@ -920,6 +920,20 @@ bool Unit::HasShieldedCast() const
     return false;
 }
 
+void Unit::RecalculateLevelScaledPassives()
+{
+    for (AuraMap::value_type const& pair : m_ownedAuras)
+    {
+        Aura* aura = pair.second;
+        if (!aura->IsPassive() || aura->GetCasterGUID() != GetGUID())
+            continue;
+
+        for (SpellEffectInfo const& spellEffectInfo : aura->GetSpellInfo()->GetEffects())
+            if (AuraEffect* aurEff = aura->GetEffect(spellEffectInfo.EffectIndex); aurEff && spellEffectInfo.RealPointsPerLevel != 0.0f)
+                aurEff->RecalculateAmount(this);
+    }
+}
+
 /*static*/ float Vehicle::GetSeatOrientationOffset(VehicleSeatEntry const* seatInfo, VehicleSeatAddon const* seatAddon)
 {
     if (seatAddon)

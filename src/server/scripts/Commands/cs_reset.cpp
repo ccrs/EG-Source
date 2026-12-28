@@ -144,6 +144,7 @@ public:
         target->_ApplyAllLevelScaleItemMods(false);
         target->SetLevel(startLevel);
         target->_ApplyAllLevelScaleItemMods(true);
+        target->RecalculateLevelScaledPassives();
         target->InitRunes();
         target->InitStatsForLevel(true);
         target->InitTaxiNodesForLevel();
