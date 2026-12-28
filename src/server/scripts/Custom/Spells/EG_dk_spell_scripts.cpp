@@ -16,6 +16,7 @@
  */
 
 #include "ScriptMgr.h"
+#include "Creature.h"
 #include "Pet.h"
 #include "Player.h"
 #include "SpellAuraEffects.h"
@@ -23,6 +24,27 @@
 #include "SpellScript.h"
 #include "TemporarySummon.h"
 #include "Unit.h"
+
+// 43263 - Ghoul Taunt
+class EG_spell_dk_ghoul_taunt : public SpellScript
+{
+    PrepareSpellScript(EG_spell_dk_ghoul_taunt);
+
+    void FilterTargets(std::list<WorldObject*>& targets)
+    {
+        Unit* owner = GetCaster()->GetOwner();
+        targets.remove_if([owner](WorldObject* target)
+        {
+            Creature* creature = target->ToCreature();
+            return !creature || creature->isWorldBoss() || !creature->IsInCombatWith(owner);
+        });
+    }
+
+    void Register() override
+    {
+        OnObjectAreaTargetSelect += SpellObjectAreaTargetSelectFn(EG_spell_dk_ghoul_taunt::FilterTargets, EFFECT_ALL, TARGET_UNIT_SRC_AREA_ENEMY);
+    }
+};
 
 // 58686 - Glyph of the Ghoul
 class EG_spell_dk_glyph_of_the_ghoul : public AuraScript
@@ -45,5 +67,6 @@ class EG_spell_dk_glyph_of_the_ghoul : public AuraScript
 
 void AddSC_EG_dk_spell_scripts()
 {
+    RegisterSpellScript(EG_spell_dk_ghoul_taunt);
     RegisterSpellScript(EG_spell_dk_glyph_of_the_ghoul);
 }

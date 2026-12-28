@@ -548,6 +548,20 @@ namespace WorldPackets
             int32 TimeRemaining = 0;
         };
 
+        class ResumeCastBar final : public ServerPacket // EG
+        {
+        public:
+            explicit ResumeCastBar() : ServerPacket(SMSG_RESUME_CAST_BAR, 9 + 9 + 4 + 4 + 4) { }
+
+            WorldPacket const* Write() override;
+
+            ObjectGuid CasterGUID;
+            ObjectGuid TargetGUID;
+            uint32 SpellID = 0;
+            uint32 TimeRemaining = 0;
+            uint32 TotalTime = 0;
+        };
+
         struct ResyncRune
         {
             uint8 RuneType = 0;

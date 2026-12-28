@@ -141,6 +141,7 @@ enum BattlegroundSpells
     SPELL_ARENA_PREPARATION         = 32727,                // use this one, 32728 not correct
     SPELL_PREPARATION               = 44521,                // Preparation
     SPELL_SPIRIT_HEAL_MANA          = 44535,                // Spirit Heal
+    SPELL_HAPPY_PET                 = 24716,                // EG
     SPELL_RECENTLY_DROPPED_FLAG     = 42792,                // Recently Dropped Flag
     SPELL_AURA_PLAYER_INACTIVE      = 43681,                // Inactive
     SPELL_HONORABLE_DEFENDER_25Y    = 68652,                // +50% honor when standing at a capture point that you control, 25yards radius (added in 3.2)

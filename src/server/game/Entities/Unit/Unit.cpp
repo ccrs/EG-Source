@@ -9544,7 +9544,7 @@ uint32 Unit::GetCreatePowerValue(Powers power) const
         case POWER_ENERGY:
             return 100;
         case POWER_HAPPINESS:
-            return (GetTypeId() != TYPEID_UNIT || !ToCreature()->IsPet() || ToPet()->getPetType() != HUNTER_PET) ? 0 : 1050000;
+            return (GetTypeId() != TYPEID_UNIT || !ToCreature()->IsPet() || ToPet()->getPetType() != HUNTER_PET) ? 0 : 1000000; // EG
         case POWER_RUNIC_POWER:
             return 1000;
         case POWER_RUNE:
@@ -10920,7 +10920,17 @@ float Unit::GetAPMultiplier(WeaponAttackType attType, bool normalized) const
 
 bool Unit::IsUnderLastManaUseEffect() const
 {
-    return getMSTimeDiff(m_lastManaUse, GameTime::GetGameTimeMS()) < 5000;
+    if (getMSTimeDiff(m_lastManaUse, GameTime::GetGameTimeMS()) < 5000) // EG
+        return true;
+
+    if (GetTypeId() != TYPEID_PLAYER && !IsPet())
+        return false;
+
+    Spell const* channel = GetCurrentSpell(CURRENT_CHANNELED_SPELL);
+    if (!channel || channel->getState() != SPELL_STATE_CASTING || channel->GetSpellInfo()->PowerType != POWER_MANA)
+        return false;
+
+    return channel->GetSpellInfo()->CalcPowerCost(this, channel->GetSpellInfo()->GetSchoolMask()) > 0;
 }
 
 Pet* Unit::CreateTamedPetFrom(Creature* creatureTarget, uint32 spell_id)
@@ -10986,6 +10996,8 @@ bool Unit::InitTamedPet(Pet* pet, uint8 level, uint32 spell_id)
         TC_LOG_ERROR("entities.unit", "Pet::InitStatsForLevel() failed for creature (Entry: {})!", pet->GetEntry());
         return false;
     }
+
+    pet->SetCanModifyStats(true); // EG
 
     pet->CopyPhaseFrom(this);
 
@@ -13060,7 +13072,8 @@ bool Unit::UpdatePosition(float x, float y, float z, float orientation, bool tel
     else if (turn)
         UpdateOrientation(orientation);
 
-    UpdatePositionData();
+    if (!relocated || IsControlledByPlayer()) // EG
+        UpdatePositionData();
 
     _positionUpdateInfo.Relocated = relocated;
     _positionUpdateInfo.Turned = turn;
@@ -13863,7 +13876,7 @@ void Unit::BuildValuesUpdate(uint8 updateType, ByteBuffer* data, Player const* t
                 (index >= UNIT_FIELD_RESISTANCEBUFFMODSNEGATIVE  && index <= (UNIT_FIELD_RESISTANCEBUFFMODSNEGATIVE + 6)) ||
                 (index >= UNIT_FIELD_POSSTAT0   && index <= UNIT_FIELD_POSSTAT4))
             {
-                fieldBuffer << uint32(m_floatValues[index]);
+                fieldBuffer << uint32(int32(m_floatValues[index])); // EG
             }
             // Gamemasters should be always able to interact with units - remove uninteractible flag
             else if (index == UNIT_FIELD_FLAGS)

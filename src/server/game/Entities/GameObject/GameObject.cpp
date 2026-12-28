@@ -2041,6 +2041,10 @@ void GameObject::Use(Unit* user)
                     triggered = true;
                 }
 
+                // finish owners spell
+                if (owner) // EG
+                    owner->FinishSpell(CURRENT_CHANNELED_SPELL);
+
                 // Cast casterTargetSpell at a random GO user
                 // on the current DB there is only one gameobject that uses this (Ritual of Doom)
                 // and its required target number is 1 (outter for loop will run once)
@@ -2049,10 +2053,6 @@ void GameObject::Use(Unit* user)
                         // m_unique_users can contain only player GUIDs
                         if (Player* target = ObjectAccessor::GetPlayer(*this, Trinity::Containers::SelectRandomContainerElement(m_unique_users)))
                             spellCaster->CastSpell(target, info->summoningRitual.casterTargetSpell, true);
-
-                // finish owners spell
-                if (owner)
-                    owner->FinishSpell(CURRENT_CHANNELED_SPELL);
 
                 // can be deleted now, if
                 if (!info->summoningRitual.ritualPersistent)

@@ -22,10 +22,13 @@
 #include "Object.h"
 #include "SharedDefines.h"
 #include <chrono>
+#include <list>
 #include <set>
 #include <string>
 #include <vector>
 
+class Creature;
+class DynamicObject;
 class Group;
 class Item;
 class Player;
@@ -33,6 +36,9 @@ class TradeData;
 class Unit;
 class WorldObject;
 struct AchievementEntry;
+
+template<class OBJECT>
+class GridRefManager;
 
 namespace EG
 {
@@ -147,6 +153,21 @@ namespace EG
 
     private:
         Player* _owner;
+    };
+
+    class TC_GAME_API WorldObjectViewerCollector
+    {
+    public:
+        WorldObjectViewerCollector(WorldObject const* removedObject, std::list<Player*>& viewers) : _removedObject(removedObject), _viewers(viewers) { }
+
+        void Visit(GridRefManager<Creature>& creatures);
+        void Visit(GridRefManager<DynamicObject>& dynamicObjects);
+        void Visit(GridRefManager<Player>& players);
+        template<class SKIP> void Visit(GridRefManager<SKIP>&) { }
+
+    private:
+        WorldObject const* _removedObject;
+        std::list<Player*>& _viewers;
     };
 }
 

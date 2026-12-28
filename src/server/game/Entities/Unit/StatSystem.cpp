@@ -17,6 +17,7 @@
 
 #include "Unit.h"
 #include "Creature.h"
+#include "DBCStores.h"
 #include "Item.h"
 #include "Pet.h"
 #include "Player.h"
@@ -25,6 +26,8 @@
 #include "SpellAuraEffects.h"
 #include "SpellMgr.h"
 #include "World.h"
+#include <algorithm>
+#include <cmath>
 #include <numeric>
 
 inline bool _ModifyUInt32(bool apply, uint32& baseValue, int32& amount)
@@ -921,113 +924,106 @@ void Player::ApplyHealthRegenBonus(int32 amount, bool apply)
     _ModifyUInt32(apply, m_baseHealthRegen, amount);
 }
 
-static constexpr std::array<std::pair<float, Optional<Rates>>, MAX_POWERS> PowerRegenInfo =
-{{
-    { 0.f,      RATE_POWER_MANA             }, // POWER_MANA
-    { -12.5f,   RATE_POWER_RAGE_LOSS        }, // POWER_RAGE,           -1.25 rage per second
-    { 0.f,      std::nullopt                }, // POWER_FOCUS
-    { 10.f,     RATE_POWER_ENERGY           }, // POWER_ENERGY,         +10 energy per second
-    { 0.f,      std::nullopt                }, // POWER_HAPPINESS
-    { 0.f,      std::nullopt                }, // POWER_RUNE
-    { -12.5f,   RATE_POWER_RUNICPOWER_LOSS  }  // POWER_RUNIC_POWER,    -1.25 runic power per second
-}};
-
-void Player::UpdatePowerRegen(Powers power)
+struct PowerRegenBase // EG
 {
-    if (power == POWER_HEALTH || power >= MAX_POWERS)
-        return;
+    float Peace;
+    float Combat;
+    Optional<Rates> Rate;
+};
 
-    float result_regen              = 0.f; // Out-of-combat / without last mana use effect
-    float result_regen_interrupted  = 0.f; // In combat / with last mana use effect
-    float modifier                  = 1.f; // Config rate or any other modifiers
-
-    /// @todo possible use of miscvalueb instead of amount
-    if (HasAuraTypeWithValue(SPELL_AURA_PREVENT_REGENERATE_POWER, power))
+static constexpr std::array<PowerRegenBase, MAX_POWERS> PowerRegenInfo =
+{
     {
-        SetFloatValue(UNIT_FIELD_POWER_REGEN_FLAT_MODIFIER + AsUnderlyingType(power), power == POWER_ENERGY ? -10.f : 0.f);
-        SetFloatValue(UNIT_FIELD_POWER_REGEN_INTERRUPTED_FLAT_MODIFIER + AsUnderlyingType(power), power == POWER_ENERGY ? -10.f : 0.f);
-        return;
+        { 0.f, 0.f, RATE_POWER_MANA }, // POWER_MANA
+        { -12.5f, 0.f, RATE_POWER_RAGE_LOSS }, // POWER_RAGE, -1.25 rage per second
+        { 5.f, 5.f, RATE_POWER_FOCUS }, // POWER_FOCUS, +5 focus per second
+        { 10.f, 10.f, RATE_POWER_ENERGY }, // POWER_ENERGY, +10 energy per second
+        { 0.f, 0.f, std::nullopt }, // POWER_HAPPINESS
+        { 0.f, 0.f, std::nullopt }, // POWER_RUNE
+        { -12.5f, 0.f, RATE_POWER_RUNICPOWER_LOSS } // POWER_RUNIC_POWER, -1.25 runic power per second
     }
+};
 
-    switch (power)
-    {
-        case POWER_MANA:
-        {
-            float Intellect = GetStat(STAT_INTELLECT);
-            // Mana regen from spirit and intellect
-            float power_regen = std::sqrt(Intellect) * OCTRegenMPPerSpirit();
-            // Apply PCT bonus from SPELL_AURA_MOD_POWER_REGEN_PERCENT aura on spirit base regen
-            power_regen *= GetTotalAuraMultiplierByMiscValue(SPELL_AURA_MOD_POWER_REGEN_PERCENT, POWER_MANA);
+float Unit::OCTRegenMPPerSpirit() const
+{
+    uint8 level = GetLevel();
+    uint32 pclass = GetClass();
 
-            // Mana regen from SPELL_AURA_MOD_POWER_REGEN aura
-            float power_regen_mp5 = (GetTotalAuraModifierByMiscValue(SPELL_AURA_MOD_POWER_REGEN, POWER_MANA) + m_baseManaRegen) / 5.0f;
+    if (level > GT_MAX_LEVEL)
+        level = GT_MAX_LEVEL;
 
-            // Get bonus from SPELL_AURA_MOD_MANA_REGEN_FROM_STAT aura
-            AuraEffectList const& regenAura = GetAuraEffectsByType(SPELL_AURA_MOD_MANA_REGEN_FROM_STAT);
-            for (AuraEffectList::const_iterator i = regenAura.begin(); i != regenAura.end(); ++i)
-                power_regen_mp5 += GetStat(Stats((*i)->GetMiscValue())) * (*i)->GetAmount() / 500.0f;
+    GtRegenMPPerSptEntry const* moreRatio = sGtRegenMPPerSptStore.LookupEntry((pclass - 1) * GT_MAX_LEVEL + level - 1);
+    if (moreRatio == nullptr)
+        return 0.0f;
 
-            // Set regen rate in cast state apply only on spirit based regen
-            int32 modManaRegenInterrupt = GetTotalAuraModifier(SPELL_AURA_MOD_MANA_REGEN_INTERRUPT);
-            if (modManaRegenInterrupt > 100)
-                modManaRegenInterrupt = 100;
-
-            result_regen                = power_regen_mp5 + power_regen;
-            result_regen_interrupted    = power_regen_mp5 + CalculatePct(power_regen, modManaRegenInterrupt);
-
-            if (GetLevel() < 15)
-                modifier *= 2.066f - (GetLevel() * 0.066f);
-            break;
-        }
-        case POWER_RAGE:
-        case POWER_ENERGY:
-        case POWER_RUNIC_POWER:
-        {
-            result_regen                = PowerRegenInfo[AsUnderlyingType(power)].first;
-            result_regen_interrupted    = 0.f;
-
-            result_regen *= GetTotalAuraMultiplierByMiscValue(SPELL_AURA_MOD_POWER_REGEN_PERCENT, AsUnderlyingType(power));
-            result_regen_interrupted += static_cast<float>(GetTotalAuraModifierByMiscValue(SPELL_AURA_MOD_POWER_REGEN, AsUnderlyingType(power))) / 5.f;
-
-            if (power != POWER_RUNIC_POWER) // Butchery requires combat
-                result_regen += result_regen_interrupted;
-            break;
-        }
-        default:
-            break;
-    }
-
-    if (PowerRegenInfo[AsUnderlyingType(power)].second)
-        modifier *= sWorld->getRate(*PowerRegenInfo[AsUnderlyingType(power)].second); // Config rate
-
-    result_regen                *= modifier;
-    result_regen_interrupted    *= modifier;
-
-    // Unit fields contain an offset relative to the base power regeneration.
-    if (power != POWER_MANA)
-        result_regen -= PowerRegenInfo[AsUnderlyingType(power)].first;
-
-    if (power == POWER_ENERGY)
-        result_regen_interrupted = result_regen;
-
-    SetFloatValue(UNIT_FIELD_POWER_REGEN_FLAT_MODIFIER + AsUnderlyingType(power), result_regen);
-    SetFloatValue(UNIT_FIELD_POWER_REGEN_INTERRUPTED_FLAT_MODIFIER + AsUnderlyingType(power), result_regen_interrupted);
+    // Formula get from PaperDollFrame script
+    return GetStat(STAT_SPIRIT) * moreRatio->Data;
 }
 
-float Player::GetPowerRegen(Powers power) const
+void Unit::UpdatePowerRegen(Powers power)
 {
-    if (power == POWER_HEALTH || power >= MAX_POWERS)
+    if (power < POWER_MANA || power >= MAX_POWERS)
+        return;
+
+    if (GetTypeId() != TYPEID_PLAYER && !IsPet())
+        return;
+
+    PowerRegenBase const& base = PowerRegenInfo[AsUnderlyingType(power)];
+    float peace = 0.f; // Out-of-combat / without last mana use effect
+    float combat = 0.f; // In combat / with last mana use effect
+
+    /// @todo possible use of miscvalueb instead of amount
+    if (!HasAuraTypeWithValue(SPELL_AURA_PREVENT_REGENERATE_POWER, power))
+    {
+        float modifier = base.Rate ? sWorld->getRate(*base.Rate) : 1.f; // Config rate or any other modifiers
+        float const pct = GetTotalAuraMultiplierByMiscValue(SPELL_AURA_MOD_POWER_REGEN_PERCENT, AsUnderlyingType(power));
+        float flat = GetTotalAuraModifierByMiscValue(SPELL_AURA_MOD_POWER_REGEN, AsUnderlyingType(power)) / 5.f;
+
+        if (power == POWER_MANA)
+        {
+            if (Player const* player = ToPlayer())
+            {
+                flat += player->GetBaseManaRegen() / 5.f;
+                if (GetLevel() < 15)
+                    modifier *= 2.066f - (GetLevel() * 0.066f);
+            }
+            else if (Player const* owner = ToPet()->GetOwner(); owner->GetClass() == CLASS_WARLOCK)
+                flat += CalculatePct(owner->GetStat(STAT_INTELLECT), ToPet()->GetCreatureTemplate()->family == CREATURE_FAMILY_IMP ? 30 : 10) / 5.f;
+
+            // Get bonus from SPELL_AURA_MOD_MANA_REGEN_FROM_STAT aura
+            for (AuraEffect const* aurEff : GetAuraEffectsByType(SPELL_AURA_MOD_MANA_REGEN_FROM_STAT))
+                flat += GetStat(Stats(aurEff->GetMiscValue())) * aurEff->GetAmount() / 500.f;
+
+            // Mana regen from spirit and intellect, only this part is reduced in cast state
+            float const spiritRegen = std::sqrt(GetStat(STAT_INTELLECT)) * OCTRegenMPPerSpirit() * pct;
+            peace = flat + spiritRegen;
+            combat = flat + CalculatePct(spiritRegen, std::min(GetTotalAuraModifier(SPELL_AURA_MOD_MANA_REGEN_INTERRUPT), 100));
+        }
+        else
+        {
+            peace = base.Peace * pct + flat;
+            combat = base.Combat * pct + flat;
+        }
+
+        peace *= modifier;
+        combat *= modifier;
+    }
+
+    // Unit fields contain an offset relative to the base power regeneration.
+    SetFloatValue(UNIT_FIELD_POWER_REGEN_FLAT_MODIFIER + AsUnderlyingType(power), peace - base.Peace);
+    SetFloatValue(UNIT_FIELD_POWER_REGEN_INTERRUPTED_FLAT_MODIFIER + AsUnderlyingType(power), combat - base.Combat);
+}
+
+float Unit::GetPowerRegen(Powers power) const
+{
+    if (power < POWER_MANA || power >= MAX_POWERS)
         return 0.f;
 
-    bool interrupted =  HasAuraType(SPELL_AURA_INTERRUPT_REGEN) ||
-                        (power == POWER_MANA && IsUnderLastManaUseEffect()) ||
-                        (power != POWER_MANA && IsInCombat());
+    PowerRegenBase const& base = PowerRegenInfo[AsUnderlyingType(power)];
+    if (power == POWER_MANA ? IsUnderLastManaUseEffect() : (IsInCombat() || HasAuraType(SPELL_AURA_INTERRUPT_REGEN)))
+        return base.Combat + GetFloatValue(UNIT_FIELD_POWER_REGEN_INTERRUPTED_FLAT_MODIFIER + AsUnderlyingType(power));
 
-    float regen = GetFloatValue((interrupted ? UNIT_FIELD_POWER_REGEN_INTERRUPTED_FLAT_MODIFIER : UNIT_FIELD_POWER_REGEN_FLAT_MODIFIER) + AsUnderlyingType(power));
-    if (power != POWER_MANA)
-        regen += (power == POWER_ENERGY || !interrupted) ? PowerRegenInfo[AsUnderlyingType(power)].first : 0.f;
-
-    return regen;
+    return base.Peace + GetFloatValue(UNIT_FIELD_POWER_REGEN_FLAT_MODIFIER + AsUnderlyingType(power));
 }
 
 void Player::UpdateRuneRegen(RuneType rune)
@@ -1317,8 +1313,13 @@ bool Guardian::UpdateStats(Stats stat)
         case STAT_STRENGTH:         UpdateAttackPowerAndDamage();        break;
         case STAT_AGILITY:          UpdateArmor();                       break;
         case STAT_STAMINA:          UpdateMaxHealth();                   break;
-        case STAT_INTELLECT:        UpdateMaxPower(POWER_MANA);          break;
-        case STAT_SPIRIT:
+        case STAT_INTELLECT: // EG
+            UpdateMaxPower(POWER_MANA);
+            UpdatePowerRegen(POWER_MANA);
+            break;
+        case STAT_SPIRIT: // EG
+            UpdatePowerRegen(POWER_MANA);
+            break;
         default:
             break;
     }
@@ -1334,7 +1335,10 @@ bool Guardian::UpdateAllStats()
         UpdateStats(Stats(i));
 
     for (uint8 i = POWER_MANA; i < MAX_POWERS; ++i)
+    {
         UpdateMaxPower(Powers(i));
+        UpdatePowerRegen(Powers(i)); // EG
+    }
 
     UpdateAllResistances();
 

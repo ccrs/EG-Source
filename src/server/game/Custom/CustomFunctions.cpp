@@ -28,6 +28,7 @@
 #include "ChannelPackets.h"
 #include "Chat.h"
 #include "ChatPackets.h"
+#include "CombatPackets.h"
 #include "Containers.h"
 #include "Creature.h"
 #include "CreatureAI.h"
@@ -296,6 +297,36 @@ bool EG::CleanRaceMasquerade::Execute(uint64, uint32)
 
     _owner->m_Events.AddEvent(this, _owner->m_Events.CalculateTime(100ms));
     return false;
+}
+
+void EG::WorldObjectViewerCollector::Visit(GridRefManager<Creature>& creatures)
+{
+    for (GridReference<Creature> const& ref : creatures)
+        if (ref.GetSource() != _removedObject)
+            for (Player* player : ref.GetSource()->GetSharedVisionList())
+                _viewers.push_back(player);
+}
+
+void EG::WorldObjectViewerCollector::Visit(GridRefManager<DynamicObject>& dynamicObjects)
+{
+    for (GridReference<DynamicObject> const& ref : dynamicObjects)
+        if (Unit* caster = ref.GetSource()->GetCaster())
+            if (Player* player = caster->ToPlayer(); player && player->m_seer == ref.GetSource())
+                _viewers.push_back(player);
+}
+
+void EG::WorldObjectViewerCollector::Visit(GridRefManager<Player>& players)
+{
+    for (GridReference<Player> const& ref : players)
+    {
+        if (ref.GetSource() == _removedObject)
+            continue;
+
+        _viewers.push_back(ref.GetSource());
+
+        for (Player* player : ref.GetSource()->GetSharedVisionList())
+            _viewers.push_back(player);
+    }
 }
 
 void Aura::AddGenerator(ObjectGuid generatorGuid)
@@ -1470,6 +1501,19 @@ void SellerConfiguration::SetRandomStackMaxPerClass(ItemClass itemClass, uint32 
     _itemSharedClassInfo[itemClass].RandomStackMax = value;
 }
 
+void Spell::SendCurrentPower(Player const* receiver) const
+{
+    Unit const* unitCaster = m_caster->ToUnit();
+    if (!unitCaster || m_spellInfo->PowerType < POWER_MANA || m_spellInfo->PowerType >= MAX_POWERS || m_spellInfo->PowerType == POWER_RUNE)
+        return;
+
+    WorldPackets::Combat::PowerUpdate packet;
+    packet.Guid = unitCaster->GetGUID();
+    packet.Power.PowerType = m_spellInfo->PowerType;
+    packet.Power.Power = unitCaster->GetPower(m_spellInfo->PowerType);
+    receiver->SendDirectMessage(packet.Write());
+}
+
 void Spell::SendForcedSpellCooldown()
 {
     Unit* unitCaster = m_caster->ToUnit();
@@ -1489,6 +1533,58 @@ void Spell::SendForcedSpellCooldown()
     spellCooldown.Flags = SPELL_COOLDOWN_FLAG_NONE;
     spellCooldown.SpellCooldowns.emplace_back(m_spellInfo->Id, cooldown);
     player->SendDirectMessage(spellCooldown.Write());
+}
+
+bool SpellHistory::IsCooldownStartedOnEvent(SpellInfo const* spellInfo, uint32 itemId)
+{
+    if (spellInfo->HasAttribute(SPELL_ATTR0_DISABLED_WHILE_ACTIVE))
+        return true;
+
+    uint32 categoryId = 0;
+    GetCooldownDurations(spellInfo, itemId, nullptr, &categoryId, nullptr);
+
+    SpellCategoryEntry const* category = sSpellCategoryStore.LookupEntry(categoryId);
+    return category && category->Flags & SPELL_CATEGORY_FLAG_COOLDOWN_STARTS_ON_EVENT;
+}
+
+Optional<uint32> Unit::AdvancePowerRegen(Powers power, uint32 elapsed)
+{
+    uint32 const maxValue = GetMaxPower(power);
+    if (!maxValue || !HasUnitFlag2(UNIT_FLAG2_REGENERATE_POWER))
+        return {};
+
+    uint32 curValue = GetPower(power);
+    float change = GetPowerRegen(power) * 0.001f * elapsed;
+    if (change == 0.0f || (change < 0.0f && curValue == 0) || (change > 0.0f && curValue == maxValue))
+        return {};
+
+    change += _powerFraction[power];
+    uint32 const integerValue = uint32(std::fabs(change));
+
+    if (change < 0.0f)
+    {
+        if (curValue <= integerValue)
+        {
+            _powerFraction[power] = 0.0f;
+            return 0;
+        }
+
+        curValue -= integerValue;
+        _powerFraction[power] = change + integerValue;
+    }
+    else
+    {
+        curValue += integerValue;
+        if (curValue > maxValue)
+        {
+            _powerFraction[power] = 0.0f;
+            return maxValue;
+        }
+
+        _powerFraction[power] = change - integerValue;
+    }
+
+    return curValue;
 }
 
 void Unit::ExitVehicleHandling(Vehicle* vehicle, Position const& pos, UnitVehicleExitParameters params)
@@ -1613,6 +1709,20 @@ bool Unit::HasShieldedCast() const
                 return true;
 
     return false;
+}
+
+void Unit::RecalculateLevelScaledPassives()
+{
+    for (AuraMap::value_type const& pair : m_ownedAuras)
+    {
+        Aura* aura = pair.second;
+        if (!aura->IsPassive() || aura->GetCasterGUID() != GetGUID())
+            continue;
+
+        for (SpellEffectInfo const& spellEffectInfo : aura->GetSpellInfo()->GetEffects())
+            if (AuraEffect* aurEff = aura->GetEffect(spellEffectInfo.EffectIndex); aurEff && spellEffectInfo.RealPointsPerLevel != 0.0f)
+                aurEff->RecalculateAmount(this);
+    }
 }
 
 /*static*/ float Vehicle::GetSeatOrientationOffset(VehicleSeatEntry const* seatInfo, VehicleSeatAddon const* seatAddon)

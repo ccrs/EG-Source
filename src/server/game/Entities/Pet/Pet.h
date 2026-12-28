@@ -158,7 +158,6 @@ class TC_GAME_API Pet : public Guardian
         int32   m_duration;                                 // time until unsummon (used mostly for summoned guardians and not used for controlled pets)
         uint64  m_auraRaidUpdateMask;
         bool    m_loading;
-        uint32  m_focusRegenTimer;
 
         std::unique_ptr<DeclinedName> m_declinedname;
 
@@ -167,5 +166,7 @@ class TC_GAME_API Pet : public Guardian
         {
             ABORT();
         }
+
+        uint32 _powerRegenTimer = 0; // EG
 };
 #endif

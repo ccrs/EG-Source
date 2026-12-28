@@ -17,6 +17,7 @@
 
 #include "ScriptMgr.h"
 #include "SpellAuraEffects.h"
+#include "SpellInfo.h"
 #include "SpellScript.h"
 #include "Unit.h"
 
@@ -48,7 +49,28 @@ class EG_spell_item_breathing_tube : public AuraScript
     }
 };
 
+// 33953 - Essence of Life
+class EG_spell_item_essence_of_life : public AuraScript
+{
+    PrepareAuraScript(EG_spell_item_essence_of_life);
+
+    bool CheckProc(ProcEventInfo& eventInfo)
+    {
+        SpellInfo const* spellInfo = eventInfo.GetSpellInfo();
+        if (!spellInfo || spellInfo->Mechanic == MECHANIC_BANDAGE)
+            return false;
+
+        return spellInfo->HasEffect(SPELL_EFFECT_HEAL) || spellInfo->HasEffect(SPELL_EFFECT_HEAL_PCT) || spellInfo->HasEffect(SPELL_EFFECT_HEAL_MAX_HEALTH) || spellInfo->HasEffect(SPELL_EFFECT_HEAL_MECHANICAL) || spellInfo->HasAura(SPELL_AURA_PERIODIC_HEAL);
+    }
+
+    void Register() override
+    {
+        DoCheckProc += AuraCheckProcFn(EG_spell_item_essence_of_life::CheckProc);
+    }
+};
+
 void AddSC_EG_item_spell_scripts()
 {
     RegisterSpellScript(EG_spell_item_breathing_tube);
+    RegisterSpellScript(EG_spell_item_essence_of_life);
 }
