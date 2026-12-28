@@ -22054,6 +22054,29 @@ void Player::UpdateTriggerVisibility()
 void Player::SendInitialVisiblePackets(Unit* target) const
 {
     SendAurasForTarget(target);
+
+    for (CurrentSpellTypes spellType : { CURRENT_GENERIC_SPELL, CURRENT_CHANNELED_SPELL }) // EG
+    {
+        Spell const* spell = target->GetCurrentSpell(spellType);
+        if (!spell || spell->GetTimer() <= 0 || !spell->IsNeedSendToClient())
+            continue;
+
+        if (spell->getState() != SPELL_STATE_PREPARING && spell->getState() != SPELL_STATE_CASTING)
+            continue;
+
+        if (spell->GetSpellInfo()->HasAttribute(SPELL_ATTR0_HIDDEN_CLIENTSIDE) || spell->GetSpellInfo()->HasAttribute(SPELL_ATTR0_HIDE_IN_COMBAT_LOG))
+            continue;
+
+        bool const channeling = spell->getState() == SPELL_STATE_CASTING;
+        WorldPackets::Spells::ResumeCastBar packet;
+        packet.CasterGUID = target->GetGUID();
+        packet.TargetGUID = channeling ? target->GetChannelObjectGuid() : spell->m_targets.GetObjectTargetGUID();
+        packet.SpellID = spell->GetSpellInfo()->Id;
+        packet.TimeRemaining = spell->GetTimer();
+        packet.TotalTime = channeling ? spell->GetChanneledDuration() : spell->GetCastTime();
+        SendDirectMessage(packet.Write());
+    }
+
     if (target->IsAlive())
     {
         if (target->HasUnitState(UNIT_STATE_MELEE_ATTACKING) && target->GetVictim()) // EG

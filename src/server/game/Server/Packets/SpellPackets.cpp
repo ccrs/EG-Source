@@ -565,6 +565,17 @@ WorldPacket const* SpellChannelUpdate::Write()
     return &_worldPacket;
 }
 
+WorldPacket const* ResumeCastBar::Write()
+{
+    _worldPacket << CasterGUID.WriteAsPacked();
+    _worldPacket << TargetGUID.WriteAsPacked();
+    _worldPacket << uint32(SpellID);
+    _worldPacket << uint32(TimeRemaining);
+    _worldPacket << uint32(TotalTime);
+
+    return &_worldPacket;
+}
+
 WorldPacket const* ResyncRunes::Write()
 {
     _worldPacket << Count;
