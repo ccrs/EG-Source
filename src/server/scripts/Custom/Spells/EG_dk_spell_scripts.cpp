@@ -96,9 +96,43 @@ class EG_spell_dk_rune_damage : public SpellScript
     }
 };
 
+// -49020 - Obliterate
+class EG_spell_dk_obliterate : public SpellScript
+{
+    PrepareSpellScript(EG_spell_dk_obliterate);
+
+    void HandleDummy(SpellEffIndex /*effIndex*/)
+    {
+        _targetHit = true;
+    }
+
+    void HandleAfterHit()
+    {
+        if (!_targetHit)
+            return;
+
+        Unit* caster = GetCaster();
+        AuraEffect const* annihilation = caster->GetDummyAuraEffect(SPELLFAMILY_DEATHKNIGHT, 2710, EFFECT_0);
+        if (annihilation && roll_chance_i(annihilation->GetAmount()))
+            return;
+
+        GetHitUnit()->GetDiseasesByCaster(caster->GetGUID(), true);
+    }
+
+    void Register() override
+    {
+        OnEffectHitTarget += SpellEffectFn(EG_spell_dk_obliterate::HandleDummy, EFFECT_2, SPELL_EFFECT_DUMMY);
+        AfterHit += SpellHitFn(EG_spell_dk_obliterate::HandleAfterHit);
+    }
+
+private:
+    bool _targetHit = false;
+};
+
 void AddSC_EG_dk_spell_scripts()
 {
     RegisterSpellScript(EG_spell_dk_ghoul_taunt);
     RegisterSpellScript(EG_spell_dk_glyph_of_the_ghoul);
     RegisterSpellScript(EG_spell_dk_rune_damage);
+    RegisterSpellScript(EG_spell_dk_obliterate);
 }
