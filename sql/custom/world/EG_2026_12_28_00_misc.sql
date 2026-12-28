@@ -91,3 +91,8 @@ INSERT INTO `spell_bonus_data` (`entry`, `direct_bonus`, `dot_bonus`, `ap_bonus`
 DELETE FROM `spell_proc` WHERE `SpellId` = -48389;
 INSERT INTO `spell_proc` (`SpellId`, `SchoolMask`, `SpellFamilyName`, `SpellFamilyMask0`, `SpellFamilyMask1`, `SpellFamilyMask2`, `ProcFlags`, `SpellTypeMask`, `SpellPhaseMask`, `HitMask`, `AttributesMask`, `DisableEffectsMask`, `ProcsPerMinute`, `Chance`, `Cooldown`, `Charges`) VALUES
 (-48389, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0); -- Owlkin Frenzy
+
+DELETE FROM `spell_script_names` WHERE `spell_id` IN (50401, 56903) AND `ScriptName` = 'EG_spell_dk_rune_damage';
+INSERT INTO `spell_script_names` (`spell_id`, `ScriptName`) VALUES
+(50401, 'EG_spell_dk_rune_damage'),
+(56903, 'EG_spell_dk_rune_damage');
