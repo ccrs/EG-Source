@@ -3561,6 +3561,7 @@ bool Player::ResetTalents(bool involuntarily /*= false*/)
     }
 
     RemovePet(nullptr, PET_SAVE_NOT_IN_SLOT, true);
+    SetLastPetNumber(0); // EG
 
     for (uint32 talentId = 0; talentId < sTalentStore.GetNumRows(); ++talentId)
     {
@@ -25574,6 +25575,7 @@ void Player::ActivateTalentGroup(uint8 group)
     UnsummonAllTotems();
     ExitVehicle();
     RemoveAllControlled();
+    SetLastPetNumber(0); // EG
 
     // remove single target auras at other targets
     AuraList& scAuras = GetSingleCastAuras();
