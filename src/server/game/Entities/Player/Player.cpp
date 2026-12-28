@@ -20459,7 +20459,7 @@ void Player::PossessSpellInitialize()
     charmInfo->BuildActionBar(&data);
 
     data << uint8(0);                                       // spells count
-    data << uint8(0);                                       // cooldowns count
+    charm->GetSpellHistory()->WritePacket<Pet>(data); // EG
 
     SendDirectMessage(&data);
 }
@@ -20565,7 +20565,7 @@ void Player::CharmSpellInitialize()
         }
     }
 
-    data << uint8(0);                                       // cooldowns count
+    charm->GetSpellHistory()->WritePacket<Pet>(data); // EG
 
     SendDirectMessage(&data);
 }

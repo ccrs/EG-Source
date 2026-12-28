@@ -219,8 +219,8 @@ ByteBuffer& operator<<(ByteBuffer& data, SpellHistoryEntry const& historyEntry)
     // send infinity cooldown in special format
     if (historyEntry.OnHold)
     {
-        data << uint32(1);
-        data << uint32(0x80000000);
+        data << int32(historyEntry.RecoveryTime); // EG
+        data << uint32(historyEntry.CategoryRecoveryTime | 0x80000000);
     }
     else
     {
