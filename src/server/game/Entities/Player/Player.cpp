@@ -22056,8 +22056,13 @@ void Player::SendInitialVisiblePackets(Unit* target) const
     SendAurasForTarget(target);
     if (target->IsAlive())
     {
-        if (target->HasUnitState(UNIT_STATE_MELEE_ATTACKING) && target->GetVictim())
-            target->SendMeleeAttackStart(target->GetVictim());
+        if (target->HasUnitState(UNIT_STATE_MELEE_ATTACKING) && target->GetVictim()) // EG
+        {
+            WorldPackets::Combat::AttackStart packet;
+            packet.Attacker = target->GetGUID();
+            packet.Victim = target->GetVictim()->GetGUID();
+            SendDirectMessage(packet.Write());
+        }
     }
 }
 
