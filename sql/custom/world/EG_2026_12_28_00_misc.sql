@@ -73,3 +73,7 @@ INSERT INTO `spell_proc` (`SpellId`, `SchoolMask`, `SpellFamilyName`, `SpellFami
 DELETE FROM `spell_script_names` WHERE `spell_id` = 60519;
 INSERT INTO `spell_script_names` (`spell_id`, `ScriptName`) VALUES
 (60519, 'EG_spell_item_spark_of_life');
+
+DELETE FROM `spell_script_names` WHERE `spell_id` = -1510;
+INSERT INTO `spell_script_names` (`spell_id`, `ScriptName`) VALUES
+(-1510, 'EG_spell_hun_volley');
