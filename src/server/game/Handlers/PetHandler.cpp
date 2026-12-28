@@ -675,7 +675,7 @@ void WorldSession::HandlePetAbandon(WorldPackets::Pet::PetAbandon& packet)
 
     // pet/charmed
     Creature* pet = ObjectAccessor::GetCreatureOrPetOrVehicle(*_player, packet.PetGUID);
-    if (pet && pet->ToPet() && pet->ToPet()->getPetType() == HUNTER_PET)
+    if (pet && pet->ToPet() && pet->ToPet()->getPetType() == HUNTER_PET && pet->GetOwnerGUID() == _player->GetGUID()) // EG
     {
         if (pet->GetGUID() == _player->GetPetGUID())
         {
