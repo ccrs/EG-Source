@@ -69,3 +69,7 @@ DELETE FROM `spell_proc` WHERE `SpellId` IN (-51459, -49219);
 INSERT INTO `spell_proc` (`SpellId`, `SchoolMask`, `SpellFamilyName`, `SpellFamilyMask0`, `SpellFamilyMask1`, `SpellFamilyMask2`, `ProcFlags`, `SpellTypeMask`, `SpellPhaseMask`, `HitMask`, `AttributesMask`, `DisableEffectsMask`, `ProcsPerMinute`, `Chance`, `Cooldown`, `Charges`) VALUES
 (-51459, 0, 15, 0, 536870912, 0, 20, 1, 2, 0, 0, 0, 0, 0, 0, 0), -- Necrosis
 (-49219, 0, 15, 0, 536870912, 0, 20, 1, 2, 0, 0, 0, 0, 0, 0, 0); -- Blood-Caked Blade
+
+DELETE FROM `spell_script_names` WHERE `spell_id` = 60519;
+INSERT INTO `spell_script_names` (`spell_id`, `ScriptName`) VALUES
+(60519, 'EG_spell_item_spark_of_life');
