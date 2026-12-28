@@ -402,31 +402,6 @@ class spell_warr_glyph_of_blocking : public AuraScript
     }
 };
 
-// 58387 - Glyph of Sunder Armor
-class spell_warr_glyph_of_sunder_armor : public AuraScript
-{
-    PrepareAuraScript(spell_warr_glyph_of_sunder_armor);
-
-    void HandleEffectCalcSpellMod(AuraEffect const* aurEff, SpellModifier*& spellMod)
-    {
-        if (!spellMod)
-        {
-            spellMod = new SpellModifier(aurEff->GetBase());
-            spellMod->op = SpellModOp(aurEff->GetMiscValue());
-            spellMod->type = SPELLMOD_FLAT;
-            spellMod->spellId = GetId();
-            spellMod->mask = aurEff->GetSpellEffectInfo().SpellClassMask;
-        }
-
-        spellMod->value = aurEff->GetAmount();
-    }
-
-    void Register() override
-    {
-        DoEffectCalcSpellMod += AuraEffectCalcSpellModFn(spell_warr_glyph_of_sunder_armor::HandleEffectCalcSpellMod, EFFECT_0, SPELL_AURA_DUMMY);
-    }
-};
-
 // -59088 - Improved Spell Reflection
 class spell_warr_improved_spell_reflection : public AuraScript
 {
@@ -947,7 +922,6 @@ void AddSC_warrior_spell_scripts()
     RegisterSpellScript(spell_warr_execute);
     RegisterSpellScript(spell_warr_extra_proc);
     RegisterSpellScript(spell_warr_glyph_of_blocking);
-    RegisterSpellScript(spell_warr_glyph_of_sunder_armor);
     RegisterSpellScript(spell_warr_improved_spell_reflection);
     RegisterSpellScript(spell_warr_intervene);
     RegisterSpellScript(spell_warr_intimidating_shout);
