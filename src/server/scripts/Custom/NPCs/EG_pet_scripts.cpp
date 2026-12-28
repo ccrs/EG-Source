@@ -165,8 +165,10 @@ struct EG_npc_pet_dk_army_of_the_dead : public AggressorAI
 {
     EG_npc_pet_dk_army_of_the_dead(Creature* creature) : AggressorAI(creature) { }
 
-    void IsSummonedBy(WorldObject* /*summoner*/) override
+    void JustAppeared() override
     {
+        AggressorAI::JustAppeared();
+
         me->SetPowerType(POWER_ENERGY);
         me->SetFullPower(POWER_ENERGY);
 
