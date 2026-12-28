@@ -64,3 +64,8 @@ DELETE FROM `spell_custom_attr` WHERE `entry` IN (58683, 58684);
 INSERT INTO `spell_custom_attr` (`entry`, `attributes`) VALUES
 (58683, 16777216), -- Savage Combat
 (58684, 16777216); -- Savage Combat
+
+DELETE FROM `spell_proc` WHERE `SpellId` IN (-51459, -49219);
+INSERT INTO `spell_proc` (`SpellId`, `SchoolMask`, `SpellFamilyName`, `SpellFamilyMask0`, `SpellFamilyMask1`, `SpellFamilyMask2`, `ProcFlags`, `SpellTypeMask`, `SpellPhaseMask`, `HitMask`, `AttributesMask`, `DisableEffectsMask`, `ProcsPerMinute`, `Chance`, `Cooldown`, `Charges`) VALUES
+(-51459, 0, 15, 0, 536870912, 0, 20, 1, 2, 0, 0, 0, 0, 0, 0, 0), -- Necrosis
+(-49219, 0, 15, 0, 536870912, 0, 20, 1, 2, 0, 0, 0, 0, 0, 0, 0); -- Blood-Caked Blade
