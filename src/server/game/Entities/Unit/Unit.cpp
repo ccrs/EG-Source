@@ -9544,7 +9544,7 @@ uint32 Unit::GetCreatePowerValue(Powers power) const
         case POWER_ENERGY:
             return 100;
         case POWER_HAPPINESS:
-            return (GetTypeId() != TYPEID_UNIT || !ToCreature()->IsPet() || ToPet()->getPetType() != HUNTER_PET) ? 0 : 1050000;
+            return (GetTypeId() != TYPEID_UNIT || !ToCreature()->IsPet() || ToPet()->getPetType() != HUNTER_PET) ? 0 : 1000000; // EG
         case POWER_RUNIC_POWER:
             return 1000;
         case POWER_RUNE:

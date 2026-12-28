@@ -731,6 +731,9 @@ void BfGraveyard::Resurrect()
         // Resurrect player
         player->CastSpell(player, SPELL_RESURRECTION_VISUAL, true);
         player->ResurrectPlayer(1.0f);
+        if (player->GetClass() == CLASS_HUNTER) // EG
+            player->CastSpell(player, SPELL_HAPPY_PET, true);
+
         player->CastSpell(player, 6962, true);
         player->CastSpell(player, SPELL_SPIRIT_HEAL_MANA, true);
 
