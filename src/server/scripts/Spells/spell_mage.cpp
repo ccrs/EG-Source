@@ -983,7 +983,7 @@ class spell_mage_master_of_elements : public AuraScript
     {
         PreventDefaultAction();
 
-        int32 mana = eventInfo.GetDamageInfo()->GetSpellInfo()->CalcPowerCost(GetTarget(), eventInfo.GetDamageInfo()->GetSchoolMask());
+        int32 mana = eventInfo.GetDamageInfo()->GetSpellInfo()->CalcBaseManaCost(GetTarget());
         mana = CalculatePct(mana, aurEff->GetAmount());
 
         if (mana > 0)
