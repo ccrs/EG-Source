@@ -444,6 +444,7 @@ class TC_GAME_API Spell
         bool IsPositive() const;
 
         bool IsTriggeredByAura(SpellInfo const* auraSpellInfo) const { return (auraSpellInfo == m_triggeredByAuraSpell); }
+        SpellInfo const* GetTriggeredByAuraSpell() const { return m_triggeredByAuraSpell; } // EG
 
         bool IsDeletable() const { return !m_referencedFromCurrentSpell && !m_executedCurrently; }
         void SetReferencedFromCurrent(bool yes) { m_referencedFromCurrentSpell = yes; }

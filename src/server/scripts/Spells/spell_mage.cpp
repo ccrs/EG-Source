@@ -25,6 +25,7 @@
 #include "Creature.h"
 #include "Player.h"
 #include "Random.h"
+#include "Spell.h"
 #include "SpellAuraEffects.h"
 #include "SpellHistory.h"
 #include "SpellMgr.h"
@@ -984,6 +985,17 @@ class spell_mage_master_of_elements : public AuraScript
         PreventDefaultAction();
 
         int32 mana = eventInfo.GetDamageInfo()->GetSpellInfo()->CalcBaseManaCost(GetTarget());
+        if (!mana && eventInfo.GetProcSpell())
+        {
+            if (SpellInfo const* castSpellInfo = eventInfo.GetProcSpell()->GetTriggeredByAuraSpell())
+            {
+                if (castSpellInfo->IsChanneled())
+                    mana = castSpellInfo->CalcBaseManaCost(GetTarget()) / std::max<int32>(1, castSpellInfo->GetMaxTicks());
+                else if (castSpellInfo->SpellIconID == SPELL_ICON_MAGE_LIVING_BOMB)
+                    mana = castSpellInfo->CalcBaseManaCost(GetTarget());
+            }
+        }
+
         mana = CalculatePct(mana, aurEff->GetAmount());
 
         if (mana > 0)
