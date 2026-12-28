@@ -11008,6 +11008,7 @@ bool Unit::InitTamedPet(Pet* pet, uint8 level, uint32 spell_id)
     pet->SetFullHealth();
 
     pet->FillPetInfo(&petStable.CurrentPet.emplace());
+    player->SetLastPetNumber(pet->GetCharmInfo()->GetPetNumber()); // EG
     return true;
 }
 
