@@ -8032,12 +8032,27 @@ uint32 Unit::MeleeDamageBonusTaken(Unit* attacker, uint32 pdamage, WeaponAttackT
     SpellSchoolMask const takenSchoolMask = spellProto ? damageSchoolMask : attacker->GetMeleeDamageSchoolMask(); // EG
 
     // ..taken
-    TakenFlatBenefit += GetTotalAuraModifier(SPELL_AURA_MOD_DAMAGE_TAKEN, [spellProto, takenSchoolMask](AuraEffect const* aurEff) -> bool // EG
+    TakenFlatBenefit += GetTotalAuraModifierByMiscMask(SPELL_AURA_MOD_DAMAGE_TAKEN, takenSchoolMask); // EG
+
+    if (spellProto && !(takenSchoolMask & SPELL_SCHOOL_MASK_NORMAL)) // EG
     {
-        if (spellProto && !(aurEff->GetMiscValue() & SPELL_SCHOOL_MASK_NORMAL))
-            return false;
-        return (aurEff->GetMiscValue() & takenSchoolMask) != 0;
-    });
+        float coefficient = 0.0f;
+        for (SpellEffectInfo const& spellEffectInfo : spellProto->GetEffects())
+        {
+            switch (spellEffectInfo.Effect)
+            {
+                case SPELL_EFFECT_WEAPON_DAMAGE:
+                case SPELL_EFFECT_WEAPON_DAMAGE_NOSCHOOL:
+                case SPELL_EFFECT_NORMALIZED_WEAPON_DMG:
+                case SPELL_EFFECT_WEAPON_PERCENT_DAMAGE:
+                    coefficient = std::max(coefficient, spellEffectInfo.BonusCoefficient);
+                    break;
+                default:
+                    break;
+            }
+        }
+        TakenFlatBenefit = int32(TakenFlatBenefit * coefficient);
+    }
 
     if (attType != RANGED_ATTACK)
         TakenFlatBenefit += GetTotalAuraModifier(SPELL_AURA_MOD_MELEE_DAMAGE_TAKEN);
