@@ -40,13 +40,13 @@ class TC_GAME_API PlayerTaxi
         {
             uint32 field = uint32((nodeidx - 1) / (sizeof(TaxiMask::value_type) * 8));
             TaxiMask::value_type submask = TaxiMask::value_type(1 << ((nodeidx - 1) % (sizeof(TaxiMask::value_type) * 8)));
-            return (m_taximask[field] & submask) != 0;
+            return field < m_taximask.size() && (m_taximask[field] & submask) != 0; // EG
         }
         bool SetTaximaskNode(uint32 nodeidx)
         {
             uint32 field = uint32((nodeidx - 1) / (sizeof(TaxiMask::value_type) * 8));
             TaxiMask::value_type submask = TaxiMask::value_type(1 << ((nodeidx - 1) % (sizeof(TaxiMask::value_type) * 8)));
-            if ((m_taximask[field] & submask) == 0)
+            if (field < m_taximask.size() && (m_taximask[field] & submask) == 0) // EG
             {
                 m_taximask[field] |= submask;
                 return true;
