@@ -216,10 +216,6 @@ bool Player::UpdateAllStats()
         SetStat(Stats(i), int32(value));
     }
 
-    if (Pet* pet = GetPet()) // EG
-        for (Stats stat : { STAT_STRENGTH, STAT_STAMINA, STAT_INTELLECT })
-            pet->UpdateStats(stat);
-
     UpdateArmor();
     UpdateAttackPowerAndDamage(false);
     UpdateAttackPowerAndDamage(true);
