@@ -12,3 +12,8 @@ INSERT INTO `creature_template_addon` (`entry`, `auras`) VALUES
 DELETE FROM `spell_script_names` WHERE `spell_id` = 43263;
 INSERT INTO `spell_script_names` (`spell_id`, `ScriptName`) VALUES
 (43263, 'EG_spell_dk_ghoul_taunt');
+
+DELETE FROM `spell_script_names` WHERE `spell_id` IN (-20243, 7386, 58387);
+INSERT INTO `spell_script_names` (`spell_id`, `ScriptName`) VALUES
+(-20243, 'EG_spell_warr_glyph_of_sunder_armor'),
+(7386, 'EG_spell_warr_glyph_of_sunder_armor');
