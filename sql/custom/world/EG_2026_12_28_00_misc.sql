@@ -87,3 +87,7 @@ INSERT INTO `spell_bonus_data` (`entry`, `direct_bonus`, `dot_bonus`, `ap_bonus`
 (2818, 0, 0, 0, 0.027, 'Rogue - Deadly Poison All Ranks($AP*0.108 / number of ticks)'),
 (8680, 0, 0, 0.09, 0, 'Rogue - Instant Poison'),
 (13218, 0, 0, 0.036, 0, 'Rogue - Wound Poison');
+
+DELETE FROM `spell_proc` WHERE `SpellId` = -48389;
+INSERT INTO `spell_proc` (`SpellId`, `SchoolMask`, `SpellFamilyName`, `SpellFamilyMask0`, `SpellFamilyMask1`, `SpellFamilyMask2`, `ProcFlags`, `SpellTypeMask`, `SpellPhaseMask`, `HitMask`, `AttributesMask`, `DisableEffectsMask`, `ProcsPerMinute`, `Chance`, `Cooldown`, `Charges`) VALUES
+(-48389, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0); -- Owlkin Frenzy
