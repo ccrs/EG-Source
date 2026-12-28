@@ -25,6 +25,7 @@
 #include "Creature.h"
 #include "Player.h"
 #include "Random.h"
+#include "Spell.h"
 #include "SpellAuraEffects.h"
 #include "SpellHistory.h"
 #include "SpellMgr.h"
@@ -322,14 +323,8 @@ class spell_mage_combustion : public AuraScript
 
     bool CheckProc(ProcEventInfo& eventInfo)
     {
-        // Do not take charges, add a stack of crit buff
-        if (!(eventInfo.GetHitMask() & PROC_HIT_CRITICAL))
-        {
-            eventInfo.GetActor()->CastSpell(nullptr, SPELL_MAGE_COMBUSTION_PROC, true);
-            return false;
-        }
-
-        return true;
+        eventInfo.GetActor()->CastSpell(nullptr, SPELL_MAGE_COMBUSTION_PROC, true);
+        return (eventInfo.GetHitMask() & PROC_HIT_CRITICAL) != 0;
     }
 
     void Register() override
@@ -983,7 +978,18 @@ class spell_mage_master_of_elements : public AuraScript
     {
         PreventDefaultAction();
 
-        int32 mana = eventInfo.GetDamageInfo()->GetSpellInfo()->CalcPowerCost(GetTarget(), eventInfo.GetDamageInfo()->GetSchoolMask());
+        int32 mana = eventInfo.GetDamageInfo()->GetSpellInfo()->CalcBaseManaCost(GetTarget());
+        if (!mana && eventInfo.GetProcSpell())
+        {
+            if (SpellInfo const* castSpellInfo = eventInfo.GetProcSpell()->GetTriggeredByAuraSpell())
+            {
+                if (castSpellInfo->IsChanneled())
+                    mana = castSpellInfo->CalcBaseManaCost(GetTarget()) / std::max<int32>(1, castSpellInfo->GetMaxTicks());
+                else if (castSpellInfo->SpellIconID == SPELL_ICON_MAGE_LIVING_BOMB)
+                    mana = castSpellInfo->CalcBaseManaCost(GetTarget());
+            }
+        }
+
         mana = CalculatePct(mana, aurEff->GetAmount());
 
         if (mana > 0)

@@ -219,8 +219,8 @@ ByteBuffer& operator<<(ByteBuffer& data, SpellHistoryEntry const& historyEntry)
     // send infinity cooldown in special format
     if (historyEntry.OnHold)
     {
-        data << uint32(1);
-        data << uint32(0x80000000);
+        data << int32(historyEntry.RecoveryTime); // EG
+        data << uint32(historyEntry.CategoryRecoveryTime | 0x80000000);
     }
     else
     {
@@ -561,6 +561,17 @@ WorldPacket const* SpellChannelUpdate::Write()
 {
     _worldPacket << CasterGUID.WriteAsPacked();
     _worldPacket << int32(TimeRemaining);
+
+    return &_worldPacket;
+}
+
+WorldPacket const* ResumeCastBar::Write()
+{
+    _worldPacket << CasterGUID.WriteAsPacked();
+    _worldPacket << TargetGUID.WriteAsPacked();
+    _worldPacket << uint32(SpellID);
+    _worldPacket << uint32(TimeRemaining);
+    _worldPacket << uint32(TotalTime);
 
     return &_worldPacket;
 }

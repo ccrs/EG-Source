@@ -143,14 +143,14 @@ public:
 
         target->_ApplyAllLevelScaleItemMods(false);
         target->SetLevel(startLevel);
+        target->_ApplyAllLevelScaleItemMods(true);
+        target->RecalculateLevelScaledPassives();
         target->InitRunes();
         target->InitStatsForLevel(true);
         target->InitTaxiNodesForLevel();
         target->InitGlyphsForLevel();
         target->InitTalentForLevel();
         target->SetXP(0);
-
-        target->_ApplyAllLevelScaleItemMods(true);
 
         // reset level for pet
         if (Pet* pet = target->GetPet())

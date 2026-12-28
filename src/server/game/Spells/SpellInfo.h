@@ -473,6 +473,7 @@ class TC_GAME_API SpellInfo
         uint32 GetRecoveryTime() const;
 
         int32 CalcPowerCost(WorldObject const* caster, SpellSchoolMask schoolMask, Spell* spell = nullptr) const;
+        int32 CalcBaseManaCost(Unit const* caster) const; // EG
 
         bool IsRanked() const;
         uint8 GetRank() const;

@@ -595,6 +595,10 @@ void BattlefieldGraveyard::ResurrectPlayers()
 
         player->CastSpell(player, SPELL_BATTLEFIELD_RESURRECTION_VISUAL, true);
         player->ResurrectPlayer(1.0f);
+        if (player->GetClass() == CLASS_HUNTER)
+            player->CastSpell(player, SPELL_BATTLEFIELD_HAPPY_PET, true);
+
+        player->CastSpell(player, SPELL_BATTLEFIELD_PET_SUMMONED, true);
         player->CastSpell(player, SPELL_BATTLEFIELD_SPIRIT_HEAL_MANA, true);
         player->SpawnCorpseBones(false);
     }

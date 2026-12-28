@@ -743,6 +743,12 @@ class spell_hun_misdirection : public AuraScript
         return ValidateSpellInfo({ SPELL_HUNTER_MISDIRECTION_PROC });
     }
 
+    bool CheckProc(ProcEventInfo& eventInfo)
+    {
+        SpellInfo const* spellInfo = eventInfo.GetSpellInfo();
+        return !spellInfo || !spellInfo->IsPositive();
+    }
+
     void OnRemove(AuraEffect const* /*aurEff*/, AuraEffectHandleModes /*mode*/)
     {
         if (GetTargetApplication()->GetRemoveMode() != AURA_REMOVE_BY_DEFAULT || !GetTarget()->HasAura(SPELL_HUNTER_MISDIRECTION_PROC))
@@ -757,6 +763,7 @@ class spell_hun_misdirection : public AuraScript
 
     void Register() override
     {
+        DoCheckProc += AuraCheckProcFn(spell_hun_misdirection::CheckProc);
         AfterEffectRemove += AuraEffectRemoveFn(spell_hun_misdirection::OnRemove, EFFECT_1, SPELL_AURA_DUMMY, AURA_EFFECT_HANDLE_REAL);
         OnEffectProc += AuraEffectProcFn(spell_hun_misdirection::HandleProc, EFFECT_1, SPELL_AURA_DUMMY);
     }
@@ -1243,14 +1250,14 @@ class spell_hun_thrill_of_the_hunt : public AuraScript
             if (AuraEffect const* explosiveShot = eventInfo.GetActionTarget()->GetAuraEffect(SPELL_AURA_PERIODIC_DUMMY, SPELLFAMILY_HUNTER, 0x00000000, 0x80000000, 0x00000000, caster->GetGUID()))
             {
                 // due to Lock and Load SpellInfo::CalcPowerCost might return 0, so just calculate it manually
-                amount = CalculatePct(static_cast<int32>(CalculatePct(caster->GetCreateMana(), explosiveShot->GetSpellInfo()->ManaCostPercentage)), aurEff->GetAmount());
+                amount = CalculatePct(explosiveShot->GetSpellInfo()->CalcBaseManaCost(caster), 40);
 
                 ASSERT(explosiveShot->GetSpellInfo()->GetMaxTicks() > 0);
                 amount /= explosiveShot->GetSpellInfo()->GetMaxTicks();
             }
         }
         else
-            amount = CalculatePct(static_cast<int32>(spellInfo->CalcPowerCost(caster, spellInfo->GetSchoolMask())), aurEff->GetAmount());
+            amount = CalculatePct(spellInfo->CalcBaseManaCost(caster), 40);
 
         if (!amount)
             return;

@@ -373,6 +373,7 @@ class TC_GAME_API Spell
         static void SendCastResult(Player* caster, SpellInfo const* spellInfo, uint8 castCount, SpellCastResult result, SpellCustomErrors customError = SPELL_CUSTOM_ERROR_NONE, uint32* param1 = nullptr, uint32* param2 = nullptr);
         void SendCastResult(SpellCastResult result, uint32* param1 = nullptr, uint32* param2 = nullptr) const;
         void SendPetCastResult(SpellCastResult result);
+        void SendCurrentPower(Player const* receiver) const; // EG
         void SendMountResult(MountResult result);
         void SendSpellStart();
         void SendSpellGo();
@@ -430,6 +431,7 @@ class TC_GAME_API Spell
 
         int32 GetCastTime() const { return m_casttime; }
         int32 GetTimer() const { return m_timer; }
+        int32 GetChanneledDuration() const { return m_channeledDuration; } // EG
         bool IsAutoRepeat() const { return m_autoRepeat; }
         void SetAutoRepeat(bool rep) { m_autoRepeat = rep; }
         void ReSetTimer() { m_timer = m_casttime > 0 ? m_casttime : 0; }
@@ -442,6 +444,7 @@ class TC_GAME_API Spell
         bool IsPositive() const;
 
         bool IsTriggeredByAura(SpellInfo const* auraSpellInfo) const { return (auraSpellInfo == m_triggeredByAuraSpell); }
+        SpellInfo const* GetTriggeredByAuraSpell() const { return m_triggeredByAuraSpell; } // EG
 
         bool IsDeletable() const { return !m_referencedFromCurrentSpell && !m_executedCurrently; }
         void SetReferencedFromCurrent(bool yes) { m_referencedFromCurrentSpell = yes; }

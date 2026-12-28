@@ -327,8 +327,6 @@ Player::Player(WorldSession* session): Unit(true)
     m_ChampioningFaction = 0;
 
     m_healthFraction = 0.0f;
-    for (uint8 i = 0; i < MAX_POWERS; ++i)
-        m_powerFraction[i] = 0;
 
     isDebugAreaTriggers = false;
 
@@ -1421,6 +1419,22 @@ bool Player::TeleportTo(uint32 mapid, float x, float y, float z, float orientati
     else
         TC_LOG_DEBUG("maps", "Player {} ({}) is being teleported to map (MapID: {})", GetName(), GetGUID().ToString(), mapid);
 
+    if (GetMapId() != mapid) // EG
+    {
+        if (GetClass() == CLASS_DEATH_KNIGHT && GetMapId() == 609 && !IsGameMaster() && !HasSpell(50977))
+        {
+            SendTransferAborted(mapid, TRANSFER_ABORT_UNIQUE_MESSAGE, 1);
+            return false;
+        }
+
+        // check if we can enter before stopping combat / removing pet / totems / interrupting spells
+
+        // Check enter rights before map getting to avoid creating instance copy for player
+        // this check not dependent from map instance copy and same for all instance copies of selected map
+        if (sMapMgr->PlayerCannotEnter(mapid, this, false))
+            return false;
+    }
+
     if (m_vehicle)
         ExitVehicle();
 
@@ -1509,20 +1523,8 @@ bool Player::TeleportTo(uint32 mapid, float x, float y, float z, float orientati
     }
     else
     {
-        if (GetClass() == CLASS_DEATH_KNIGHT && GetMapId() == 609 && !IsGameMaster() && !HasSpell(50977))
-        {
-            SendTransferAborted(mapid, TRANSFER_ABORT_UNIQUE_MESSAGE, 1);
-            return false;
-        }
-
         // far teleport to another map
         Map* oldmap = IsInWorld() ? GetMap() : nullptr;
-        // check if we can enter before stopping combat / removing pet / totems / interrupting spells
-
-        // Check enter rights before map getting to avoid creating instance copy for player
-        // this check not dependent from map instance copy and same for all instance copies of selected map
-        if (sMapMgr->PlayerCannotEnter(mapid, this, false))
-            return false;
 
         //I think this always returns true. Correct me if I am wrong.
         // If the map is not created, assume it is possible to enter it.
@@ -1853,65 +1855,17 @@ void Player::RegenerateAll()
 
 void Player::Regenerate(Powers power)
 {
-    uint32 maxValue = GetMaxPower(power);
-    if (!maxValue)
+    Optional<uint32> value = AdvancePowerRegen(power, m_regenTimer); // EG
+    if (!value)
         return;
 
-    // EG - fix mana regen rollbacks caused by stale POWER_REGEN_INTERRUPTED field
-    if (power == POWER_MANA && HasLastManaUse() && !IsUnderLastManaUseEffect())
+    if (m_regenTimerCount >= 2000 || *value == GetMaxPower(power) || *value == 0)
     {
-        SetFloatValue(UNIT_FIELD_POWER_REGEN_INTERRUPTED_FLAT_MODIFIER + AsUnderlyingType(POWER_MANA), 0.f);
-        SetLastManaUse(0);
-    }
-
-    uint32 curValue = GetPower(power);
-    float addvalue = GetPowerRegen(power) * 0.001f * m_regenTimer;
-
-    if (addvalue < 0.0f)
-    {
-        if (curValue == 0)
-            return;
-    }
-    else if (addvalue > 0.0f)
-    {
-        if (curValue == maxValue)
-            return;
+        SetPower(power, *value, false, true);
+        ForceValuesUpdateAtIndex(UNIT_FIELD_POWER1 + AsUnderlyingType(power));
     }
     else
-        return;
-
-    addvalue += m_powerFraction[power];
-    uint32 integerValue = uint32(std::fabs(addvalue));
-
-    if (addvalue < 0.0f)
-    {
-        if (curValue > integerValue)
-        {
-            curValue -= integerValue;
-            m_powerFraction[power] = addvalue + integerValue;
-        }
-        else
-        {
-            curValue = 0;
-            m_powerFraction[power] = 0;
-        }
-    }
-    else
-    {
-        curValue += integerValue;
-
-        if (curValue > maxValue)
-        {
-            curValue = maxValue;
-            m_powerFraction[power] = 0;
-        }
-        else
-            m_powerFraction[power] = addvalue - integerValue;
-    }
-    if (m_regenTimerCount >= 2000 || curValue == maxValue || curValue == 0)
-        SetPower(power, curValue, true, true);
-    else
-        UpdateUInt32Value(UNIT_FIELD_POWER1 + AsUnderlyingType(power), curValue);
+        UpdateUInt32Value(UNIT_FIELD_POWER1 + AsUnderlyingType(power), *value);
 }
 
 void Player::RegenerateHealth()
@@ -2384,6 +2338,8 @@ void Player::GiveLevel(uint8 level)
     InitTaxiNodesForLevel();
     InitGlyphsForLevel();
 
+    RecalculateLevelScaledPassives(); // EG
+
     UpdateAllStats();
 
     if (sWorld->getBoolConfig(CONFIG_ALWAYS_MAXSKILL) || HasCustomFlag(CustomFlagsIndex::CUSTOM_WEAPON_SKILL, CustomFlags::CUSTOM_FLAG_WEAPON_SKILL_ACTIVE)) // Max weapon skill when leveling up
@@ -2397,7 +2353,10 @@ void Player::GiveLevel(uint8 level)
 
     // update level to hunter/summon pet
     if (Pet* pet = GetPet())
+    {
         pet->SynchronizeLevelWithOwner();
+        pet->UpdateStats(STAT_STAMINA); // EG
+    }
 
     if (MailLevelReward const* mailReward = sObjectMgr->GetMailLevelReward(level, GetRaceMask()))
     {
@@ -3639,6 +3598,7 @@ bool Player::ResetTalents(bool involuntarily /*= false*/)
     }
 
     RemovePet(nullptr, PET_SAVE_NOT_IN_SLOT, true);
+    SetLastPetNumber(0); // EG
 
     for (uint32 talentId = 0; talentId < sTalentStore.GetNumRows(); ++talentId)
     {
@@ -4954,7 +4914,7 @@ void Player::UpdateDamageDoneMods(WeaponAttackType attackType, int32 skipEnchant
             continue;
 
         SpellItemEnchantmentEntry const* enchantmentEntry = sSpellItemEnchantmentStore.LookupEntry(item->GetEnchantmentId(EnchantmentSlot(slot)));
-        if (!enchantmentEntry)
+        if (!enchantmentEntry || enchantmentEntry->MinLevel > GetLevel()) // EG
             continue;
 
         for (uint8 i = 0; i < MAX_ITEM_ENCHANTMENT_EFFECTS; ++i)
@@ -5167,54 +5127,9 @@ float Player::OCTRegenHPPerSpirit() const
     return regen;
 }
 
-float Player::OCTRegenMPPerSpirit() const
-{
-    uint8 level = GetLevel();
-    uint32 pclass = GetClass();
-
-    if (level > GT_MAX_LEVEL)
-        level = GT_MAX_LEVEL;
-
-//    GtOCTRegenMPEntry     const* baseRatio = sGtOCTRegenMPStore.LookupEntry((pclass-1)*GT_MAX_LEVEL + level-1);
-    GtRegenMPPerSptEntry  const* moreRatio = sGtRegenMPPerSptStore.LookupEntry((pclass-1)*GT_MAX_LEVEL + level-1);
-    if (moreRatio == nullptr)
-        return 0.0f;
-
-    // Formula get from PaperDollFrame script
-    float spirit    = GetStat(STAT_SPIRIT);
-    float regen     = spirit * moreRatio->Data;
-    return regen;
-}
-
 void Player::ApplyRatingMod(CombatRating combatRating, int32 value, bool apply)
 {
-    float oldRating = m_baseRatingValue[combatRating];
-    m_baseRatingValue[combatRating] += (apply ? value : -value);
-
-    // explicit affected values
-    float const multiplier = GetRatingMultiplier(combatRating);
-    float const oldVal = oldRating * multiplier;
-    float const newVal = m_baseRatingValue[combatRating] * multiplier;
-    switch (combatRating)
-    {
-        case CR_HASTE_MELEE:
-            ApplyAttackTimePercentMod(BASE_ATTACK, oldVal, false);
-            ApplyAttackTimePercentMod(OFF_ATTACK, oldVal, false);
-            ApplyAttackTimePercentMod(BASE_ATTACK, newVal, true);
-            ApplyAttackTimePercentMod(OFF_ATTACK, newVal, true);
-            break;
-        case CR_HASTE_RANGED:
-            ApplyAttackTimePercentMod(RANGED_ATTACK, oldVal, false);
-            ApplyAttackTimePercentMod(RANGED_ATTACK, newVal, true);
-            break;
-        case CR_HASTE_SPELL:
-            ApplyCastTimePercentMod(oldVal, false);
-            ApplyCastTimePercentMod(newVal, true);
-            break;
-        default:
-            break;
-    }
-
+    m_baseRatingValue[combatRating] += (apply ? value : -value); // EG
     UpdateRating(combatRating);
 }
 
@@ -5283,10 +5198,34 @@ void Player::UpdateRating(CombatRating cr)
             break;
         case CR_CRIT_TAKEN_SPELL:                           // Implemented in Unit::SpellCriticalBonus (only for chance to crit)
             break;
-        case CR_HASTE_MELEE:                                // Implemented in Player::ApplyRatingMod
+        case CR_HASTE_MELEE: // EG
         case CR_HASTE_RANGED:
         case CR_HASTE_SPELL:
+        {
+            float const newPct = amount * GetRatingMultiplier(cr);
+            float const oldPct = std::exchange(_hasteRatingPct[cr - CR_HASTE_MELEE], newPct);
+            if (oldPct == newPct)
+                break;
+
+            if (cr == CR_HASTE_MELEE)
+            {
+                ApplyAttackTimePercentMod(BASE_ATTACK, oldPct, false);
+                ApplyAttackTimePercentMod(OFF_ATTACK, oldPct, false);
+                ApplyAttackTimePercentMod(BASE_ATTACK, newPct, true);
+                ApplyAttackTimePercentMod(OFF_ATTACK, newPct, true);
+            }
+            else if (cr == CR_HASTE_RANGED)
+            {
+                ApplyAttackTimePercentMod(RANGED_ATTACK, oldPct, false);
+                ApplyAttackTimePercentMod(RANGED_ATTACK, newPct, true);
+            }
+            else
+            {
+                ApplyCastTimePercentMod(oldPct, false);
+                ApplyCastTimePercentMod(newPct, true);
+            }
             break;
+        }
         case CR_WEAPON_SKILL_MAINHAND:                      // Implemented in Unit::RollMeleeOutcomeAgainst
         case CR_WEAPON_SKILL_OFFHAND:
         case CR_WEAPON_SKILL_RANGED:
@@ -5346,12 +5285,13 @@ bool Player::UpdateSkill(uint32 skill_id, uint32 step)
     if (value < max)
     {
         uint16 new_value = std::min(uint16(value + step), max);
+        uint16 const oldSkillValue = GetSkillValue(skill_id); // EG
 
         SetSkillRank(itr->second.pos, new_value);
         if (itr->second.uState != SKILL_NEW)
             itr->second.uState = SKILL_CHANGED;
 
-        UpdateSkillEnchantments(skill_id, value, new_value);
+        UpdateSkillEnchantments(skill_id, oldSkillValue, GetSkillValue(skill_id)); // EG
         UpdateAchievementCriteria(ACHIEVEMENT_CRITERIA_TYPE_REACH_SKILL_LEVEL, skill_id);
         return true;
     }
@@ -5508,6 +5448,7 @@ bool Player::UpdateSkillPro(uint16 skillId, int32 chance, uint32 step)
     if (new_value > max)
         new_value = max;
 
+    uint16 const oldSkillValue = GetSkillValue(skillId); // EG
     SetSkillRank(itr->second.pos, new_value);
     if (itr->second.uState != SKILL_NEW)
         itr->second.uState = SKILL_CHANGED;
@@ -5521,7 +5462,7 @@ bool Player::UpdateSkillPro(uint16 skillId, int32 chance, uint32 step)
         }
     }
 
-    UpdateSkillEnchantments(skillId, value, new_value);
+    UpdateSkillEnchantments(skillId, oldSkillValue, GetSkillValue(skillId)); // EG
     UpdateAchievementCriteria(ACHIEVEMENT_CRITERIA_TYPE_REACH_SKILL_LEVEL, skillId);
     TC_LOG_DEBUG("entities.player.skills", "Player::UpdateSkillPro: Player '{}' ({}), SkillID: {}, Chance: {:3.1f}% taken",
         GetName(), GetGUID().ToString(), skillId, chance / 10.0f);
@@ -5676,6 +5617,8 @@ void Player::UpdateWeaponsSkillsToMaxSkillsForLevel()
         if (pskill == SKILL_DEFENSE)
             UpdateDefenseBonusesMod();
     }
+
+    UpdateAllCritPercentages(); // EG
 }
 
 // This functions sets a skill line value (and adds if doesn't exist yet)
@@ -5692,11 +5635,12 @@ void Player::SetSkill(uint32 id, uint16 step, uint16 newVal, uint16 maxVal)
     if (itr != mSkillStatus.end() && itr->second.uState != SKILL_DELETED)
     {
         currVal = GetSkillRankByPos(itr->second.pos);
+        uint16 const oldSkillValue = GetSkillValue(id); // EG
         if (newVal)
         {
             // if skill value is going down, update enchantments before setting the new value
             if (newVal < currVal)
-                UpdateSkillEnchantments(id, currVal, newVal);
+                UpdateSkillEnchantments(id, oldSkillValue, oldSkillValue - currVal + newVal); // EG
             // update step
             SetSkillStep(itr->second.pos, step);
             // update value
@@ -5708,14 +5652,14 @@ void Player::SetSkill(uint32 id, uint16 step, uint16 newVal, uint16 maxVal)
             LearnSkillRewardedSpells(id, newVal);
             // if skill value is going up, update enchantments after setting the new value
             if (newVal > currVal)
-                UpdateSkillEnchantments(id, currVal, newVal);
+                UpdateSkillEnchantments(id, oldSkillValue, GetSkillValue(id)); // EG
             UpdateAchievementCriteria(ACHIEVEMENT_CRITERIA_TYPE_REACH_SKILL_LEVEL, id);
             UpdateAchievementCriteria(ACHIEVEMENT_CRITERIA_TYPE_LEARN_SKILL_LEVEL, id);
         }
         else                                                //remove
         {
             //remove enchantments needing this skill
-            UpdateSkillEnchantments(id, currVal, 0);
+            UpdateSkillEnchantments(id, oldSkillValue, 0); // EG
             // clear skill fields
             SetSkillLineId(itr->second.pos, 0);
             SetSkillStep(itr->second.pos, 0);
@@ -5755,7 +5699,6 @@ void Player::SetSkill(uint32 id, uint16 step, uint16 newVal, uint16 maxVal)
                 SetSkillStep(i, step);
                 SetSkillRank(i, newVal);
                 SetSkillMaxRank(i, maxVal);
-                UpdateSkillEnchantments(id, currVal, newVal);
 
                 // insert new entry or update if not deleted old entry yet
                 if (itr != mSkillStatus.end())
@@ -5781,6 +5724,8 @@ void Player::SetSkill(uint32 id, uint16 step, uint16 newVal, uint16 maxVal)
                 for (AuraEffectList::const_iterator j = mModSkillTalent.begin(); j != mModSkillTalent.end(); ++j)
                     if ((*j)->GetMiscValue() == int32(id))
                         (*j)->HandleEffect(this, AURA_EFFECT_HANDLE_SKILL, true);
+
+                UpdateSkillEnchantments(id, currVal, GetSkillValue(id)); // EG
 
                 // Learn all spells for skill
                 LearnSkillRewardedSpells(id, newVal);
@@ -7528,7 +7473,7 @@ void Player::UpdateEquipSpellsAtFormChange()
 {
     for (uint8 i = 0; i < INVENTORY_SLOT_BAG_END; ++i)
     {
-        if (m_items[i] && !m_items[i]->IsBroken() && CanUseAttackType(GetAttackBySlot(i)))
+        if (m_items[i] && !m_items[i]->IsBroken()) // EG
         {
             ApplyItemEquipSpell(m_items[i], false, true);     // remove spells that not fit to form
             ApplyItemEquipSpell(m_items[i], true, true);      // add spells that fit form but not active
@@ -7647,7 +7592,7 @@ void Player::CastItemCombatSpell(DamageInfo const& damageInfo, Item* item, ItemT
     {
         uint32 enchant_id = item->GetEnchantmentId(EnchantmentSlot(e_slot));
         SpellItemEnchantmentEntry const* pEnchant = sSpellItemEnchantmentStore.LookupEntry(enchant_id);
-        if (!pEnchant)
+        if (!pEnchant || pEnchant->MinLevel > GetLevel()) // EG
             continue;
 
         for (uint8 s = 0; s < MAX_ITEM_ENCHANTMENT_EFFECTS; ++s)
@@ -7780,7 +7725,7 @@ void Player::_RemoveAllItemMods()
             if (proto->GetItemSet())
                 RemoveItemsSetItem(this, proto);
 
-            if (m_items[i]->IsBroken() || !CanUseAttackType(GetAttackBySlot(i)))
+            if (m_items[i]->IsBroken()) // EG
                 continue;
 
             ApplyItemEquipSpell(m_items[i], false);
@@ -7792,7 +7737,7 @@ void Player::_RemoveAllItemMods()
     {
         if (m_items[i])
         {
-            if (m_items[i]->IsBroken() || !CanUseAttackType(GetAttackBySlot(i)))
+            if (m_items[i]->IsBroken()) // EG
                 continue;
             ItemTemplate const* proto = m_items[i]->GetTemplate();
             if (!proto)
@@ -7817,7 +7762,7 @@ void Player::_ApplyAllItemMods()
     {
         if (m_items[i])
         {
-            if (m_items[i]->IsBroken() || !CanUseAttackType(GetAttackBySlot(i)))
+            if (m_items[i]->IsBroken()) // EG
                 continue;
 
             ItemTemplate const* proto = m_items[i]->GetTemplate();
@@ -7848,7 +7793,7 @@ void Player::_ApplyAllItemMods()
             if (proto->GetItemSet())
                 AddItemsSetItem(this, m_items[i]);
 
-            if (m_items[i]->IsBroken() || !CanUseAttackType(GetAttackBySlot(i)))
+            if (m_items[i]->IsBroken()) // EG
                 continue;
 
             ApplyItemEquipSpell(m_items[i], true);
@@ -7865,8 +7810,15 @@ void Player::_ApplyAllLevelScaleItemMods(bool apply)
     {
         if (m_items[i])
         {
-            if (m_items[i]->IsBroken() || !CanUseAttackType(GetAttackBySlot(i)))
+            if (m_items[i]->IsBroken()) // EG
                 continue;
+
+            for (uint8 slot = 0; slot < MAX_ENCHANTMENT_SLOT; ++slot) // EG
+            {
+                SpellItemEnchantmentEntry const* enchantment = sSpellItemEnchantmentStore.LookupEntry(m_items[i]->GetEnchantmentId(EnchantmentSlot(slot)));
+                if (enchantment && enchantment->MinLevel)
+                    ApplyEnchantment(m_items[i], EnchantmentSlot(slot), apply);
+            }
 
             ItemTemplate const* proto = m_items[i]->GetTemplate();
             if (!proto)
@@ -20667,7 +20619,7 @@ void Player::PossessSpellInitialize()
     charmInfo->BuildActionBar(&data);
 
     data << uint8(0);                                       // spells count
-    data << uint8(0);                                       // cooldowns count
+    charm->GetSpellHistory()->WritePacket<Pet>(data); // EG
 
     SendDirectMessage(&data);
 }
@@ -20773,7 +20725,7 @@ void Player::CharmSpellInitialize()
         }
     }
 
-    data << uint8(0);                                       // cooldowns count
+    charm->GetSpellHistory()->WritePacket<Pet>(data); // EG
 
     SendDirectMessage(&data);
 }
@@ -21067,7 +21019,7 @@ bool Player::ActivateTaxiPathTo(std::vector<uint32> const& nodes, Creature* npc 
 
     // starting node too far away (cheat?)
     TaxiNodesEntry const* node = sTaxiNodesStore.LookupEntry(sourcenode);
-    if (!node)
+    if (!node || (npc && sourcenode != sObjectMgr->GetNearestTaxiNode(npc->GetPositionX(), npc->GetPositionY(), npc->GetPositionZ(), npc->GetMapId(), GetTeam()))) // EG
     {
         GetSession()->SendActivateTaxiReply(ERR_TAXINOSUCHPATH);
         return false;
@@ -22287,10 +22239,38 @@ void Player::UpdateTriggerVisibility()
 void Player::SendInitialVisiblePackets(Unit* target) const
 {
     SendAurasForTarget(target);
+
+    for (CurrentSpellTypes spellType : { CURRENT_GENERIC_SPELL, CURRENT_CHANNELED_SPELL }) // EG
+    {
+        Spell const* spell = target->GetCurrentSpell(spellType);
+        if (!spell || spell->GetTimer() <= 0 || !spell->IsNeedSendToClient())
+            continue;
+
+        if (spell->getState() != SPELL_STATE_PREPARING && spell->getState() != SPELL_STATE_CASTING)
+            continue;
+
+        if (spell->GetSpellInfo()->HasAttribute(SPELL_ATTR0_HIDDEN_CLIENTSIDE) || spell->GetSpellInfo()->HasAttribute(SPELL_ATTR0_HIDE_IN_COMBAT_LOG))
+            continue;
+
+        bool const channeling = spell->getState() == SPELL_STATE_CASTING;
+        WorldPackets::Spells::ResumeCastBar packet;
+        packet.CasterGUID = target->GetGUID();
+        packet.TargetGUID = channeling ? target->GetChannelObjectGuid() : spell->m_targets.GetObjectTargetGUID();
+        packet.SpellID = spell->GetSpellInfo()->Id;
+        packet.TimeRemaining = spell->GetTimer();
+        packet.TotalTime = channeling ? spell->GetChanneledDuration() : spell->GetCastTime();
+        SendDirectMessage(packet.Write());
+    }
+
     if (target->IsAlive())
     {
-        if (target->HasUnitState(UNIT_STATE_MELEE_ATTACKING) && target->GetVictim())
-            target->SendMeleeAttackStart(target->GetVictim());
+        if (target->HasUnitState(UNIT_STATE_MELEE_ATTACKING) && target->GetVictim()) // EG
+        {
+            WorldPackets::Combat::AttackStart packet;
+            packet.Attacker = target->GetGUID();
+            packet.Victim = target->GetVictim()->GetGUID();
+            SendDirectMessage(packet.Write());
+        }
     }
 }
 
@@ -22350,7 +22330,7 @@ void Player::UpdateVisibilityForPlayer()
 {
     // updates visibility of all objects around point of view for current player
     Trinity::VisibleNotifier notifier(*this);
-    Cell::VisitAllObjects(m_seer, notifier, GetSightRange());
+    Cell::VisitAllObjects(m_seer, notifier, MAX_VISIBILITY_DISTANCE); // EG
     notifier.SendToSelf();   // send gathered data
 }
 
@@ -25796,6 +25776,7 @@ void Player::ActivateTalentGroup(uint8 group)
     UnsummonAllTotems();
     ExitVehicle();
     RemoveAllControlled();
+    SetLastPetNumber(0); // EG
 
     // remove single target auras at other targets
     AuraList& scAuras = GetSingleCastAuras();
@@ -26420,7 +26401,11 @@ Pet* Player::SummonPet(uint32 entry, float x, float y, float z, float ang, PetTy
     pet->SetFaction(GetFaction());
 
     pet->ReplaceAllNpcFlags(UNIT_NPC_FLAG_NONE);
+    if (petType == SUMMON_PET) // EG
+        pet->SetClass(CLASS_MAGE);
+
     pet->InitStatsForLevel(GetLevel());
+    pet->SetCanModifyStats(true); // EG
 
     SetMinion(pet, true);
 
@@ -26429,7 +26414,6 @@ Pet* Player::SummonPet(uint32 entry, float x, float y, float z, float ang, PetTy
         case SUMMON_PET:
             // this enables pet details window (Shift+P)
             pet->GetCharmInfo()->SetPetNumber(pet_number, true);
-            pet->SetClass(CLASS_MAGE);
             pet->SetPetExperience(0);
             pet->SetPetNextLevelExperience(1000);
             pet->SetFullHealth();

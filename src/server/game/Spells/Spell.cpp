@@ -3279,12 +3279,14 @@ SpellCastResult Spell::prepare(SpellCastTargets const& targets, AuraEffect const
             // skip triggered spell (item equip spell casting and other not explicit character casts/item uses)
             if (!(_triggeredCastFlags & TRIGGERED_IGNORE_AURA_INTERRUPT_FLAGS) && m_spellInfo->IsBreakingStealth())
             {
-                unitCaster->RemoveAurasWithInterruptFlags(AURA_INTERRUPT_FLAG_CAST);
+                Spell const* channeledSpell = unitCaster->GetCurrentSpell(CURRENT_CHANNELED_SPELL); // EG
+                uint32 const keptChannelId = channeledSpell && channeledSpell->m_spellInfo->HasAttribute(SPELL_ATTR2_NOT_RESET_AUTO_ACTIONS) ? channeledSpell->m_spellInfo->Id : 0;
+                unitCaster->RemoveAurasWithInterruptFlags(AURA_INTERRUPT_FLAG_CAST, keptChannelId);
                 for (SpellEffectInfo const& spellEffectInfo : m_spellInfo->GetEffects())
                 {
                     if (spellEffectInfo.GetUsedTargetObjectType() == TARGET_OBJECT_TYPE_UNIT)
                     {
-                        unitCaster->RemoveAurasWithInterruptFlags(AURA_INTERRUPT_FLAG_SPELL_ATTACK);
+                        unitCaster->RemoveAurasWithInterruptFlags(AURA_INTERRUPT_FLAG_SPELL_ATTACK, keptChannelId); // EG
                         break;
                     }
                 }
@@ -3959,6 +3961,20 @@ void Spell::update(uint32 difftime)
                 SendChannelUpdate(0);
                 finish();
 
+                if (m_spellInfo->IsCooldownStartedOnEvent() && m_spellInfo->HasEffect(SPELL_EFFECT_TRANS_DOOR)) // EG
+                {
+                    if (Player* player = m_caster->ToPlayer())
+                    {
+                        player->RemoveGameObject(player->GetGameObject(m_spellInfo->Id), true);
+                        player->GetSpellHistory()->ResetCooldown(m_spellInfo->Id);
+
+                        WorldPackets::Spells::ClearCooldown clearCooldown;
+                        clearCooldown.SpellID = m_spellInfo->Id;
+                        clearCooldown.CasterGUID = player->GetGUID();
+                        player->SendDirectMessage(clearCooldown.Write());
+                    }
+                }
+
                 // We call the hook here instead of in Spell::finish because we only want to call it for completed channeling. Everything else is handled by interrupts
                 if (Creature* creatureCaster = m_caster->ToCreature())
                     if (creatureCaster->IsAIEnabled())
@@ -4203,6 +4219,8 @@ void Spell::SendCastResult(SpellCastResult result, uint32* param1 /*= nullptr*/,
         result = SPELL_FAILED_DONT_REPORT;
 
     SendCastResult(m_caster->ToPlayer(), m_spellInfo, m_cast_count, result, m_customError, param1, param2);
+    if (result == SPELL_FAILED_NO_POWER) // EG
+        SendCurrentPower(m_caster->ToPlayer());
 }
 
 void Spell::SendPetCastResult(SpellCastResult result)
@@ -4224,6 +4242,8 @@ void Spell::SendPetCastResult(SpellCastResult result)
     WorldPackets::Spells::PetCastFailed petCastFailed;
     FillSpellCastFailedArgs(petCastFailed, m_cast_count, m_spellInfo, result, m_customError, nullptr, nullptr);
     player->SendDirectMessage(petCastFailed.Write());
+    if (result == SPELL_FAILED_NO_POWER) // EG
+        SendCurrentPower(player);
 }
 
 void Spell::SendMountResult(MountResult result)
@@ -4267,12 +4287,8 @@ void Spell::SendSpellStart()
 
     if (m_spellInfo->HasAttribute(SPELL_ATTR0_REQ_AMMO) || m_spellInfo->HasAttribute(SPELL_ATTR0_CU_NEEDS_AMMO_DATA))
         castFlags |= CAST_FLAG_AMMO;
-    if ((m_caster->GetTypeId() == TYPEID_PLAYER ||
-        (m_caster->GetTypeId() == TYPEID_UNIT && m_caster->ToCreature()->IsPet()))
-         && m_spellInfo->PowerType != POWER_HEALTH)
-        castFlags |= CAST_FLAG_POWER_LEFT_SELF;
 
-    if (m_spellInfo->RuneCostID && m_spellInfo->PowerType == POWER_RUNE)
+    if (m_spellInfo->RuneCostID && m_spellInfo->PowerType == POWER_RUNE) // EG
         castFlags |= CAST_FLAG_NO_GCD; // not needed, but Blizzard sends it
 
     WorldPackets::Spells::SpellStart packet;
@@ -4291,10 +4307,7 @@ void Spell::SendSpellStart()
 
     m_targets.Write(castData.Target);
 
-    if (castFlags & CAST_FLAG_POWER_LEFT_SELF)
-        castData.RemainingPower = ASSERT_NOTNULL(m_caster->ToUnit())->GetPower(m_spellInfo->PowerType);
-
-    if (castFlags & CAST_FLAG_AMMO)
+    if (castFlags & CAST_FLAG_AMMO) // EG
     {
         castData.Ammo.emplace();
         UpdateSpellCastDataAmmo(*castData.Ammo);
@@ -4327,7 +4340,8 @@ void Spell::SendSpellGo()
 
     if ((m_caster->GetTypeId() == TYPEID_PLAYER ||
         (m_caster->GetTypeId() == TYPEID_UNIT && m_caster->ToCreature()->IsPet()))
-        && m_spellInfo->PowerType != POWER_HEALTH)
+        && m_spellInfo->PowerType != POWER_HEALTH
+        && (m_spellInfo->PowerType == POWER_RUNE || (m_powerCost > 0 && !m_triggeredByAuraSpell && !(_triggeredCastFlags & TRIGGERED_IGNORE_POWER_AND_REAGENT_COST)))) // EG
         castFlags |= CAST_FLAG_POWER_LEFT_SELF;
 
     if ((m_caster->GetTypeId() == TYPEID_PLAYER)
@@ -4876,11 +4890,7 @@ void Spell::TakePower()
 
     // Set the five second timer
     if (powerType == POWER_MANA && m_powerCost > 0)
-    {
         unitCaster->SetLastManaUse(GameTime::GetGameTimeMS());
-        if (Player* playerCaster = unitCaster->ToPlayer())
-            playerCaster->UpdatePowerRegen(POWER_MANA);
-    }
 }
 
 void Spell::TakeAmmo()
@@ -5202,13 +5212,13 @@ SpellCastResult Spell::CheckCast(bool strict, uint32* param1 /*= nullptr*/, uint
                 return SPELL_FAILED_SPELL_IN_PROGRESS;
 
             // check if we are using a potion in combat for the 2nd+ time. Cooldown is added only after caster gets out of combat
-            if (!IsIgnoringCooldowns() && m_caster->ToPlayer()->GetLastPotionId() && m_CastItem && (m_CastItem->IsPotion() || m_spellInfo->IsCooldownStartedOnEvent()))
+            if (!IsIgnoringCooldowns() && m_caster->ToPlayer()->GetLastPotionId() && m_CastItem && SpellHistory::IsCooldownStartedOnEvent(m_spellInfo, m_CastItem->GetEntry())) // EG
                 return SPELL_FAILED_NOT_READY;
         }
 
         if (m_caster->ToUnit() && !m_caster->ToUnit()->GetSpellHistory()->IsReady(m_spellInfo, m_castItemEntry, IsIgnoringCooldowns()))
         {
-            if (m_triggeredByAuraSpell || (m_spellInfo->IsCooldownStartedOnEvent() && !m_caster->ToUnit()->GetSpellHistory()->HasCooldownOnHold(m_spellInfo->Id)))
+            if (m_triggeredByAuraSpell || (SpellHistory::IsCooldownStartedOnEvent(m_spellInfo, m_castItemEntry) && !m_caster->ToUnit()->GetSpellHistory()->HasCooldownOnHold(m_spellInfo->Id))) // EG
                 return SPELL_FAILED_DONT_REPORT;
 
             return SPELL_FAILED_NOT_READY;

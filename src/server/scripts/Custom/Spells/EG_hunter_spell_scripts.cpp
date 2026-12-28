@@ -61,7 +61,24 @@ class EG_hunter_rapid_fire : public AuraScript
     }
 };
 
+// -1510 - Volley
+class EG_spell_hun_volley : public AuraScript
+{
+    PrepareAuraScript(EG_spell_hun_volley);
+
+    void HandlePeriodic(AuraEffect const* /*aurEff*/)
+    {
+        GetTarget()->resetAttackTimer(RANGED_ATTACK);
+    }
+
+    void Register() override
+    {
+        OnEffectPeriodic += AuraEffectPeriodicFn(EG_spell_hun_volley::HandlePeriodic, EFFECT_1, SPELL_AURA_PERIODIC_TRIGGER_SPELL);
+    }
+};
+
 void AddSC_EG_hunter_spell_scripts()
 {
     RegisterSpellScript(EG_hunter_rapid_fire);
+    RegisterSpellScript(EG_spell_hun_volley);
 }

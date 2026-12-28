@@ -299,9 +299,13 @@ void CalendarMgr::RemoveAllPlayerEventsAndInvites(ObjectGuid guid)
 
 void CalendarMgr::RemovePlayerGuildEventsAndSignups(ObjectGuid guid, ObjectGuid::LowType guildId)
 {
-    for (CalendarEventStore::const_iterator itr = _events.begin(); itr != _events.end(); ++itr)
-        if ((*itr)->GetOwnerGUID() == guid && ((*itr)->IsGuildEvent() || (*itr)->IsGuildAnnouncement()))
-            RemoveEvent((*itr)->GetEventId(), guid);
+    for (CalendarEventStore::const_iterator itr = _events.begin(); itr != _events.end();) // EG
+    {
+        CalendarEvent* event = *itr;
+        ++itr;
+        if (event->GetOwnerGUID() == guid && (event->IsGuildEvent() || event->IsGuildAnnouncement()))
+            RemoveEvent(event, guid);
+    }
 
     CalendarInviteStore playerInvites = GetPlayerInvites(guid);
     for (CalendarInviteStore::const_iterator itr = playerInvites.begin(); itr != playerInvites.end(); ++itr)

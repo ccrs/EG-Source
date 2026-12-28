@@ -17,6 +17,8 @@
 
 #include "ScriptMgr.h"
 #include "SpellAuraEffects.h"
+#include "SpellInfo.h"
+#include "SpellMgr.h"
 #include "SpellScript.h"
 #include "Unit.h"
 
@@ -48,7 +50,68 @@ class EG_spell_item_breathing_tube : public AuraScript
     }
 };
 
+// 33953 - Essence of Life
+class EG_spell_item_essence_of_life : public AuraScript
+{
+    PrepareAuraScript(EG_spell_item_essence_of_life);
+
+    bool CheckProc(ProcEventInfo& eventInfo)
+    {
+        SpellInfo const* spellInfo = eventInfo.GetSpellInfo();
+        if (!spellInfo || spellInfo->Mechanic == MECHANIC_BANDAGE)
+            return false;
+
+        return spellInfo->HasEffect(SPELL_EFFECT_HEAL) || spellInfo->HasEffect(SPELL_EFFECT_HEAL_PCT) || spellInfo->HasEffect(SPELL_EFFECT_HEAL_MAX_HEALTH) || spellInfo->HasEffect(SPELL_EFFECT_HEAL_MECHANICAL) || spellInfo->HasAura(SPELL_AURA_PERIODIC_HEAL);
+    }
+
+    void Register() override
+    {
+        DoCheckProc += AuraCheckProcFn(EG_spell_item_essence_of_life::CheckProc);
+    }
+};
+
+// 60519 - Spark of Life
+class EG_spell_item_spark_of_life : public AuraScript
+{
+    PrepareAuraScript(EG_spell_item_spark_of_life);
+
+    bool CheckProc(ProcEventInfo& eventInfo)
+    {
+        SpellInfo const* spellInfo = eventInfo.GetSpellInfo();
+        if (!spellInfo || spellInfo->HasAttribute(SPELL_ATTR3_CANT_TRIGGER_PROC))
+            return false;
+
+        auto isDamageOrHeal = [](SpellInfo const* spell)
+        {
+            if (spell->HasEffect(SPELL_EFFECT_SCHOOL_DAMAGE) || spell->HasEffect(SPELL_EFFECT_HEALTH_LEECH) || spell->HasAura(SPELL_AURA_PERIODIC_DAMAGE) || spell->HasAura(SPELL_AURA_PERIODIC_DAMAGE_PERCENT) || spell->HasAura(SPELL_AURA_PERIODIC_LEECH))
+                return true;
+
+            if (spell->HasEffect(SPELL_EFFECT_HEAL) || spell->HasEffect(SPELL_EFFECT_HEAL_PCT) || spell->HasEffect(SPELL_EFFECT_HEAL_MAX_HEALTH) || spell->HasEffect(SPELL_EFFECT_HEAL_MECHANICAL) || spell->HasAura(SPELL_AURA_PERIODIC_HEAL) || spell->HasAura(SPELL_AURA_OBS_MOD_HEALTH))
+                return true;
+
+            return spell->HasAura(SPELL_AURA_SCHOOL_ABSORB);
+        };
+
+        if (isDamageOrHeal(spellInfo) || spellInfo->HasAura(SPELL_AURA_RAID_PROC_FROM_CHARGE_WITH_VALUE))
+            return true;
+
+        for (SpellEffectInfo const& spellEffectInfo : spellInfo->GetEffects())
+            if (SpellInfo const* triggeredSpellInfo = sSpellMgr->GetSpellInfo(spellEffectInfo.TriggerSpell))
+                if (isDamageOrHeal(triggeredSpellInfo))
+                    return true;
+
+        return false;
+    }
+
+    void Register() override
+    {
+        DoCheckProc += AuraCheckProcFn(EG_spell_item_spark_of_life::CheckProc);
+    }
+};
+
 void AddSC_EG_item_spell_scripts()
 {
     RegisterSpellScript(EG_spell_item_breathing_tube);
+    RegisterSpellScript(EG_spell_item_essence_of_life);
+    RegisterSpellScript(EG_spell_item_spark_of_life);
 }

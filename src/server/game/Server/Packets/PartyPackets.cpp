@@ -46,3 +46,9 @@ void WorldPackets::Party::PartyInvite::Initialize(Player const* inviter, uint32 
 
     ProposedRoles = proposedRoles;
 }
+
+void WorldPackets::Party::SwapSubGroups::Read()
+{
+    _worldPacket >> FirstTarget;
+    _worldPacket >> SecondTarget;
+}

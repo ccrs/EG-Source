@@ -16,6 +16,7 @@
  */
 
 #include "ScriptMgr.h"
+#include "CombatAI.h"
 #include "Map.h"
 #include "ScriptedCreature.h"
 #include "SpellInfo.h"
@@ -153,8 +154,65 @@ struct EG_npc_pet_blightblood_troll : public ScriptedAI
     }
 };
 
+enum ArmyOfTheDeadMisc
+{
+    SPELL_DK_ARMY_PERIODIC_TAUNT = 43264,
+    SPELL_DK_ARMY_CLAW = 47468,
+    SPELL_DK_ARMY_LEAP = 47482,
+};
+
+struct EG_npc_pet_dk_army_of_the_dead : public AggressorAI
+{
+    EG_npc_pet_dk_army_of_the_dead(Creature* creature) : AggressorAI(creature) { }
+
+    void JustAppeared() override
+    {
+        AggressorAI::JustAppeared();
+
+        me->SetPowerType(POWER_ENERGY);
+        me->SetFullPower(POWER_ENERGY);
+
+        _scheduler.Schedule(4s, 6s, [this](TaskContext /*taunt*/)
+        {
+            DoCastSelf(SPELL_DK_ARMY_PERIODIC_TAUNT, true);
+        })
+        .Schedule(1s, [this](TaskContext leap)
+        {
+            if (DoCastVictim(SPELL_DK_ARMY_LEAP) == SPELL_CAST_OK)
+                leap.Repeat(20s);
+            else
+                leap.Repeat(1s);
+        })
+        .Schedule(1s, [this](TaskContext claw)
+        {
+            DoCastVictim(SPELL_DK_ARMY_CLAW);
+            claw.Repeat(1s);
+        });
+    }
+
+    bool CanAIAttack(Unit const* target) const override
+    {
+        Unit* owner = me->GetOwner();
+        if (owner && !target->IsInCombatWith(owner) && !target->IsInCombatWith(me))
+            return false;
+
+        return AggressorAI::CanAIAttack(target);
+    }
+
+    void UpdateAI(uint32 diff) override
+    {
+        _scheduler.Update(diff);
+
+        AggressorAI::UpdateAI(diff);
+    }
+
+private:
+    TaskScheduler _scheduler;
+};
+
 void AddSC_EG_pet_scripts()
 {
     RegisterCreatureAI(EG_npc_pet_hand_of_drakuru);
     RegisterCreatureAI(EG_npc_pet_blightblood_troll);
+    RegisterCreatureAI(EG_npc_pet_dk_army_of_the_dead);
 }

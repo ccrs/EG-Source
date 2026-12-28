@@ -167,20 +167,19 @@ void SpellHistory::HandleCooldowns(SpellInfo const* spellInfo, uint32 itemID, Sp
     if (spell && spell->IsIgnoringCooldowns())
         return;
 
+    bool const cooldownStartedOnEvent = IsCooldownStartedOnEvent(spellInfo, itemID); // EG
+
     if (Player* player = _owner->ToPlayer())
     {
         // potions start cooldown until exiting combat
-        if (ItemTemplate const* itemTemplate = sObjectMgr->GetItemTemplate(itemID))
+        if (cooldownStartedOnEvent && sObjectMgr->GetItemTemplate(itemID)) // EG
         {
-            if (itemTemplate->IsPotion() || spellInfo->IsCooldownStartedOnEvent())
-            {
-                player->SetLastPotionId(itemID);
-                return;
-            }
+            player->SetLastPotionId(itemID);
+            return;
         }
     }
 
-    if (spellInfo->IsCooldownStartedOnEvent() || spellInfo->IsPassive())
+    if (cooldownStartedOnEvent || spellInfo->IsPassive()) // EG
         return;
 
     StartCooldown(spellInfo, itemID, spell);
@@ -201,37 +200,16 @@ bool SpellHistory::IsReady(SpellInfo const* spellInfo, uint32 itemId /*= 0*/, bo
 template<>
 void SpellHistory::WritePacket<Pet>(WorldPacket& packet) const
 {
-    Clock::time_point now = GameTime::GetSystemTime();
+    WorldPackets::Spells::InitialSpells history; // EG
+    WritePacket(&history);
 
-    uint8 cooldownsCount = uint8(_spellCooldowns.size());
-    packet << uint8(cooldownsCount);
-
-    for (auto const& spellCooldown : _spellCooldowns)
+    packet << uint8(history.SpellHistory.size());
+    for (WorldPackets::Spells::SpellHistoryEntry const& historyEntry : history.SpellHistory)
     {
-        packet << uint32(spellCooldown.first);              // spell ID
-        packet << uint16(spellCooldown.second.CategoryId);  // spell category
-        if (!spellCooldown.second.OnHold)
-        {
-            std::chrono::milliseconds cooldownDuration = std::chrono::duration_cast<std::chrono::milliseconds>(spellCooldown.second.CooldownEnd - now);
-            if (cooldownDuration.count() <= 0)
-            {
-                packet << uint32(0);
-                packet << uint32(0);
-                continue;
-            }
-
-            std::chrono::milliseconds categoryDuration = std::chrono::duration_cast<std::chrono::milliseconds>(spellCooldown.second.CategoryEnd - now);
-            if (categoryDuration.count() > 0)
-            {
-                packet << uint32(0);
-                packet << uint32(categoryDuration.count());
-            }
-            else
-            {
-                packet << uint32(cooldownDuration.count());
-                packet << uint32(0);
-            }
-        }
+        packet << uint32(historyEntry.SpellID);
+        packet << uint16(historyEntry.Category);
+        packet << int32(historyEntry.RecoveryTime);
+        packet << uint32(historyEntry.CategoryRecoveryTime | (historyEntry.OnHold ? 0x80000000 : 0));
     }
 }
 
@@ -246,8 +224,16 @@ void SpellHistory::WritePacket(WorldPackets::Spells::InitialSpells* initialSpell
         historyEntry.ItemID = spellCooldown.second.ItemId;
         historyEntry.Category = spellCooldown.second.CategoryId;
 
+        int32 cooldown = -1; // EG
+        int32 categoryCooldown = -1;
+        GetCooldownDurations(sSpellMgr->AssertSpellInfo(spellCooldown.first), spellCooldown.second.ItemId, &cooldown, nullptr, &categoryCooldown);
+
         if (spellCooldown.second.OnHold)
+        {
             historyEntry.OnHold = true;
+            historyEntry.RecoveryTime = cooldown > 0 ? 1 : 0; // EG
+            historyEntry.CategoryRecoveryTime = categoryCooldown > 0 ? 1 : 0;
+        }
         else
         {
             Milliseconds cooldownDuration = duration_cast<Milliseconds>(spellCooldown.second.CooldownEnd - now);
@@ -258,7 +244,7 @@ void SpellHistory::WritePacket(WorldPackets::Spells::InitialSpells* initialSpell
             if (categoryDuration >= 0ms)
                 historyEntry.CategoryRecoveryTime = categoryDuration.count();
 
-            if (cooldownDuration > categoryDuration)
+            if (cooldown > 0 || cooldownDuration > categoryDuration) // EG
                 historyEntry.RecoveryTime = cooldownDuration.count();
         }
 
@@ -400,7 +386,11 @@ void SpellHistory::ModifyCooldown(uint32 spellId, int32 cooldownModMs)
     Clock::time_point now = GameTime::GetSystemTime();
     Clock::duration offset = std::chrono::duration_cast<Clock::duration>(std::chrono::milliseconds(cooldownModMs));
     if (itr->second.CooldownEnd + offset > now)
+    {
         itr->second.CooldownEnd += offset;
+        if (itr->second.CategoryEnd > now) // EG
+            itr->second.CategoryEnd += offset;
+    }
     else
         EraseCooldown(itr);
 

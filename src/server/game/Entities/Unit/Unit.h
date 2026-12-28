@@ -1292,6 +1292,7 @@ class TC_GAME_API Unit : public WorldObject
         bool SetCharmedBy(Unit* charmer, CharmType type, AuraApplication const* aurApp = nullptr);
         void RemoveCharmedBy(Unit* charmer);
         void HandleCharmLinkedAuras(Unit const* charmer, bool apply); // EG
+        void RecalculateLevelScaledPassives(); // EG
         void RestoreFaction();
 
         ControlList m_Controlled;
@@ -1561,6 +1562,10 @@ class TC_GAME_API Unit : public WorldObject
         virtual void UpdateArmor() = 0;
         virtual void UpdateMaxHealth() = 0;
         virtual void UpdateMaxPower(Powers power) = 0;
+        void UpdatePowerRegen(Powers power); // EG
+        float GetPowerRegen(Powers power) const;
+        float OCTRegenMPPerSpirit() const;
+        Optional<uint32> AdvancePowerRegen(Powers power, uint32 elapsed);
         virtual void UpdateAttackPowerAndDamage(bool ranged = false) = 0;
         void SetAttackPower(int32 attackPower) { SetInt32Value(UNIT_FIELD_ATTACK_POWER, attackPower); }
         void SetAttackPowerModPos(int32 attackPowerMod) { SetInt16Value(UNIT_FIELD_ATTACK_POWER_MODS, 0, attackPowerMod); }
@@ -1652,7 +1657,6 @@ class TC_GAME_API Unit : public WorldObject
         static uint32 SpellCriticalHealingBonus(Unit const* caster, SpellInfo const* spellProto, uint32 damage, Unit* victim);
 
         void SetLastManaUse(uint32 spellCastTime) { m_lastManaUse = spellCastTime; }
-        bool HasLastManaUse() const { return m_lastManaUse != 0; }
         bool IsUnderLastManaUseEffect() const;
 
         uint32 GetCastingTimeForBonus(SpellInfo const* spellProto, DamageEffectType damagetype, uint32 CastingTime) const;
@@ -1971,6 +1975,7 @@ class TC_GAME_API Unit : public WorldObject
 
         uint32 m_state;                                     // Even derived shouldn't modify
         uint32 m_lastManaUse;                               // msecs
+        float _powerFraction[MAX_POWERS] = { }; // EG
 
         Diminishing m_Diminishing;
 
