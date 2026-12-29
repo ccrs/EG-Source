@@ -1297,6 +1297,9 @@ void Spell::EffectHeal()
 
         addhealth += tickheal * tickcount;
 
+        if (Player* modOwner = unitCaster->GetSpellModOwner()) // EG
+            modOwner->ApplySpellMod(m_spellInfo->Id, SPELLMOD_DAMAGE, addhealth);
+
         // Glyph of Swiftmend
         if (!unitCaster->HasAura(54824))
             unitTarget->RemoveAura(targetAura->GetId(), targetAura->GetCasterGUID());
