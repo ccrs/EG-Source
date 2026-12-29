@@ -845,6 +845,37 @@ void Map::UpdateTransportsVisibility(Player* player, uint32 oldPhaseMask)
     player->SendDirectMessage(&packet);
 }
 
+void ObjectMgr::LoadTaxiNodeAreas()
+{
+    uint32 oldMSTime = getMSTime();
+
+    _taxiNodeAreaStore.clear();
+
+    QueryResult result = WorldDatabase.Query("SELECT area, node, team FROM taxi_node_area");
+    if (!result)
+    {
+        TC_LOG_INFO("server.loading", ">> Loaded 0 taxi node areas. DB table `taxi_node_area` is empty.");
+        return;
+    }
+
+    do
+    {
+        Field* fields = result->Fetch();
+
+        uint32 node = fields[1].GetUInt32();
+        if (!sTaxiNodesStore.LookupEntry(node))
+        {
+            TC_LOG_ERROR("sql.sql", "`taxi_node_area` has nonexisting taxi node id {}.", node);
+            continue;
+        }
+
+        _taxiNodeAreaStore.emplace(fields[0].GetUInt32(), std::make_pair(node, uint32(fields[2].GetUInt16())));
+    }
+    while (result->NextRow());
+
+    TC_LOG_INFO("server.loading", ">> Loaded {} taxi node areas in {} ms", _taxiNodeAreaStore.size(), GetMSTimeDiffToNow(oldMSTime));
+}
+
 Item* Player::GetWeaponForDamageMods(WeaponAttackType attackType) const
 {
     uint8 slot;

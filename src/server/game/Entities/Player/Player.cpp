@@ -6659,6 +6659,8 @@ void Player::UpdateArea(uint32 newArea)
         SetRestFlag(REST_FLAG_IN_FACTION_AREA);
     else
         RemoveRestFlag(REST_FLAG_IN_FACTION_AREA);
+
+    sScriptMgr->OnPlayerUpdateArea(this, newArea); // EG
 }
 
 void Player::UpdateZone(uint32 newZone, uint32 newArea)
