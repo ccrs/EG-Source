@@ -53,6 +53,7 @@ enum PaladinSpells
     SPELL_PALADIN_BEACON_OF_LIGHT_HEAL_2         = 53653,
     SPELL_PALADIN_BEACON_OF_LIGHT_HEAL_3         = 53654,
     SPELL_PALADIN_HOLY_LIGHT                     = 635,
+    SPELL_PALADIN_FLASH_OF_LIGHT                 = 19750,
 
     SPELL_PALADIN_DIVINE_STORM                   = 53385,
     SPELL_PALADIN_DIVINE_STORM_DUMMY             = 54171,
@@ -1460,7 +1461,8 @@ class spell_pal_light_s_beacon : public AuraScript
             SPELL_PALADIN_BEACON_OF_LIGHT_HEAL_1,
             SPELL_PALADIN_BEACON_OF_LIGHT_HEAL_2,
             SPELL_PALADIN_BEACON_OF_LIGHT_HEAL_3,
-            SPELL_PALADIN_HOLY_LIGHT
+            SPELL_PALADIN_HOLY_LIGHT,
+            SPELL_PALADIN_FLASH_OF_LIGHT
         });
     }
 
@@ -1483,8 +1485,13 @@ class spell_pal_light_s_beacon : public AuraScript
         if (!healInfo || !healInfo->GetHeal())
             return;
 
-        uint32 healSpellId = procSpell->IsRankOf(sSpellMgr->AssertSpellInfo(SPELL_PALADIN_HOLY_LIGHT)) ? SPELL_PALADIN_BEACON_OF_LIGHT_HEAL_1 : SPELL_PALADIN_BEACON_OF_LIGHT_HEAL_3;
-        uint32 heal = CalculatePct(healInfo->GetHeal(), aurEff->GetAmount());
+        uint32 healSpellId = SPELL_PALADIN_BEACON_OF_LIGHT_HEAL_3;
+        if (procSpell->IsRankOf(sSpellMgr->AssertSpellInfo(SPELL_PALADIN_HOLY_LIGHT)))
+            healSpellId = SPELL_PALADIN_BEACON_OF_LIGHT_HEAL_1;
+        else if (procSpell->IsRankOf(sSpellMgr->AssertSpellInfo(SPELL_PALADIN_FLASH_OF_LIGHT)))
+            healSpellId = SPELL_PALADIN_BEACON_OF_LIGHT_HEAL_2;
+
+        float heal = CalculatePct(healInfo->GetHeal() / eventInfo.GetActionTarget()->SpellHealingPctTaken(eventInfo.GetActor(), procSpell, HEAL), aurEff->GetAmount());
 
         Unit* beaconTarget = GetCaster();
         if (!beaconTarget || !beaconTarget->HasAura(SPELL_PALADIN_BEACON_OF_LIGHT, eventInfo.GetActor()->GetGUID()))
@@ -1494,7 +1501,7 @@ class spell_pal_light_s_beacon : public AuraScript
         ///        but that will break animation on clientside
         ///        caster in spell packets must be the healing unit
         CastSpellExtraArgs args(aurEff);
-        args.AddSpellBP0(heal);
+        args.AddSpellBP0(int32(std::lround(heal)));
         eventInfo.GetActor()->CastSpell(beaconTarget, healSpellId, args);
     }
 
