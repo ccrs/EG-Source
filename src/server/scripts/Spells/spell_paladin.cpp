@@ -1404,6 +1404,12 @@ class spell_pal_lay_on_hands : public SpellScript
         return SPELL_CAST_OK;
     }
 
+    void HandleHeal(SpellEffIndex effIndex)
+    {
+        PreventHitDefaultEffect(effIndex);
+        SetHitHeal(GetHitUnit()->SpellHealingBonusTaken(GetCaster(), GetSpellInfo(), GetCaster()->GetMaxHealth(), HEAL));
+    }
+
     void HandleScript()
     {
         Unit* caster = GetCaster();
@@ -1418,6 +1424,7 @@ class spell_pal_lay_on_hands : public SpellScript
     void Register() override
     {
         OnCheckCast += SpellCheckCastFn(spell_pal_lay_on_hands::CheckCast);
+        OnEffectHitTarget += SpellEffectFn(spell_pal_lay_on_hands::HandleHeal, EFFECT_0, SPELL_EFFECT_HEAL_MAX_HEALTH);
         AfterHit += SpellHitFn(spell_pal_lay_on_hands::HandleScript);
     }
 };
