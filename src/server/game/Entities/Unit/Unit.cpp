@@ -7236,7 +7236,7 @@ float Unit::SpellCritChanceTaken(Unit const* caster, SpellInfo const* spellInfo,
         case SPELL_DAMAGE_CLASS_MELEE:                      // for melee based spells is 100%
         case SPELL_DAMAGE_CLASS_RANGED:
             /// @todo write here full calculation for melee/ranged spells
-            crit_bonus += damage;
+            crit_bonus += (spellProto->GetSchoolMask() & SPELL_SCHOOL_MASK_NORMAL) ? damage : damage / 2; // EG
             break;
         default:
             crit_bonus += damage / 2;                       // for spells is 50%
