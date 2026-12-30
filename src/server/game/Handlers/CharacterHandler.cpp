@@ -1519,10 +1519,10 @@ void WorldSession::HandleDeleteEquipmentSet(WorldPackets::EquipmentSet::DeleteEq
 
 void WorldSession::HandleUseEquipmentSet(WorldPackets::EquipmentSet::UseEquipmentSet& useEquipmentSet)
 {
-    for (uint8 i = 0; i < EQUIPMENT_SLOT_END; ++i)
     // EG: applying an equipment set in combat is a single weapon swap.
     bool const weaponSwapAllowed = _player->GetWeaponChangeTimer() == 0;
 
+    for (uint8 i = 0; i < EQUIPMENT_SLOT_END; ++i)
     {
         TC_LOG_DEBUG("entities.player.items", "{}: ContainerSlot: {}, Slot: {}", useEquipmentSet.Items[i].Item.ToString(), useEquipmentSet.Items[i].ContainerSlot, useEquipmentSet.Items[i].Slot);
 
