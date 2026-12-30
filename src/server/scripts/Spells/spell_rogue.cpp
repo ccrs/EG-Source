@@ -600,7 +600,7 @@ class spell_rog_rupture : public SpellScriptLoader
                 return caster && caster->GetTypeId() == TYPEID_PLAYER;
             }
 
-            void CalculateAmount(AuraEffect const* /*aurEff*/, int32& amount, bool& canBeRecalculated)
+            void CalculateAmount(AuraEffect const* aurEff, int32& amount, bool& canBeRecalculated)
             {
                 if (Unit* caster = GetCaster())
                 {
@@ -620,7 +620,9 @@ class spell_rog_rupture : public SpellScriptLoader
                     if (cp > 5)
                         cp = 5;
 
-                    amount += int32(caster->GetTotalAttackPowerValue(BASE_ATTACK) * attackpowerPerCombo[cp]);
+                    int32 baseAmount = aurEff->GetBaseAmount();
+                    amount = aurEff->GetSpellEffectInfo().CalcValue(caster, &baseAmount) + int32(caster->GetTotalAttackPowerValue(BASE_ATTACK) * attackpowerPerCombo[cp]);
+                    amount = caster->SpellDamageBonusDone(GetUnitOwner(), GetSpellInfo(), amount, DOT, aurEff->GetSpellEffectInfo(), GetAura()->GetDonePct());
                 }
             }
 

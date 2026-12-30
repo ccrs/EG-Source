@@ -567,7 +567,9 @@ class spell_warr_rend : public AuraScript
             }
 
             float mwb = ((mwbMin + mwbMax) / 2 + ap * mws / 14000) * 0.2f;
-            amount += int32(caster->ApplyEffectModifiers(GetSpellInfo(), aurEff->GetEffIndex(), mwb));
+            int32 baseAmount = aurEff->GetBaseAmount();
+            amount = aurEff->GetSpellEffectInfo().CalcValue(caster, &baseAmount) + int32(caster->ApplyEffectModifiers(GetSpellInfo(), aurEff->GetEffIndex(), mwb));
+            amount = caster->SpellDamageBonusDone(GetUnitOwner(), GetSpellInfo(), amount, DOT, aurEff->GetSpellEffectInfo(), GetAura()->GetDonePct());
 
             // "If used while your target is above 75% health, Rend does 35% more damage."
             // as for 3.1.3 only ranks above 9 (wrong tooltip?)
