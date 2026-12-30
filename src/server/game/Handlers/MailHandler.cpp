@@ -34,6 +34,7 @@
 #include "WorldPacket.h"
 #include <boost/container/static_vector.hpp>
 #include <algorithm>
+#include <functional>
 
 bool WorldSession::CanOpenMailBox(ObjectGuid guid)
 {
@@ -635,23 +636,28 @@ void WorldSession::HandleQueryNextMailTime(WorldPackets::Mail::MailQueryNextMail
         });
     };
 
+    Mail const* earliest = nullptr; // EG
+
     for (Mail const* mail : _player->GetMails())
     {
         if (mail->checked & MAIL_CHECK_MASK_READ)
             continue;
 
+        if (!earliest || mail->deliver_time < earliest->deliver_time) // EG
+            earliest = mail;
+
         auto endItr = end(next);
-        auto where = std::ranges::upper_bound(next.begin(), endItr, mail->deliver_time, { }, &Mail::deliver_time);
+        auto where = std::ranges::upper_bound(next.begin(), endItr, mail->deliver_time, std::ranges::greater(), &Mail::deliver_time); // EG
         auto existing = findSender(mail);
         if (existing != endItr)
         {
             // ignore second mail from the same sender
-            if (mail->deliver_time >= (*existing)->deliver_time)
+            if (mail->deliver_time <= (*existing)->deliver_time) // EG
                 continue;
 
             *existing = mail;
             if (existing != where)
-                std::ranges::rotate(where, endItr - 1, std::ranges::next(where, endItr));
+                std::ranges::rotate(where, existing, std::ranges::next(existing)); // EG
         }
         else
         {
@@ -664,9 +670,7 @@ void WorldSession::HandleQueryNextMailTime(WorldPackets::Mail::MailQueryNextMail
     for (auto itr = next.begin(); itr != end(next); ++itr)
         result.Next.emplace_back(*itr);
 
-    result.NextMailTime = !result.Next.empty()
-        ? std::ranges::min_element(result.Next, { }, &WorldPackets::Mail::MailQueryNextTimeResult::MailNextTimeEntry::TimeLeft)->TimeLeft
-        : -1.0f;
+    result.NextMailTime = earliest ? float(std::max(earliest->deliver_time - GameTime::GetGameTime(), time_t(0))) : -1.0f; // EG
 
     SendPacket(result.Write());
 }
