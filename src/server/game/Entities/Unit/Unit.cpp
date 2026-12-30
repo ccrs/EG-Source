@@ -3320,6 +3320,9 @@ Aura* Unit::_TryStackingOrRefreshingExistingAura(AuraCreateInfo& createInfo)
                 *oldGUID = castItemGUID;
             }
 
+            if (Unit* caster = foundAura->GetCaster()) // EG
+                foundAura->SaveCasterInfo(caster);
+
             // try to increase stack amount
             foundAura->ModStackAmount(1, AURA_REMOVE_BY_DEFAULT, createInfo.ResetPeriodicTimer);
             return foundAura;
