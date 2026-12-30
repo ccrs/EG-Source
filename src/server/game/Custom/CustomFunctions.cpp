@@ -5,6 +5,7 @@
 #include "BattlefieldMgr.h"
 #include "CellImpl.h"
 #include "CharacterCache.h"
+#include "CombatLogPackets.h"
 #include "CombatPackets.h"
 #include "Containers.h"
 #include "Creature.h"
@@ -981,6 +982,42 @@ void Unit::RecalculateLevelScaledPassives()
             if (AuraEffect* aurEff = aura->GetEffect(spellEffectInfo.EffectIndex); aurEff && spellEffectInfo.RealPointsPerLevel != 0.0f)
                 aurEff->RecalculateAmount(this);
     }
+}
+
+void Unit::RemoveAurasBrokenByDamage(Unit const* attacker, uint32 spellId)
+{
+    if (!HasInterruptFlag(AURA_INTERRUPT_FLAG_TAKE_DAMAGE))
+        return;
+
+    SpellInfo const* channelInfo = nullptr;
+    if (Spell const* channel = GetCurrentSpell(CURRENT_CHANNELED_SPELL))
+        if (channel->GetSpellInfo()->ChannelInterruptFlags & AURA_INTERRUPT_FLAG_TAKE_DAMAGE)
+            channelInfo = channel->GetSpellInfo();
+
+    WorldPackets::CombatLog::SpellBreakLog packet;
+    for (AuraApplication const* aurApp : m_interruptableAuras)
+    {
+        Aura const* aura = aurApp->GetBase();
+        if (!(aura->GetSpellInfo()->AuraInterruptFlags & AURA_INTERRUPT_FLAG_TAKE_DAMAGE) || (spellId && aura->GetId() == spellId))
+            continue;
+
+        if (aura->GetSpellInfo() == channelInfo && aura->GetCasterGUID() == GetGUID())
+            continue;
+
+        packet.Auras.emplace_back(aura->GetId(), !aurApp->IsPositive());
+    }
+
+    RemoveAurasWithInterruptFlags(AURA_INTERRUPT_FLAG_TAKE_DAMAGE, spellId);
+
+    if (packet.Auras.empty())
+        return;
+
+    packet.Victim = GetGUID();
+    if (attacker && (attacker != this || spellId))
+        packet.Attacker = attacker->GetGUID();
+
+    packet.SpellID = spellId;
+    SendMessageToSet(packet.Write(), true);
 }
 
 float Unit::SpellHealingPctTaken(Unit* caster, SpellInfo const* spellProto, DamageEffectType damagetype) const
