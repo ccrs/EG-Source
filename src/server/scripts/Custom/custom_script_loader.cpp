@@ -30,6 +30,8 @@ void AddSC_EG_item_spell_scripts();
 
 void AddSC_EG_warrior_spell_scripts();
 
+void AddSC_EG_player_scripts();
+
 void AddCustomScripts()
 {
     AddSC_anticheat_commandscript();
@@ -43,4 +45,6 @@ void AddCustomScripts()
     AddSC_EG_rogue_spell_scripts();
 
     AddSC_EG_warrior_spell_scripts();
+
+    AddSC_EG_player_scripts();
 }
