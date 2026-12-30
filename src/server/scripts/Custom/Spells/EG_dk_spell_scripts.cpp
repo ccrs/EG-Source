@@ -17,6 +17,8 @@
 
 #include "ScriptMgr.h"
 #include "Creature.h"
+#include "SpellAuraEffects.h"
+#include "SpellInfo.h"
 #include "SpellScript.h"
 
 // 43263 - Ghoul Taunt
