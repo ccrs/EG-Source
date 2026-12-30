@@ -60,6 +60,19 @@ namespace WorldPackets
             uint32 Absorbed = 0;
         };
 
+        class SpellBreakLog final : public ServerPacket // EG
+        {
+        public:
+            explicit SpellBreakLog() : ServerPacket(SMSG_SPELLBREAKLOG, 8 + 8 + 4 + 1 + 4 + 5) { }
+
+            WorldPacket const* Write() override;
+
+            ObjectGuid Victim;
+            ObjectGuid Attacker;
+            uint32 SpellID = 0;
+            std::vector<std::pair<uint32 /*spellId*/, bool /*harmful*/>> Auras;
+        };
+
         struct SubDamage
         {
             int32 SchoolMask = 0;

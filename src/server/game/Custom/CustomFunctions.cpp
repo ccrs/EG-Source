@@ -29,6 +29,7 @@
 #include "CharacterCache.h"
 #include "Chat.h"
 #include "ChatPackets.h"
+#include "CombatLogPackets.h"
 #include "CombatPackets.h"
 #include "Containers.h"
 #include "Creature.h"
@@ -979,6 +980,37 @@ void Map::UpdateTransportsVisibility(Player* player, uint32 oldPhaseMask)
     player->SendDirectMessage(&packet);
 }
 
+void ObjectMgr::LoadTaxiNodeAreas()
+{
+    uint32 oldMSTime = getMSTime();
+
+    _taxiNodeAreaStore.clear();
+
+    QueryResult result = WorldDatabase.Query("SELECT area, node, team FROM taxi_node_area");
+    if (!result)
+    {
+        TC_LOG_INFO("server.loading", ">> Loaded 0 taxi node areas. DB table `taxi_node_area` is empty.");
+        return;
+    }
+
+    do
+    {
+        Field* fields = result->Fetch();
+
+        uint32 node = fields[1].GetUInt32();
+        if (!sTaxiNodesStore.LookupEntry(node))
+        {
+            TC_LOG_ERROR("sql.sql", "`taxi_node_area` has nonexisting taxi node id {}.", node);
+            continue;
+        }
+
+        _taxiNodeAreaStore.emplace(fields[0].GetUInt32(), std::make_pair(node, uint32(fields[2].GetUInt16())));
+    }
+    while (result->NextRow());
+
+    TC_LOG_INFO("server.loading", ">> Loaded {} taxi node areas in {} ms", _taxiNodeAreaStore.size(), GetMSTimeDiffToNow(oldMSTime));
+}
+
 Item* Player::GetWeaponForDamageMods(WeaponAttackType attackType) const
 {
     uint8 slot;
@@ -1911,6 +1943,89 @@ void Unit::RecalculateLevelScaledPassives()
             if (AuraEffect* aurEff = aura->GetEffect(spellEffectInfo.EffectIndex); aurEff && spellEffectInfo.RealPointsPerLevel != 0.0f)
                 aurEff->RecalculateAmount(this);
     }
+}
+
+void Unit::RemoveAurasBrokenByDamage(Unit const* attacker, uint32 spellId)
+{
+    if (!HasInterruptFlag(AURA_INTERRUPT_FLAG_TAKE_DAMAGE))
+        return;
+
+    SpellInfo const* channelInfo = nullptr;
+    if (Spell const* channel = GetCurrentSpell(CURRENT_CHANNELED_SPELL))
+        if (channel->GetSpellInfo()->ChannelInterruptFlags & AURA_INTERRUPT_FLAG_TAKE_DAMAGE)
+            channelInfo = channel->GetSpellInfo();
+
+    WorldPackets::CombatLog::SpellBreakLog packet;
+    for (AuraApplication const* aurApp : m_interruptableAuras)
+    {
+        Aura const* aura = aurApp->GetBase();
+        if (!(aura->GetSpellInfo()->AuraInterruptFlags & AURA_INTERRUPT_FLAG_TAKE_DAMAGE) || (spellId && aura->GetId() == spellId))
+            continue;
+
+        if (aura->GetSpellInfo() == channelInfo && aura->GetCasterGUID() == GetGUID())
+            continue;
+
+        packet.Auras.emplace_back(aura->GetId(), !aurApp->IsPositive());
+    }
+
+    RemoveAurasWithInterruptFlags(AURA_INTERRUPT_FLAG_TAKE_DAMAGE, spellId);
+
+    if (packet.Auras.empty())
+        return;
+
+    packet.Victim = GetGUID();
+    if (attacker && (attacker != this || spellId))
+        packet.Attacker = attacker->GetGUID();
+
+    packet.SpellID = spellId;
+    SendMessageToSet(packet.Write(), true);
+}
+
+float Unit::SpellHealingPctTaken(Unit* caster, SpellInfo const* spellProto, DamageEffectType damagetype) const
+{
+    float TakenTotalMod = 1.0f;
+
+    // Healing taken percent
+    float minval = float(GetMaxNegativeAuraModifier(SPELL_AURA_MOD_HEALING_PCT));
+    if (minval)
+        AddPct(TakenTotalMod, minval);
+
+    float maxval = float(GetMaxPositiveAuraModifier(SPELL_AURA_MOD_HEALING_PCT));
+    if (maxval)
+        AddPct(TakenTotalMod, maxval);
+
+    // Nourish cast
+    if (spellProto->SpellFamilyName == SPELLFAMILY_DRUID && spellProto->SpellFamilyFlags[1] & 0x2000000)
+    {
+        // Rejuvenation, Regrowth, Lifebloom, or Wild Growth
+        if (GetAuraEffect(SPELL_AURA_PERIODIC_HEAL, SPELLFAMILY_DRUID, 0x50, 0x4000010, 0))
+            // increase healing by 20%
+            TakenTotalMod *= 1.2f;
+    }
+
+    if (damagetype == DOT)
+    {
+        // Healing over time taken percent
+        float minval_hot = float(GetMaxNegativeAuraModifier(SPELL_AURA_MOD_HOT_PCT));
+        if (minval_hot)
+            AddPct(TakenTotalMod, minval_hot);
+
+        float maxval_hot = float(GetMaxPositiveAuraModifier(SPELL_AURA_MOD_HOT_PCT));
+        if (maxval_hot)
+            AddPct(TakenTotalMod, maxval_hot);
+    }
+
+    if (caster)
+    {
+        TakenTotalMod *= GetTotalAuraMultiplier(SPELL_AURA_MOD_HEALING_RECEIVED, [caster, spellProto](AuraEffect const* aurEff) -> bool
+        {
+            if (caster->GetGUID() == aurEff->GetCasterGUID() && aurEff->IsAffectingSpell(spellProto))
+                return true;
+            return false;
+        });
+    }
+
+    return TakenTotalMod;
 }
 
 /*static*/ float Vehicle::GetSeatOrientationOffset(VehicleSeatEntry const* seatInfo, VehicleSeatAddon const* seatAddon)

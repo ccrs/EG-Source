@@ -1106,15 +1106,7 @@ class spell_pri_shadowfiend_death : public AuraScript
 
     bool CheckProc(ProcEventInfo& eventInfo)
     {
-        DamageInfo* damageInfo = eventInfo.GetDamageInfo();
-        if (!damageInfo || !damageInfo->GetDamage())
-            return false;
-
-        Unit* shadowfiend = eventInfo.GetActionTarget();
-        if (!shadowfiend->GetOwner())
-            return false;
-
-        return shadowfiend->HealthBelowPctDamaged(1, damageInfo->GetDamage());
+        return eventInfo.GetActionTarget()->GetOwner() != nullptr;
     }
 
     void HandleProc(AuraEffect const* aurEff, ProcEventInfo& eventInfo)

@@ -64,8 +64,24 @@ WorldPacket const* WorldPackets::CombatLog::EnvironmentalDamageLog::Write()
     _worldPacket << Victim;
     _worldPacket << uint8(Type);
     _worldPacket << uint32(Amount);
+    _worldPacket << uint32(Absorbed); // EG
     _worldPacket << uint32(Resisted);
-    _worldPacket << uint32(Absorbed);
+
+    return &_worldPacket;
+}
+
+WorldPacket const* WorldPackets::CombatLog::SpellBreakLog::Write() // EG
+{
+    _worldPacket << Victim.WriteAsPacked();
+    _worldPacket << Attacker.WriteAsPacked();
+    _worldPacket << uint32(SpellID);
+    _worldPacket << uint8(0);
+    _worldPacket << uint32(Auras.size());
+    for (std::pair<uint32, bool> const& aura : Auras)
+    {
+        _worldPacket << uint32(aura.first);
+        _worldPacket << uint8(aura.second);
+    }
 
     return &_worldPacket;
 }

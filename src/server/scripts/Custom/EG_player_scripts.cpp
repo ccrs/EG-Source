@@ -23,6 +23,7 @@
 #include "CrossRealmChatMgr.h"
 #include "CustomFunctions.h"
 #include "DatabaseEnv.h"
+#include "DBCStores.h"
 #include "Item.h"
 #include "Language.h"
 #include "Mail.h"
@@ -477,6 +478,41 @@ class EG_AnticheatPlayerScript : public PlayerScript
         }
 };
 
+class EG_TaxiNodeAreaDiscovery : public PlayerScript
+{
+    public:
+        EG_TaxiNodeAreaDiscovery() : PlayerScript("EG_TaxiNodeAreaDiscovery") { }
+
+        void OnUpdateArea(Player* player, uint32 newArea) override
+        {
+            if (!player->IsAlive() || player->IsInFlight())
+                return;
+
+            AreaTableEntry const* area = sAreaTableStore.LookupEntry(newArea);
+            if (!area)
+                return;
+
+            bool discovered = false;
+            for (uint32 areaId : { newArea, area->ParentAreaID })
+            {
+                for (auto const& [_, nodeTeam] : sObjectMgr->GetTaxiNodeAreas(areaId))
+                {
+                    if (nodeTeam.second && nodeTeam.second != player->GetTeam())
+                        continue;
+
+                    if (player->m_taxi.IsTaximaskNodeKnown(nodeTeam.first) || sTaxiNodesStore.AssertEntry(nodeTeam.first)->ContinentID != player->GetMapId())
+                        continue;
+
+                    player->GetSession()->SendDiscoverNewTaxiNode(nodeTeam.first);
+                    discovered = true;
+                }
+            }
+
+            if (discovered)
+                player->SendTaxiNodeStatusMultiple();
+        }
+};
+
 void AddSC_EG_player_scripts()
 {
     new EG_AccountSpells();
@@ -488,4 +524,5 @@ void AddSC_EG_player_scripts()
     new EG_AutoLearn();
     if (sWorld->getBoolConfig(CONFIG_ANTICHEAT_ENABLE))
         new EG_AnticheatPlayerScript();
+    new EG_TaxiNodeAreaDiscovery();
 }

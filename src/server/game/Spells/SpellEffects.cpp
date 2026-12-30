@@ -1297,6 +1297,9 @@ void Spell::EffectHeal()
 
         addhealth += tickheal * tickcount;
 
+        if (Player* modOwner = unitCaster->GetSpellModOwner()) // EG
+            modOwner->ApplySpellMod(m_spellInfo->Id, SPELLMOD_DAMAGE, addhealth);
+
         // Glyph of Swiftmend
         if (!unitCaster->HasAura(54824))
             unitTarget->RemoveAura(targetAura->GetId(), targetAura->GetCasterGUID());
@@ -2370,7 +2373,8 @@ void Spell::EffectDispel()
     {
         // Send dispelled spell info
         dataSuccess << uint32(itr->GetAura()->GetId());         // Spell Id
-        dataSuccess << uint8(0);                                // 0 - dispelled !=0 cleansed
+        AuraApplication const* aurApp = itr->GetAura()->GetApplicationOfTarget(unitTarget->GetGUID()); // EG
+        dataSuccess << uint8(aurApp && !aurApp->IsPositive());  // 0 - dispelled !=0 cleansed
         unitTarget->RemoveAurasDueToSpellByDispel(itr->GetAura()->GetId(), m_spellInfo->Id, itr->GetAura()->GetCasterGUID(), m_caster, itr->GetDispelCharges());
     }
     m_caster->SendMessageToSet(&dataSuccess, true);

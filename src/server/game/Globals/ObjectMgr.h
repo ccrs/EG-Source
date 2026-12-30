@@ -837,6 +837,8 @@ typedef std::multimap<uint32, GraveyardData> GraveyardContainer;
 typedef std::pair<GraveyardContainer::const_iterator, GraveyardContainer::const_iterator> GraveyardMapBounds;
 typedef std::pair<GraveyardContainer::iterator, GraveyardContainer::iterator> GraveyardMapBoundsNonConst;
 
+typedef std::multimap<uint32 /*area*/, std::pair<uint32 /*node*/, uint32 /*team*/>> TaxiNodeAreaContainer; // EG
+
 typedef std::unordered_map<uint32, VendorItemData> CacheVendorItemContainer;
 
 enum SkillRangeType
@@ -1005,6 +1007,7 @@ class TC_GAME_API ObjectMgr
         CreatureQuestItemMap const* GetCreatureQuestItemMap() const { return &_creatureQuestItemStore; }
 
         uint32 GetNearestTaxiNode(float x, float y, float z, uint32 mapid, uint32 team);
+        Trinity::IteratorPair<TaxiNodeAreaContainer::const_iterator> GetTaxiNodeAreas(uint32 areaId) const { return Trinity::Containers::MapEqualRange(_taxiNodeAreaStore, areaId); } // EG
         void GetTaxiPath(uint32 source, uint32 destination, uint32 &path, uint32 &cost);
         uint32 GetTaxiMountDisplayId(uint32 id, uint32 team, bool allowed_alt_team = false);
 
@@ -1192,6 +1195,7 @@ class TC_GAME_API ObjectMgr
         void LoadPetNames();
         void LoadPetNumber();
         void LoadFishingBaseSkillLevel();
+        void LoadTaxiNodeAreas(); // EG
 
         void LoadReputationRewardRate();
         void LoadReputationOnKill();
@@ -1642,6 +1646,8 @@ class TC_GAME_API ObjectMgr
 
         typedef std::map<uint32, int32> FishingBaseSkillContainer; // [areaId][base skill level]
         FishingBaseSkillContainer _fishingBaseForAreaStore;
+
+        TaxiNodeAreaContainer _taxiNodeAreaStore; // EG
 
         typedef std::map<uint32, std::vector<std::string>> HalfNameContainer;
         HalfNameContainer _petHalfName0;

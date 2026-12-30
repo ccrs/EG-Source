@@ -1202,7 +1202,7 @@ class spell_dru_rip : public AuraScript
         return caster && GetCaster()->GetTypeId() == TYPEID_PLAYER;
     }
 
-    void CalculateAmount(AuraEffect const* /*aurEff*/, int32& amount, bool& canBeRecalculated)
+    void CalculateAmount(AuraEffect const* aurEff, int32& amount, bool& canBeRecalculated)
     {
         canBeRecalculated = false;
 
@@ -1210,6 +1210,8 @@ class spell_dru_rip : public AuraScript
         {
             // 0.01 * $AP * cp
             uint8 cp = caster->ToPlayer()->GetComboPoints();
+            int32 baseAmount = aurEff->GetBaseAmount();
+            amount = aurEff->GetSpellEffectInfo().CalcValue(caster, &baseAmount);
 
             // Idol of Feral Shadows. Can't be handled as SpellMod due its dependency from CPs
             if (AuraEffect const* auraEffIdolOfFeralShadows = caster->GetAuraEffect(SPELL_DRUID_IDOL_OF_FERAL_SHADOWS, EFFECT_0))
@@ -1219,6 +1221,7 @@ class spell_dru_rip : public AuraScript
                 amount += cp * auraEffIdolOfWorship->GetAmount();
 
             amount += int32(CalculatePct(caster->GetTotalAttackPowerValue(BASE_ATTACK), cp));
+            amount = caster->SpellDamageBonusDone(GetUnitOwner(), GetSpellInfo(), amount, DOT, aurEff->GetSpellEffectInfo(), GetAura()->GetDonePct());
         }
     }
 
