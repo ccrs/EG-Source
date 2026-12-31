@@ -4735,6 +4735,7 @@ uint32 Unit::GetDoTsByCaster(ObjectGuid casterGUID) const
     {
         SPELL_AURA_PERIODIC_DAMAGE,
         SPELL_AURA_PERIODIC_DAMAGE_PERCENT,
+        SPELL_AURA_PERIODIC_LEECH, // EG
         SPELL_AURA_NONE
     };
 
@@ -6830,7 +6831,7 @@ float Unit::SpellDamagePctDone(Unit* victim, SpellInfo const* spellProto, Damage
             // Fire and Brimstone
             if (spellProto->SpellFamilyFlags[1] & 0x00020040)
             {
-                if (victim->HasAuraState(AURA_STATE_CONFLAGRATE, nullptr, this))
+                if (victim->GetAuraEffect(SPELL_AURA_PERIODIC_DAMAGE, SPELLFAMILY_WARLOCK, 0x4, 0, 0)) // EG
                 {
                     if (AuraEffect const* aurEFf = GetDummyAuraEffect(SPELLFAMILY_WARLOCK, 3173, EFFECT_0))
                         AddPct(DoneTotalMod, aurEFf->GetAmount());
@@ -6844,10 +6845,6 @@ float Unit::SpellDamagePctDone(Unit* victim, SpellInfo const* spellProto, Damage
             // Drain Soul - If the target is at or below 25% health, Drain Soul causes four times the normal damage
             if (spellProto->SpellFamilyFlags[0] & 0x00004000 && !victim->HealthAbovePct(25))
                 DoneTotalMod *= 4;
-
-            // Don't let Conflagrate double dip from damage done bonuses (from Immolate/Shadowflame and then for itself)
-            if (spellProto->SpellFamilyFlags[1] & 0x800000)
-                DoneTotalMod = 1.0f;
             break;
         case SPELLFAMILY_HUNTER:
             // Steady Shot

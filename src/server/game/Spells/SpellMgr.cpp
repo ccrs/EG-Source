@@ -5002,6 +5002,36 @@ void SpellMgr::LoadSpellInfoCorrections()
         spellInfo->AttributesEx |= SPELL_ATTR1_NO_THREAT;
     });
 
+    // Emberstorm (Conflagrate)
+    ApplySpellFix({
+        17954,
+        17955,
+        17956,
+        17957,
+        17958
+    }, [](SpellInfo* spellInfo)
+    {
+        spellInfo->_GetEffect(EFFECT_0).SpellClassMask[1] &= ~0x800000;
+        spellInfo->_GetEffect(EFFECT_1).SpellClassMask[1] &= ~0x800000;
+    });
+
+    // Blood Boil
+    ApplySpellFix({
+        48721,
+        49939,
+        49940,
+        49941
+    }, [](SpellInfo* spellInfo)
+    {
+        spellInfo->AttributesEx |= SPELL_ATTR1_CANT_BE_REFLECTED;
+    });
+
+    // Charge (Hunter Pet)
+    ApplySpellFix({ 57627 }, [](SpellInfo* spellInfo)
+    {
+        spellInfo->ProcCharges = 0;
+    });
+
     for (uint32 i = 0; i < GetSpellInfoStoreSize(); ++i)
     {
         SpellInfo* spellInfo = mSpellInfoMap[i];

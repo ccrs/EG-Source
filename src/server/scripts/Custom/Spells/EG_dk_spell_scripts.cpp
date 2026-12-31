@@ -106,8 +106,33 @@ private:
     bool _targetHit = false;
 };
 
+// -48721 - Blood Boil
+class EG_spell_dk_blood_boil : public SpellScript
+{
+    PrepareSpellScript(EG_spell_dk_blood_boil);
+
+    void HandleHit()
+    {
+        for (Unit::AuraApplicationMap::value_type const& itr : GetHitUnit()->GetAppliedAuras())
+        {
+            Aura const* aura = itr.second->GetBase();
+            if (itr.second->IsPositive() || aura->IsPassive() || aura->GetSpellInfo()->Dispel != DISPEL_DISEASE)
+                continue;
+
+            SetHitDamage(GetHitDamage() + CalculatePct(GetHitDamage(), 50));
+            break;
+        }
+    }
+
+    void Register() override
+    {
+        OnHit += SpellHitFn(EG_spell_dk_blood_boil::HandleHit);
+    }
+};
+
 void AddSC_EG_dk_spell_scripts()
 {
+    RegisterSpellScript(EG_spell_dk_blood_boil);
     RegisterSpellScript(EG_spell_dk_ghoul_taunt);
     RegisterSpellScript(EG_spell_dk_rune_damage);
     RegisterSpellScript(EG_spell_dk_obliterate);

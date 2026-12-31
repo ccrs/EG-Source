@@ -19,6 +19,7 @@
 #include "CellImpl.h"
 #include "GridNotifiersImpl.h"
 #include "Spell.h"
+#include "SpellInfo.h"
 #include "SpellScript.h"
 #include "Unit.h"
 
@@ -91,6 +92,64 @@ class EG_spell_warr_glyph_of_sunder_armor : public SpellScript
     }
 };
 
+enum ShieldSlamMisc
+{
+    SPELL_WARRIOR_SHIELD_BLOCK = 2565,
+    SPELL_WARRIOR_GLYPH_OF_BLOCKING_DUMMY = 58375,
+    SPELL_WARRIOR_GLYPH_OF_BLOCKING_BUFF = 58374
+};
+
+// -23922 - Shield Slam
+class EG_spell_warr_shield_slam : public SpellScript
+{
+    PrepareSpellScript(EG_spell_warr_shield_slam);
+
+    bool Validate(SpellInfo const* /*spellInfo*/) override
+    {
+        return ValidateSpellInfo({ SPELL_WARRIOR_SHIELD_BLOCK, SPELL_WARRIOR_GLYPH_OF_BLOCKING_DUMMY, SPELL_WARRIOR_GLYPH_OF_BLOCKING_BUFF });
+    }
+
+    void HandleCast()
+    {
+        Unit* caster = GetCaster();
+        if (caster->HasAura(SPELL_WARRIOR_GLYPH_OF_BLOCKING_DUMMY))
+            caster->CastSpell(caster, SPELL_WARRIOR_GLYPH_OF_BLOCKING_BUFF, true);
+    }
+
+    void HandleLaunchTarget(SpellEffIndex effIndex)
+    {
+        Unit* caster = GetCaster();
+        uint32 blockValue = caster->GetShieldBlockValue();
+        uint32 softCap = uint32(caster->GetLevel() * 24.5f);
+        if (blockValue > softCap && !caster->HasAura(SPELL_WARRIOR_SHIELD_BLOCK))
+            blockValue = softCap + (blockValue - softCap) / 10;
+
+        SetEffectValue(GetEffectValue() + int32(caster->ApplyEffectModifiers(GetSpellInfo(), effIndex, float(blockValue))));
+    }
+
+    void Register() override
+    {
+        OnCast += SpellCastFn(EG_spell_warr_shield_slam::HandleCast);
+        OnEffectLaunchTarget += SpellEffectFn(EG_spell_warr_shield_slam::HandleLaunchTarget, EFFECT_1, SPELL_EFFECT_SCHOOL_DAMAGE);
+    }
+};
+
+// 46968 - Shockwave
+class EG_spell_warr_shockwave : public SpellScript
+{
+    PrepareSpellScript(EG_spell_warr_shockwave);
+
+    void HandleLaunchTarget(SpellEffIndex /*effIndex*/)
+    {
+        SetEffectValue(CalculatePct(GetCaster()->GetTotalAttackPowerValue(BASE_ATTACK), GetEffectInfo(EFFECT_2).CalcValue(GetCaster())));
+    }
+
+    void Register() override
+    {
+        OnEffectLaunchTarget += SpellEffectFn(EG_spell_warr_shockwave::HandleLaunchTarget, EFFECT_1, SPELL_EFFECT_SCHOOL_DAMAGE);
+    }
+};
+
 enum VictoryRushMisc
 {
     SPELL_WARRIOR_VICTORIOUS = 32216
@@ -111,14 +170,22 @@ class EG_spell_warr_victory_rush : public SpellScript
         GetCaster()->RemoveAurasDueToSpell(SPELL_WARRIOR_VICTORIOUS);
     }
 
+    void HandleLaunchTarget(SpellEffIndex /*effIndex*/)
+    {
+        SetEffectValue(CalculatePct(GetCaster()->GetTotalAttackPowerValue(BASE_ATTACK), GetEffectValue()));
+    }
+
     void Register() override
     {
         OnCast += SpellCastFn(EG_spell_warr_victory_rush::HandleCast);
+        OnEffectLaunchTarget += SpellEffectFn(EG_spell_warr_victory_rush::HandleLaunchTarget, EFFECT_0, SPELL_EFFECT_SCHOOL_DAMAGE);
     }
 };
 
 void AddSC_EG_warrior_spell_scripts()
 {
     RegisterSpellScript(EG_spell_warr_glyph_of_sunder_armor);
+    RegisterSpellScript(EG_spell_warr_shield_slam);
+    RegisterSpellScript(EG_spell_warr_shockwave);
     RegisterSpellScript(EG_spell_warr_victory_rush);
 }
