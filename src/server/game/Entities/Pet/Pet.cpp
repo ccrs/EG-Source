@@ -709,7 +709,7 @@ void Pet::LoseHappiness()
     ModifyPower(POWER_HAPPINESS, -int32(139 * 7.5f)); // EG
 }
 
-HappinessState Pet::GetHappinessState()
+HappinessState Pet::GetHappinessState() const // EG
 {
     if (GetPower(POWER_HAPPINESS) < HAPPINESS_LEVEL_SIZE)
         return UNHAPPY;

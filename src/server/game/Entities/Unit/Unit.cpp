@@ -6585,6 +6585,15 @@ float Unit::SpellDamagePctDone(Unit* victim, SpellInfo const* spellProto, Damage
     if (GetTypeId() == TYPEID_UNIT && !IsPet())
         DoneTotalMod *= ToCreature()->GetSpellDamageMod(ToCreature()->GetCreatureTemplate()->rank);
 
+    if (IsHunterPet()) // EG
+    {
+        HappinessState const happiness = ToPet()->GetHappinessState();
+        if (happiness == HAPPY)
+            DoneTotalMod *= 1.25f;
+        else if (happiness == UNHAPPY)
+            DoneTotalMod *= 0.75f;
+    }
+
     float maxModDamagePercentSchool = 0.0f;
     if (GetTypeId() == TYPEID_PLAYER)
     {
