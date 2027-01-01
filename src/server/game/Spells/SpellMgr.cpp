@@ -5068,11 +5068,6 @@ void SpellMgr::LoadSpellInfoCorrections()
                     if (!spellInfo->Speed && !spellInfo->SpellFamilyName)
                         spellInfo->Speed = SPEED_CHARGE;
                     break;
-                case SPELL_EFFECT_APPLY_AURA:
-                    // special aura updates each 30 seconds
-                    if (spellEffectInfo.ApplyAuraName == SPELL_AURA_MOD_ATTACK_POWER_OF_ARMOR)
-                        spellEffectInfo.ApplyAuraPeriod = 30 * IN_MILLISECONDS;
-                    break;
                 default:
                     break;
             }

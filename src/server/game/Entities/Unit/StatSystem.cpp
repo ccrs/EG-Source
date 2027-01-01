@@ -284,6 +284,9 @@ void Player::UpdateArmor()
 
     SetArmor(int32(value));
 
+    if (HasAuraType(SPELL_AURA_MOD_ATTACK_POWER_OF_ARMOR)) // EG
+        UpdateAttackPowerAndDamage();
+
     Pet* pet = GetPet();
     if (pet)
         pet->UpdateArmor();
@@ -479,10 +482,10 @@ void Player::UpdateAttackPowerAndDamage(bool ranged)
         AuraEffectList const& mAPbyStat = GetAuraEffectsByType(SPELL_AURA_MOD_ATTACK_POWER_OF_STAT_PERCENT);
         for (AuraEffect const* aurEff : mAPbyStat)
             accumulateMod(CalculatePct(GetStat(Stats(aurEff->GetMiscValue())), aurEff->GetAmount()));
-    }
 
-    // applies to both, amount updated in PeriodicTick each 30 seconds
-    accumulateMod(GetTotalAuraModifier(SPELL_AURA_MOD_ATTACK_POWER_OF_ARMOR));
+        for (AuraEffect const* aurEff : GetAuraEffectsByType(SPELL_AURA_MOD_ATTACK_POWER_OF_ARMOR)) // EG
+            baseAttackPower += int32(GetArmor()) / aurEff->GetAmount();
+    }
 
     if (ranged)
     {
