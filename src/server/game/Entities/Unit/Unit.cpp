@@ -1035,7 +1035,22 @@ void Unit::CalculateSpellDamageTaken(SpellNonMeleeDamage* damageInfo, int32 dama
             case SPELL_DAMAGE_CLASS_RANGED:
             case SPELL_DAMAGE_CLASS_MELEE:
             {
-                if (crit)
+                // Spell weapon based damage CAN BE crit & blocked at same time
+                if (blocked) // EG
+                {
+                    damageInfo->blocked = victim->GetShieldBlockValue();
+                    // double blocked amount if block is critical
+                    if (victim->IsBlockCritical())
+                        damageInfo->blocked += damageInfo->blocked;
+                    if (damage <= int32(damageInfo->blocked))
+                    {
+                        damageInfo->blocked = uint32(damage);
+                        damageInfo->fullBlock = true;
+                    }
+                    damage -= damageInfo->blocked;
+                }
+
+                if (crit && !damageInfo->fullBlock) // EG
                 {
                     damageInfo->HitInfo |= SPELL_HIT_TYPE_CRIT;
 
@@ -1061,21 +1076,6 @@ void Unit::CalculateSpellDamageTaken(SpellNonMeleeDamage* damageInfo, int32 dama
 
                     if (critPctDamageMod != 0)
                         AddPct(damage, critPctDamageMod);
-                }
-
-                // Spell weapon based damage CAN BE crit & blocked at same time
-                if (blocked)
-                {
-                    damageInfo->blocked = victim->GetShieldBlockValue();
-                    // double blocked amount if block is critical
-                    if (victim->IsBlockCritical())
-                        damageInfo->blocked += damageInfo->blocked;
-                    if (damage <= int32(damageInfo->blocked))
-                    {
-                        damageInfo->blocked = uint32(damage);
-                        damageInfo->fullBlock = true;
-                    }
-                    damage -= damageInfo->blocked;
                 }
 
                 if (CanApplyResilience())
@@ -10056,7 +10056,7 @@ uint32 createProcHitMask(SpellNonMeleeDamage* damageInfo, SpellMissInfo missCond
 {
     uint32 hitMask = PROC_HIT_NONE;
     // Check victim state
-    if (missCondition != SPELL_MISS_NONE)
+    if (missCondition != SPELL_MISS_NONE && !(missCondition == SPELL_MISS_BLOCK && damageInfo->blocked)) // EG
     {
         switch (missCondition)
         {
