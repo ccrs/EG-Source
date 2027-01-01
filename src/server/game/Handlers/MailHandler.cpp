@@ -640,7 +640,7 @@ void WorldSession::HandleQueryNextMailTime(WorldPackets::Mail::MailQueryNextMail
 
     for (Mail const* mail : _player->GetMails())
     {
-        if (mail->checked & MAIL_CHECK_MASK_READ)
+        if (mail->state == MAIL_STATE_DELETED || (mail->checked & MAIL_CHECK_MASK_READ)) // EG
             continue;
 
         if (!earliest || mail->deliver_time < earliest->deliver_time) // EG
