@@ -7199,7 +7199,7 @@ float Unit::SpellCritChanceTaken(Unit const* caster, SpellInfo const* spellInfo,
             [[fallthrough]]; // Calculate critical strike chance for both Ranged and Melee spells
         }
         case SPELL_DAMAGE_CLASS_RANGED:
-            if (caster)
+            if (caster && (doneChance > 0.0f || caster->GetCharmerOrOwnerPlayerOrPlayerItself())) // EG
                 crit_chance = GetUnitCriticalChanceTaken(caster, attackType, crit_chance);
             break;
         case SPELL_DAMAGE_CLASS_NONE:
