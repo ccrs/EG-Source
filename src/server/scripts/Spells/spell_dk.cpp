@@ -111,7 +111,11 @@ enum DeathKnightSpells
     SPELL_DK_HEART_STRIKE                       = 55050,
     SPELL_DK_OBLITERATE                         = 49020,
     SPELL_DK_RUNE_STRIKE                        = 56815,
-    SPELL_DK_TWO_HANDED_SPECIALIZATION_R1       = 55107 // EG
+    SPELL_DK_TWO_HANDED_SPECIALIZATION_R1       = 55107, // EG
+    SPELL_DK_RUNE_STRIKE_RUNE_WEAPON            = 62036, // EG
+    SPELL_DK_DEATH_COIL_SUDDEN_DOOM_R1          = 62900,
+    SPELL_DK_BLOOD_BOIL                         = 48721,
+    SPELL_DK_PESTILENCE                         = 50842
 };
 
 enum DeathKnightSpellIcons
@@ -1944,7 +1948,7 @@ class spell_dk_sudden_doom : public AuraScript
 
     bool Validate(SpellInfo const* /*spellInfo*/) override
     {
-        return ValidateSpellInfo({ SPELL_DK_DEATH_COIL_R1 });
+        return ValidateSpellInfo({ SPELL_DK_DEATH_COIL_R1, SPELL_DK_DEATH_COIL_SUDDEN_DOOM_R1 }); // EG
     }
 
     void HandleProc(AuraEffect const* aurEff, ProcEventInfo& eventInfo)
@@ -1967,7 +1971,7 @@ class spell_dk_sudden_doom : public AuraScript
         if (!spellId)
             return;
 
-        caster->CastSpell(eventInfo.GetActionTarget(), spellId, aurEff);
+        caster->CastSpell(eventInfo.GetActionTarget(), sSpellMgr->GetSpellWithRank(SPELL_DK_DEATH_COIL_SUDDEN_DOOM_R1, sSpellMgr->GetSpellRank(spellId)), aurEff); // EG
     }
 
     void Register() override
@@ -2727,7 +2731,13 @@ class spell_dk_dancing_rune_weapon : public AuraScript
             SPELL_DK_DEATH_STRIKE,
             SPELL_DK_HEART_STRIKE,
             SPELL_DK_OBLITERATE,
-            SPELL_DK_RUNE_STRIKE
+            SPELL_DK_RUNE_STRIKE,
+            SPELL_DK_RUNE_STRIKE_RUNE_WEAPON, // EG
+            SPELL_DK_DEATH_COIL_SUDDEN_DOOM_R1,
+            SPELL_DK_BLOOD_BOIL,
+            SPELL_DK_PESTILENCE,
+            SPELL_DK_FROST_FEVER,
+            SPELL_DK_BLOOD_PLAGUE
         });
     }
 
@@ -2758,6 +2768,11 @@ class spell_dk_dancing_rune_weapon : public AuraScript
                 procSpell->IsRankOf(sSpellMgr->GetSpellInfo(SPELL_DK_DEATH_STRIKE)) ||
                 procSpell->IsRankOf(sSpellMgr->GetSpellInfo(SPELL_DK_HEART_STRIKE)) ||
                 procSpell->IsRankOf(sSpellMgr->GetSpellInfo(SPELL_DK_OBLITERATE)) ||
+                procSpell->IsRankOf(sSpellMgr->GetSpellInfo(SPELL_DK_DEATH_COIL_SUDDEN_DOOM_R1)) || // EG
+                procSpell->IsRankOf(sSpellMgr->GetSpellInfo(SPELL_DK_BLOOD_BOIL)) ||
+                procSpell->IsRankOf(sSpellMgr->GetSpellInfo(SPELL_DK_PESTILENCE)) ||
+                procSpell->IsRankOf(sSpellMgr->GetSpellInfo(SPELL_DK_FROST_FEVER)) ||
+                procSpell->IsRankOf(sSpellMgr->GetSpellInfo(SPELL_DK_BLOOD_PLAGUE)) ||
                 procSpell->IsRankOf(sSpellMgr->GetSpellInfo(SPELL_DK_RUNE_STRIKE)))
                 return true;
         }
@@ -2783,7 +2798,7 @@ class spell_dk_dancing_rune_weapon : public AuraScript
             return;
 
         if (runeWeapon->IsInCombat() && runeWeapon->GetVictim())
-            runeWeapon->CastSpell(runeWeapon->GetVictim(), procSpell->Id, TRIGGERED_IGNORE_POWER_AND_REAGENT_COST);
+            runeWeapon->CastSpell(runeWeapon->GetVictim(), procSpell->Id == SPELL_DK_RUNE_STRIKE ? SPELL_DK_RUNE_STRIKE_RUNE_WEAPON : procSpell->Id, TRIGGERED_IGNORE_POWER_AND_REAGENT_COST); // EG
     }
 
     void Register() override
