@@ -1573,6 +1573,8 @@ void Unit::DealMeleeDamage(CalcDamageInfo* damageInfo, bool durabilityLoss)
                 damage = SpellDamageBonusTaken(caster, spellInfo, damage, SPELL_DIRECT_DAMAGE);
             }
 
+            damage -= Unit::CalcSpellResistedDamage(victim, this, damage, spellInfo->GetSchoolMask(), spellInfo); // EG
+
             // No Unit::CalcAbsorbResist here - opcode doesn't send that data - this damage is probably not affected by that
             Unit::DealDamageMods(this, damage, nullptr);
 
@@ -1687,14 +1689,13 @@ void Unit::HandleEmoteCommand(Emote emoteId)
     if ((schoolMask & SPELL_SCHOOL_MASK_HOLY) && victim->GetTypeId() != TYPEID_UNIT)
         return 0;
 
-    // Ignore spells that can't be resisted
-    if (spellInfo)
+    float averageResist = Unit::CalculateAverageResistReduction(attacker, schoolMask, victim, spellInfo); // EG
+    if (attacker && attacker->GetLevel() >= 20 && victim->GetLevel() > attacker->GetLevel() && victim->GetTypeId() == TYPEID_UNIT && !victim->IsControlledByPlayer() && !(spellInfo && spellInfo->HasAttribute(SPELL_ATTR3_NO_DONE_BONUS) && spellInfo->HasAttribute(SPELL_ATTR4_FIXED_DAMAGE))) // EG
     {
-        if (spellInfo->HasAttribute(SPELL_ATTR4_IGNORE_RESISTANCES))
-            return 0;
+        uint8 levelDifference = victim->GetLevel() - attacker->GetLevel();
+        averageResist = std::min(averageResist + (levelDifference < 5 ? 0.02f * levelDifference : 0.1f + 0.1f * levelDifference), 0.75f);
     }
 
-    float const averageResist = Unit::CalculateAverageResistReduction(attacker, schoolMask, victim, spellInfo);
     float discreteResistProbability[11] = { };
     if (averageResist <= 0.1f)
     {
@@ -1712,7 +1713,7 @@ void Unit::HandleEmoteCommand(Emote emoteId)
     float probabilitySum = 0.0f;
 
     uint32 resistance = 0;
-    for (; resistance < 11; ++resistance)
+    for (; resistance < 10; ++resistance) // EG
         if (roll < (probabilitySum += discreteResistProbability[resistance]))
             break;
 
@@ -1728,8 +1729,6 @@ void Unit::HandleEmoteCommand(Emote emoteId)
                     return true;
                 return false;
             });
-
-            ignoredResistance += attacker->GetTotalAuraModifierByMiscMask(SPELL_AURA_MOD_IGNORE_TARGET_RESIST, schoolMask);
         }
 
         ignoredResistance = std::min<int32>(ignoredResistance, 100);
@@ -1773,24 +1772,19 @@ void Unit::HandleEmoteCommand(Emote emoteId)
     if (spellInfo && spellInfo->SpellFamilyName == SPELLFAMILY_WARLOCK && spellInfo->SpellIconID == 3178)
         victimResistance = 0.0f;
 
+    if (spellInfo && ((spellInfo->HasAttribute(SPELL_ATTR4_IGNORE_RESISTANCES) && spellInfo->SpellFamilyName != SPELLFAMILY_GENERIC) || spellInfo->HasAura(SPELL_AURA_DAMAGE_SHIELD))) // EG
+        victimResistance = 0.0f;
+
     victimResistance = std::max(victimResistance, 0.0f);
 
-    // level-based resistance does not apply to binary spells, and cannot be overcome by spell penetration
-    // gameobject caster -- should it have level based resistance?
-    if (caster && caster->GetTypeId() != TYPEID_GAMEOBJECT && (!spellInfo || !spellInfo->HasAttribute(SPELL_ATTR0_CU_BINARY_SPELL)))
-        victimResistance += std::max((float(victim->GetLevelForTarget(caster)) - float(caster->GetLevelForTarget(victim))) * 5.0f, 0.0f);
+    Unit const* unitCaster = caster ? caster->ToUnit() : nullptr; // EG
+    float resistanceConstant = victim->GetLevel() * 5.0f;
+    if (unitCaster && unitCaster->GetLevel() > 60)
+        resistanceConstant = 150.0f + (unitCaster->GetLevel() - 60.0f) * (unitCaster->GetLevel() - 67.5f);
+    else if (unitCaster && unitCaster->GetLevel() >= 20)
+        resistanceConstant = 50.0f + (unitCaster->GetLevel() - 20.0f) * 2.5f;
 
-    static uint32 const BOSS_LEVEL = 83;
-    static float const BOSS_RESISTANCE_CONSTANT = 510.0f;
-    uint32 level = victim->GetLevel();
-    float resistanceConstant = 0.0f;
-
-    if (level == BOSS_LEVEL)
-        resistanceConstant = BOSS_RESISTANCE_CONSTANT;
-    else
-        resistanceConstant = level * 5.0f;
-
-    return victimResistance / (victimResistance + resistanceConstant);
+    return std::min(victimResistance / (victimResistance + resistanceConstant), 0.75f);
 }
 
 /*static*/ void Unit::CalcAbsorbResist(DamageInfo& damageInfo, Spell* spell /*= nullptr*/)
@@ -1825,6 +1819,7 @@ void Unit::HandleEmoteCommand(Emote emoteId)
         spell->CallScriptOnResistAbsorbCalculateHandlers(damageInfo, resistedDamage, absorbIgnoringDamage);
 
     damageInfo.ResistDamage(resistedDamage);
+    absorbIgnoringDamage = std::min<int32>(absorbIgnoringDamage, damageInfo.GetDamage()); // EG
     damageInfo.ModifyDamage(-absorbIgnoringDamage);
 
     // We're going to call functions which can modify content of the list during iteration over it's elements
