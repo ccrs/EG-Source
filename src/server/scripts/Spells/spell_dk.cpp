@@ -110,7 +110,8 @@ enum DeathKnightSpells
     SPELL_DK_DEATH_STRIKE                       = 49998,
     SPELL_DK_HEART_STRIKE                       = 55050,
     SPELL_DK_OBLITERATE                         = 49020,
-    SPELL_DK_RUNE_STRIKE                        = 56815
+    SPELL_DK_RUNE_STRIKE                        = 56815,
+    SPELL_DK_TWO_HANDED_SPECIALIZATION_R1       = 55107 // EG
 };
 
 enum DeathKnightSpellIcons
@@ -1832,10 +1833,11 @@ public:
 
 private:
     float multiplier;
+    uint32 strikeDamage = 0; // EG
 
     bool Validate(SpellInfo const* /*spellInfo*/) override
     {
-        return ValidateSpellInfo({ SPELL_DK_SCOURGE_STRIKE_TRIGGERED });
+        return ValidateSpellInfo({ SPELL_DK_SCOURGE_STRIKE_TRIGGERED, SPELL_DK_TWO_HANDED_SPECIALIZATION_R1 }); // EG
     }
 
     void HandleDummy(SpellEffIndex /*effIndex*/)
@@ -1850,15 +1852,29 @@ private:
         }
     }
 
+    void HandleStrikeDamage(DamageInfo const& damageInfo, uint32& /*resistAmount*/, int32& /*absorbAmount*/) // EG
+    {
+        strikeDamage = damageInfo.GetDamage();
+    }
+
     void HandleAfterHit()
     {
         Unit* caster = GetCaster();
         if (Unit* unitTarget = GetHitUnit())
         {
-            int32 bp = GetHitDamage() * multiplier;
+            int32 bp = strikeDamage * multiplier; // EG
 
-            if (AuraEffect* aurEff = caster->GetAuraEffectOfRankedSpell(SPELL_DK_BLACK_ICE_R1, EFFECT_0))
-                AddPct(bp, aurEff->GetAmount());
+            AddPct(bp, caster->GetTotalAuraModifier(SPELL_AURA_MOD_DAMAGE_PERCENT_DONE, [](AuraEffect const* aurEff) // EG
+            {
+                return (aurEff->GetMiscValue() & SPELL_SCHOOL_MASK_SHADOW) && aurEff->GetSpellInfo()->SpellFamilyName == SPELLFAMILY_DEATHKNIGHT && aurEff->GetId() != SPELL_DK_ADVANTAGE_T10_4P_MELEE;
+            }));
+            AddPct(bp, unitTarget->GetMaxPositiveAuraModifier(SPELL_AURA_MOD_DAMAGE_PERCENT_TAKEN, [](AuraEffect const* aurEff) // EG
+            {
+                return (aurEff->GetMiscValue() & SPELL_SCHOOL_MASK_SHADOW) && aurEff->GetSpellInfo()->SpellFamilyName == SPELLFAMILY_DEATHKNIGHT;
+            }));
+            AuraEffect const* twoHandedSpecialization = caster->GetAuraEffectOfRankedSpell(SPELL_DK_TWO_HANDED_SPECIALIZATION_R1, EFFECT_0); // EG
+            if (twoHandedSpecialization && caster->CheckAttackFitToAuraRequirement(BASE_ATTACK, twoHandedSpecialization))
+                AddPct(bp, twoHandedSpecialization->GetAmount());
 
             CastSpellExtraArgs args(TRIGGERED_FULL_MASK);
             args.AddSpellBP0(bp);
@@ -1869,6 +1885,7 @@ private:
     void Register() override
     {
         OnEffectHitTarget += SpellEffectFn(spell_dk_scourge_strike::HandleDummy, EFFECT_2, SPELL_EFFECT_DUMMY);
+        OnCalculateResistAbsorb += SpellOnResistAbsorbCalculateFn(spell_dk_scourge_strike::HandleStrikeDamage); // EG
         AfterHit += SpellHitFn(spell_dk_scourge_strike::HandleAfterHit);
     }
 };
