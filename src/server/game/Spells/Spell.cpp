@@ -7853,19 +7853,17 @@ void Spell::DoEffectOnLaunchTarget(TargetInfo& targetInfo, float multiplier, Spe
 
     if (m_originalCaster && m_damage > 0)
     {
-        bool isAoeTarget = spellEffectInfo.IsTargetingArea() || spellEffectInfo.IsAreaAuraEffect() || spellEffectInfo.IsEffect(SPELL_EFFECT_PERSISTENT_AREA_AURA);
-        if (isAoeTarget)
-        {
+        if (spellEffectInfo.IsTargetingArea() || spellEffectInfo.IsAreaAuraEffect() || spellEffectInfo.IsEffect(SPELL_EFFECT_PERSISTENT_AREA_AURA)) // EG
             m_damage = unit->CalculateAOEAvoidance(m_damage, m_spellInfo->SchoolMask, m_originalCaster->GetGUID());
 
-            if (m_originalCaster->GetTypeId() == TYPEID_PLAYER)
+        if (!m_spellInfo->HasAttribute(SPELL_ATTR0_CU_NO_AOE_DAMAGE_CAP) && (m_originalCaster->GetTypeId() == TYPEID_PLAYER || (m_originalCaster->GetOwnerGUID().IsPlayer() && !m_originalCaster->IsVehicle()))) // EG
+        {
+            int64 targetCount = std::ranges::count_if(m_UniqueTargetInfo, [&spellEffectInfo](TargetInfo const& target)
             {
-                int64 targetCount = GetUnitTargetCountForEffect(spellEffectInfo.EffectIndex);
-
-                // cap damage of player AOE
-                if (targetCount > AOE_DAMAGE_TARGET_CAP)
-                    m_damage = m_damage * AOE_DAMAGE_TARGET_CAP / targetCount;
-            }
+                return (target.EffectMask & (1 << spellEffectInfo.EffectIndex)) && (target.MissCondition == SPELL_MISS_NONE || target.MissCondition == SPELL_MISS_BLOCK);
+            });
+            if (targetCount > AOE_DAMAGE_TARGET_CAP && !m_originalCaster->IsFriendlyTo(unit))
+                m_damage = m_damage * AOE_DAMAGE_TARGET_CAP / targetCount;
         }
     }
 
