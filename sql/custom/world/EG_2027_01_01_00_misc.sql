@@ -23,3 +23,16 @@ INSERT INTO `spell_proc` (`SpellId`, `SchoolMask`, `SpellFamilyName`, `SpellFami
 DELETE FROM `spell_script_names` WHERE `spell_id` = 33695 AND `ScriptName` = 'spell_pal_exorcism_and_holy_wrath_damage'; -- Libram of Wracking
 
 DELETE FROM `spell_bonus_data` WHERE `entry` = 33778; -- Lifebloom (Final Heal)
+
+DELETE FROM `spell_bonus_data` WHERE `entry` IN (2098, 22568); -- Eviscerate, Ferocious Bite
+
+DELETE FROM `spell_bonus_data` WHERE `entry` IN (779, 1495, 1776, 6343, 6572, 19306, 57755, 64382);
+INSERT INTO `spell_bonus_data` (`entry`, `direct_bonus`, `dot_bonus`, `ap_bonus`, `ap_dot_bonus`, `comments`) VALUES
+(779, 1, 0, 0.063, -1, 'Druid - Swipe (Bear)'),
+(1495, 1, 0, 0.2, 0, 'Hunter - Mongoose Bite'),
+(1776, 1, 0, 0.21, 0, 'Rogue - Gouge'),
+(6343, 0, -1, 0.12, -1, 'Warrior - Thunder Clap'),
+(6572, 1, -1, 0.31, -1, 'Warrior - Revenge'),
+(19306, 1, 0, 0.2, 0, 'Hunter - Counterattack'),
+(57755, 0, -1, 0.5, -1, 'Warrior - Heroic Throw'),
+(64382, 0, -1, 0.5, -1, 'Warrior - Shattering Throw');

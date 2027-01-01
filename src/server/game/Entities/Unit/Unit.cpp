@@ -6871,6 +6871,7 @@ uint32 Unit::SpellDamageBonusTaken(Unit* caster, SpellInfo const* spellProto, ui
         return pdamage;
 
     float TakenTotalMod = 1.0f;
+    int32 TakenFlatBenefit = 0; // EG
 
     // Mod damage from spell mechanic
     if (uint32 mechanicMask = spellProto->GetAllEffectsMechanicMask())
@@ -6917,6 +6918,15 @@ uint32 Unit::SpellDamageBonusTaken(Unit* caster, SpellInfo const* spellProto, ui
             return true;
         });
 
+        if (pdamage && damagetype == SPELL_DIRECT_DAMAGE && (spellProto->DmgClass == SPELL_DAMAGE_CLASS_MELEE || spellProto->DmgClass == SPELL_DAMAGE_CLASS_RANGED)) // EG
+        {
+            float coefficient = 0.0f;
+            for (SpellEffectInfo const& spellEffectInfo : spellProto->GetEffects())
+                if (spellEffectInfo.IsEffect(SPELL_EFFECT_SCHOOL_DAMAGE))
+                    coefficient = std::max(coefficient, spellEffectInfo.BonusCoefficient);
+            TakenFlatBenefit = int32(GetTotalAuraModifier(spellProto->DmgClass == SPELL_DAMAGE_CLASS_MELEE ? SPELL_AURA_MOD_MELEE_DAMAGE_TAKEN : SPELL_AURA_MOD_RANGED_DAMAGE_TAKEN) * coefficient);
+        }
+
         // From caster spells
         if (caster)
         {
@@ -6945,7 +6955,10 @@ uint32 Unit::SpellDamageBonusTaken(Unit* caster, SpellInfo const* spellProto, ui
         TakenTotalMod = 1.0f - damageReduction;
     }
 
-    float tmpDamage = pdamage * TakenTotalMod;
+    if (TakenFlatBenefit < 0 && pdamage <= uint32(-TakenFlatBenefit)) // EG
+        return 1;
+
+    float tmpDamage = (float(pdamage) + TakenFlatBenefit) * TakenTotalMod; // EG
     return uint32(std::max(tmpDamage, 0.0f));
 }
 
@@ -7993,7 +8006,12 @@ uint32 Unit::MeleeDamageBonusTaken(Unit* attacker, uint32 pdamage, WeaponAttackT
     // ..taken
     TakenFlatBenefit += GetTotalAuraModifierByMiscMask(SPELL_AURA_MOD_DAMAGE_TAKEN, takenSchoolMask); // EG
 
-    if (spellProto && !(takenSchoolMask & SPELL_SCHOOL_MASK_NORMAL)) // EG
+    if (attType != RANGED_ATTACK) // EG
+        TakenFlatBenefit += GetTotalAuraModifier(SPELL_AURA_MOD_MELEE_DAMAGE_TAKEN);
+    else
+        TakenFlatBenefit += GetTotalAuraModifier(SPELL_AURA_MOD_RANGED_DAMAGE_TAKEN);
+
+    if (spellProto) // EG
     {
         float coefficient = 0.0f;
         for (SpellEffectInfo const& spellEffectInfo : spellProto->GetEffects())
@@ -8013,13 +8031,8 @@ uint32 Unit::MeleeDamageBonusTaken(Unit* attacker, uint32 pdamage, WeaponAttackT
         TakenFlatBenefit = int32(TakenFlatBenefit * coefficient);
     }
 
-    if (attType != RANGED_ATTACK)
-        TakenFlatBenefit += GetTotalAuraModifier(SPELL_AURA_MOD_MELEE_DAMAGE_TAKEN);
-    else
-        TakenFlatBenefit += GetTotalAuraModifier(SPELL_AURA_MOD_RANGED_DAMAGE_TAKEN);
-
-    if ((TakenFlatBenefit < 0) && (pdamage < static_cast<uint32>(-TakenFlatBenefit)))
-        return 0;
+    if (TakenFlatBenefit < 0 && pdamage <= static_cast<uint32>(-TakenFlatBenefit)) // EG
+        return 1;
 
     // Taken total percent damage auras
     float TakenTotalMod = 1.0f;
