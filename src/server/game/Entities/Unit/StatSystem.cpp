@@ -1219,16 +1219,27 @@ void Creature::CalculateMinMaxDamage(WeaponAttackType attType, bool normalized, 
 ########                         ########
 #######################################*/
 
-#define ENTRY_IMP               416
-#define ENTRY_VOIDWALKER        1860
-#define ENTRY_SUCCUBUS          1863
-#define ENTRY_FELHUNTER         417
-#define ENTRY_FELGUARD          17252
-#define ENTRY_WATER_ELEMENTAL   510
-#define ENTRY_TREANT            1964
-#define ENTRY_FIRE_ELEMENTAL    15438
-#define ENTRY_GHOUL             26125
-#define ENTRY_BLOODWORM         28017
+enum PetStatSystemMisc // EG
+{
+    ENTRY_IMP = 416,
+    ENTRY_VOIDWALKER = 1860,
+    ENTRY_SUCCUBUS = 1863,
+    ENTRY_FELHUNTER = 417,
+    ENTRY_FELGUARD = 17252,
+    ENTRY_WATER_ELEMENTAL = 510,
+    ENTRY_TREANT = 1964,
+    ENTRY_FIRE_ELEMENTAL = 15438,
+    ENTRY_GHOUL = 26125,
+    ENTRY_BLOODWORM = 28017,
+
+    SPELL_DK_GLYPH_OF_THE_GHOUL = 58686,
+    SPELL_HUNTER_ANIMAL_HANDLER = 34453,
+    SPELL_HUNTER_HUNTER_VS_WILD = 56339,
+    SPELL_HUNTER_PET_COBRA_REFLEXES = 61682,
+    SPELL_HUNTER_PET_WILD_HUNT_R1 = 62758,
+    SPELL_HUNTER_PET_WILD_HUNT_R2 = 62762,
+    SPELL_SHAMAN_GLYPH_OF_FERAL_SPIRIT = 63271
+};
 
 bool Guardian::UpdateStats(Stats stat)
 {
@@ -1258,7 +1269,7 @@ bool Guardian::UpdateStats(Stats stat)
             AddPct(mod, spellInfo->GetEffect(EFFECT_1).CalcValue());                                            // Ravenous Dead edits the original scale
         }
         // Glyph of the Ghoul
-        aurEff = owner->GetAuraEffect(58686, 0);
+        aurEff = owner->GetAuraEffect(SPELL_DK_GLYPH_OF_THE_GHOUL, 0); // EG
         if (aurEff)
             mod += CalculatePct(1.0f, aurEff->GetAmount());                                                    // Glyph of the Ghoul adds a flat value to the scale mod
         ownersBonus = float(owner->GetStat(stat)) * mod;
@@ -1276,9 +1287,9 @@ bool Guardian::UpdateStats(Stats stat)
             mod = 0.45f;
             if (IsPet())
             {
-                PetSpellMap::const_iterator itr = (ToPet()->m_spells.find(62758)); // Wild Hunt rank 1
+                PetSpellMap::const_iterator itr = (ToPet()->m_spells.find(SPELL_HUNTER_PET_WILD_HUNT_R1)); // EG
                 if (itr == ToPet()->m_spells.end())
-                    itr = ToPet()->m_spells.find(62762);                            // Wild Hunt rank 2
+                    itr = ToPet()->m_spells.find(SPELL_HUNTER_PET_WILD_HUNT_R2); // EG
 
                 if (itr != ToPet()->m_spells.end())                                 // If pet has Wild Hunt
                 {
@@ -1456,9 +1467,9 @@ void Guardian::UpdateAttackPowerAndDamage(bool ranged)
             float mod = 1.0f;                                                 //Hunter contribution modifier
             if (IsPet())
             {
-                PetSpellMap::const_iterator itr = ToPet()->m_spells.find(62758);    //Wild Hunt rank 1
+                PetSpellMap::const_iterator itr = ToPet()->m_spells.find(SPELL_HUNTER_PET_WILD_HUNT_R1); // EG
                 if (itr == ToPet()->m_spells.end())
-                    itr = ToPet()->m_spells.find(62762);                            //Wild Hunt rank 2
+                    itr = ToPet()->m_spells.find(SPELL_HUNTER_PET_WILD_HUNT_R2); // EG
 
                 if (itr != ToPet()->m_spells.end())                                 // If pet has Wild Hunt
                 {
@@ -1468,9 +1479,9 @@ void Guardian::UpdateAttackPowerAndDamage(bool ranged)
             }
 
             bonusAP = owner->GetTotalAttackPowerValue(RANGED_ATTACK) * 0.22f * mod;
-            if (AuraEffect const* hunterVsWild = owner->GetAuraEffectOfRankedSpell(56339, EFFECT_0, owner->GetGUID())) // EG
+            if (AuraEffect const* hunterVsWild = owner->GetAuraEffectOfRankedSpell(SPELL_HUNTER_HUNTER_VS_WILD, EFFECT_0, owner->GetGUID())) // EG
                 bonusAP += CalculatePct(owner->GetStat(STAT_STAMINA), hunterVsWild->GetAmount());
-            if (AuraEffect const* animalHandler = owner->GetAuraEffectOfRankedSpell(34453, EFFECT_1, owner->GetGUID())) // EG
+            if (AuraEffect const* animalHandler = owner->GetAuraEffectOfRankedSpell(SPELL_HUNTER_ANIMAL_HANDLER, EFFECT_1, owner->GetGUID())) // EG
                 AddPct(ownerPct, animalHandler->GetAmount());
             SetBonusDamage(int32(owner->GetTotalAttackPowerValue(RANGED_ATTACK) * 0.1287f * mod));
         }
@@ -1482,7 +1493,7 @@ void Guardian::UpdateAttackPowerAndDamage(bool ranged)
         else if (IsSpiritWolf()) //wolf benefit from shaman's attack power
         {
             float dmg_multiplier = 0.31f;
-            if (m_owner->GetAuraEffect(63271, 0)) // Glyph of Feral Spirit
+            if (m_owner->GetAuraEffect(SPELL_SHAMAN_GLYPH_OF_FERAL_SPIRIT, 0)) // EG
                 dmg_multiplier = 0.61f;
             bonusAP = owner->GetTotalAttackPowerValue(BASE_ATTACK) * dmg_multiplier;
             SetBonusDamage(int32(owner->GetTotalAttackPowerValue(BASE_ATTACK) * dmg_multiplier));
@@ -1549,7 +1560,7 @@ void Guardian::UpdateDamagePhysical(WeaponAttackType attType)
     UnitMods unitMod = UNIT_MOD_DAMAGE_MAINHAND;
 
     float att_speed = float(GetAttackTime(BASE_ATTACK))/1000.0f;
-    if (AuraEffect const* cobraReflexes = GetAuraEffectOfRankedSpell(61682, EFFECT_0)) // EG
+    if (AuraEffect const* cobraReflexes = GetAuraEffectOfRankedSpell(SPELL_HUNTER_PET_COBRA_REFLEXES, EFFECT_0)) // EG
         att_speed /= 1.0f + CalculatePct(1.0f, cobraReflexes->GetAmount());
 
     float base_value  = GetFlatModifierValue(unitMod, BASE_VALUE) + GetTotalAttackPowerValue(attType) / 14.0f * att_speed + bonusDamage;
