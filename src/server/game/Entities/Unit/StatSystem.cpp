@@ -1467,6 +1467,8 @@ void Guardian::UpdateAttackPowerAndDamage(bool ranged)
             }
 
             bonusAP = owner->GetTotalAttackPowerValue(RANGED_ATTACK) * 0.22f * mod;
+            if (AuraEffect const* hunterVsWild = owner->GetAuraEffectOfRankedSpell(56339, EFFECT_0, owner->GetGUID())) // EG
+                bonusAP += CalculatePct(owner->GetStat(STAT_STAMINA), hunterVsWild->GetAmount());
             if (AuraEffect* aurEff = owner->GetAuraEffectOfRankedSpell(34453, EFFECT_1, owner->GetGUID())) // Animal Handler
             {
                 AddPct(bonusAP, aurEff->GetAmount());
