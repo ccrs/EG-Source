@@ -34,7 +34,7 @@ class EG_spell_pal_hammer_of_the_righteous : public SpellScript
         for (uint8 i = 0; i < MAX_ITEM_PROTO_DAMAGES; ++i)
             weaponDamage += (caster->GetWeaponDamageRange(BASE_ATTACK, MINDAMAGE, i) + caster->GetWeaponDamageRange(BASE_ATTACK, MAXDAMAGE, i)) / 2.0f;
 
-        SetEffectValue(GetEffectValue() + GetEffectInfo(EFFECT_2).CalcValue(caster) * int32(weaponDamage * IN_MILLISECONDS) / caster->GetAttackTime(BASE_ATTACK));
+        SetEffectValue(GetEffectValue() + GetEffectInfo(EFFECT_2).CalcValue(caster) * int32(weaponDamage * float(IN_MILLISECONDS)) / caster->GetAttackTime(BASE_ATTACK));
     }
 
     void Register() override
