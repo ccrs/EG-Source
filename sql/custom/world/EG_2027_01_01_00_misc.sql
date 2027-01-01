@@ -21,3 +21,5 @@ INSERT INTO `spell_proc` (`SpellId`, `SchoolMask`, `SpellFamilyName`, `SpellFami
 (67653, 0, 0, 0, 0, 0, 0, 1, 0, 9219, 0, 0, 0, 0, 50000, 0); -- The Black Heart
 
 DELETE FROM `spell_script_names` WHERE `spell_id` = 33695 AND `ScriptName` = 'spell_pal_exorcism_and_holy_wrath_damage'; -- Libram of Wracking
+
+DELETE FROM `spell_bonus_data` WHERE `entry` = 33778; -- Lifebloom (Final Heal)

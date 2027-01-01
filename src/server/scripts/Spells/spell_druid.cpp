@@ -843,9 +843,17 @@ class spell_dru_lifebloom : public AuraScript
 
     void OnRemoveEffect(Unit* target, AuraEffect const* aurEff, uint32 stack)
     {
-        int32 healAmount = aurEff->GetAmount();
+        int32 healAmount = GetEffectInfo(EFFECT_1).CalcValue() * int32(stack); // EG
         if (Unit* caster = GetCaster())
         {
+            int32 spellModFlat = 0; // EG
+            float spellModPct = 1.0f;
+            if (Player* modOwner = caster->GetSpellModOwner())
+                modOwner->GetSpellModValues(GetSpellInfo(), SPELLMOD_EFFECT2, nullptr, healAmount, &spellModFlat, &spellModPct);
+
+            healAmount = caster->SpellHealingBonusDone(target, GetSpellInfo(), healAmount, HEAL, GetEffectInfo(EFFECT_1), { }, stack);
+            healAmount += int32(spellModFlat * int32(stack) * caster->SpellHealingPctDone(target, GetSpellInfo()));
+
             // restore mana
             CastSpellExtraArgs args(aurEff);
             args.OriginalCaster = GetCasterGUID();

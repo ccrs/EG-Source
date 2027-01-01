@@ -5040,6 +5040,22 @@ void SpellMgr::LoadSpellInfoCorrections()
         spellInfo->_GetEffect(EFFECT_0).SpellClassMask = flag96(0x00000000, 0x00200002, 0x00000000);
     });
 
+    // Lifebloom
+    ApplySpellFix({
+        33763,
+        48450,
+        48451
+    }, [](SpellInfo* spellInfo)
+    {
+        spellInfo->_GetEffect(EFFECT_1).BonusCoefficient = 0.516233f;
+    });
+
+    // Lifebloom (Final Heal)
+    ApplySpellFix({ 33778 }, [](SpellInfo* spellInfo)
+    {
+        spellInfo->AttributesEx3 |= SPELL_ATTR3_NO_DONE_BONUS;
+    });
+
     for (uint32 i = 0; i < GetSpellInfoStoreSize(); ++i)
     {
         SpellInfo* spellInfo = mSpellInfoMap[i];
