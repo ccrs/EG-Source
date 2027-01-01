@@ -1870,11 +1870,18 @@ private:
             }));
             AddPct(bp, unitTarget->GetMaxPositiveAuraModifier(SPELL_AURA_MOD_DAMAGE_PERCENT_TAKEN, [](AuraEffect const* aurEff) // EG
             {
-                return (aurEff->GetMiscValue() & SPELL_SCHOOL_MASK_SHADOW) && aurEff->GetSpellInfo()->SpellFamilyName == SPELLFAMILY_DEATHKNIGHT;
+                if (!(aurEff->GetMiscValue() & SPELL_SCHOOL_MASK_SHADOW) || (aurEff->GetMiscValue() & SPELL_SCHOOL_MASK_NORMAL))
+                    return false;
+
+                uint32 const family = aurEff->GetSpellInfo()->SpellFamilyName;
+                return family == SPELLFAMILY_DEATHKNIGHT || family == SPELLFAMILY_WARLOCK || family == SPELLFAMILY_DRUID;
             }));
             AuraEffect const* twoHandedSpecialization = caster->GetAuraEffectOfRankedSpell(SPELL_DK_TWO_HANDED_SPECIALIZATION_R1, EFFECT_0); // EG
             if (twoHandedSpecialization && caster->CheckAttackFitToAuraRequirement(BASE_ATTACK, twoHandedSpecialization))
                 AddPct(bp, twoHandedSpecialization->GetAmount());
+
+            if (bp <= 0) // EG
+                return;
 
             CastSpellExtraArgs args(TRIGGERED_FULL_MASK);
             args.AddSpellBP0(bp);
