@@ -6443,8 +6443,7 @@ uint32 Unit::SpellDamageBonusDone(Unit* victim, SpellInfo const* spellProto, uin
             case 4554: // Increased Lightning Damage
             case 4555: // Improved Moonfire
             case 5142: // Increased Lightning Damage
-            case 5147: // Improved Consecration / Libram of Resurgence
-            case 5148: // Idol of the Shooting Star
+            case 5148: // Idol of the Shooting Star // EG
             case 6008: // Increased Lightning Damage
             case 8627: // Totem of Hex
                 return true;
@@ -6525,6 +6524,14 @@ uint32 Unit::SpellDamageBonusDone(Unit* victim, SpellInfo const* spellProto, uin
         if (spellProto->DmgClass == SPELL_DAMAGE_CLASS_NONE)
             return uint32(std::max(pdamage * DoneTotalMod, 0.0f));
     }
+
+    int32 const relicSpellPower = owner->GetTotalAuraModifier(SPELL_AURA_OVERRIDE_CLASS_SCRIPTS, [spellProto](AuraEffect const* aurEff) -> bool // EG
+    {
+        return aurEff->GetMiscValue() == 5147 && aurEff->IsAffectingSpell(spellProto);
+    });
+
+    if (relicSpellPower && coeff > 0.0f)
+        DoneTotal += int32(std::lround(relicSpellPower * coeff * CalculateSpellpowerCoefficientLevelPenalty(spellProto) * stack));
 
     // Default calculation
     if (DoneAdvertisedBenefit)

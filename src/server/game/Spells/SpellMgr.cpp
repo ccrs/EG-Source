@@ -5032,6 +5032,14 @@ void SpellMgr::LoadSpellInfoCorrections()
         spellInfo->ProcCharges = 0;
     });
 
+    // Exorcism and Holy Wrath Damage (Libram of Wracking)
+    ApplySpellFix({ 33695 }, [](SpellInfo* spellInfo)
+    {
+        spellInfo->_GetEffect(EFFECT_0).ApplyAuraName = SPELL_AURA_OVERRIDE_CLASS_SCRIPTS;
+        spellInfo->_GetEffect(EFFECT_0).MiscValue = 5147;
+        spellInfo->_GetEffect(EFFECT_0).SpellClassMask = flag96(0x00000000, 0x00200002, 0x00000000);
+    });
+
     for (uint32 i = 0; i < GetSpellInfoStoreSize(); ++i)
     {
         SpellInfo* spellInfo = mSpellInfoMap[i];

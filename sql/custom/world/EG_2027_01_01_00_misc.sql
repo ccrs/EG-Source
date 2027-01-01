@@ -19,3 +19,5 @@ INSERT INTO `spell_proc` (`SpellId`, `SchoolMask`, `SpellFamilyName`, `SpellFami
 (31801, 0, 0, 0, 0, 0, 0, 1, 2, 9219, 2, 0, 0, 0, 0, 0), -- Seal of Vengeance
 (53736, 0, 0, 0, 0, 0, 0, 1, 2, 9219, 2, 0, 0, 0, 0, 0), -- Seal of Corruption
 (67653, 0, 0, 0, 0, 0, 0, 1, 0, 9219, 0, 0, 0, 0, 50000, 0); -- The Black Heart
+
+DELETE FROM `spell_script_names` WHERE `spell_id` = 33695 AND `ScriptName` = 'spell_pal_exorcism_and_holy_wrath_damage'; -- Libram of Wracking
