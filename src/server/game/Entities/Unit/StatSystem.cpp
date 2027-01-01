@@ -1549,6 +1549,8 @@ void Guardian::UpdateDamagePhysical(WeaponAttackType attType)
     UnitMods unitMod = UNIT_MOD_DAMAGE_MAINHAND;
 
     float att_speed = float(GetAttackTime(BASE_ATTACK))/1000.0f;
+    if (AuraEffect const* cobraReflexes = GetAuraEffectOfRankedSpell(61682, EFFECT_0)) // EG
+        att_speed /= 1.0f + CalculatePct(1.0f, cobraReflexes->GetAmount());
 
     float base_value  = GetFlatModifierValue(unitMod, BASE_VALUE) + GetTotalAttackPowerValue(attType) / 14.0f * att_speed + bonusDamage;
     float base_pct    = GetPctModifierValue(unitMod, BASE_PCT);
@@ -1578,22 +1580,6 @@ void Guardian::UpdateDamagePhysical(WeaponAttackType attType)
                 // 75% of normal damage
                 mindamage = mindamage * 0.75f;
                 maxdamage = maxdamage * 0.75f;
-                break;
-        }
-    }
-
-    /// @todo: remove this
-    Unit::AuraEffectList const& mDummy = GetAuraEffectsByType(SPELL_AURA_MOD_ATTACKSPEED);
-    for (Unit::AuraEffectList::const_iterator itr = mDummy.begin(); itr != mDummy.end(); ++itr)
-    {
-        switch ((*itr)->GetSpellInfo()->Id)
-        {
-            case 61682:
-            case 61683:
-                AddPct(mindamage, -(*itr)->GetAmount());
-                AddPct(maxdamage, -(*itr)->GetAmount());
-                break;
-            default:
                 break;
         }
     }
