@@ -2903,6 +2903,11 @@ void Spell::EffectWeaponDmg()
     if (m_spellInfo->SpellFamilyName == SPELLFAMILY_DEATHKNIGHT && m_attackType == OFF_ATTACK) // EG
         fixed_bonus *= 2;
 
+    int32 spellModFlat = 0; // EG
+    float spellModPct = 1.0f;
+    if (Player* modOwner = unitCaster->GetSpellModOwner())
+        modOwner->GetSpellModValues(m_spellInfo, SPELLMOD_DAMAGE, nullptr, 0, &spellModFlat, &spellModPct);
+
     // if (addPctMods) { percent mods are added in Unit::CalculateDamage } else { percent mods are added in Unit::MeleeDamageBonusDone }
     // this distinction is neccessary to properly inform the client about his autoattack damage values from Script_UnitDamage
     bool const addPctMods = !m_spellInfo->HasAttribute(SPELL_ATTR6_LIMIT_PCT_DAMAGE_MODS) && (m_spellSchoolMask & SPELL_SCHOOL_MASK_NORMAL);
@@ -2922,6 +2927,8 @@ void Spell::EffectWeaponDmg()
             fixed_bonus = int32(fixed_bonus * weapon_total_pct);
         if (spell_bonus)
             spell_bonus = int32(spell_bonus * weapon_total_pct);
+        if (spellModFlat) // EG
+            spellModFlat = int32(spellModFlat * weapon_total_pct);
     }
 
     int32 weaponDamage = unitCaster->CalculateDamage(m_attackType, normalized, addPctMods);
@@ -2957,8 +2964,8 @@ void Spell::EffectWeaponDmg()
     weaponDamage = int32(weaponDamage * totalDamagePercentMod);
 
     // apply spellmod to Done damage
-    if (Player* modOwner = unitCaster->GetSpellModOwner())
-        modOwner->ApplySpellMod(m_spellInfo->Id, SPELLMOD_DAMAGE, weaponDamage);
+    if (spellModFlat || spellModPct != 1.0f) // EG
+        weaponDamage = int32(float(weaponDamage + spellModFlat) * spellModPct);
 
     // prevent negative damage
     weaponDamage = std::max(weaponDamage, 0);
