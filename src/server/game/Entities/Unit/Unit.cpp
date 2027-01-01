@@ -6432,7 +6432,7 @@ uint32 Unit::SpellDamageBonusDone(Unit* victim, SpellInfo const* spellProto, uin
 
     // done scripted mod (take it from owner)
     Unit const* owner = GetOwner() ? GetOwner() : this;
-    DoneTotal += owner->GetTotalAuraModifier(SPELL_AURA_OVERRIDE_CLASS_SCRIPTS, [spellProto](AuraEffect const* aurEff) -> bool
+    int32 const relicSpellPower = owner->GetTotalAuraModifier(SPELL_AURA_OVERRIDE_CLASS_SCRIPTS, [spellProto](AuraEffect const* aurEff) -> bool // EG
     {
         if (!aurEff->IsAffectingSpell(spellProto))
             return false;
@@ -6443,7 +6443,8 @@ uint32 Unit::SpellDamageBonusDone(Unit* victim, SpellInfo const* spellProto, uin
             case 4554: // Increased Lightning Damage
             case 4555: // Improved Moonfire
             case 5142: // Increased Lightning Damage
-            case 5148: // Idol of the Shooting Star // EG
+            case 5147: // Improved Consecration / Libram of Resurgence
+            case 5148: // Idol of the Shooting Star
             case 6008: // Increased Lightning Damage
             case 8627: // Totem of Hex
                 return true;
@@ -6525,12 +6526,7 @@ uint32 Unit::SpellDamageBonusDone(Unit* victim, SpellInfo const* spellProto, uin
             return uint32(std::max(pdamage * DoneTotalMod, 0.0f));
     }
 
-    int32 const relicSpellPower = owner->GetTotalAuraModifier(SPELL_AURA_OVERRIDE_CLASS_SCRIPTS, [spellProto](AuraEffect const* aurEff) -> bool // EG
-    {
-        return aurEff->GetMiscValue() == 5147 && aurEff->IsAffectingSpell(spellProto);
-    });
-
-    if (relicSpellPower && coeff > 0.0f)
+    if (relicSpellPower && coeff > 0.0f) // EG
         DoneTotal += int32(std::lround(relicSpellPower * coeff * CalculateSpellpowerCoefficientLevelPenalty(spellProto) * stack));
 
     // Default calculation
@@ -7317,6 +7313,7 @@ uint32 Unit::SpellHealingBonusDone(Unit* victim, SpellInfo const* spellProto, ui
 
     float ApCoeffMod = 1.0f;
     int32 DoneTotal = 0;
+    int32 relicSpellPower = 0; // EG
     float DoneTotalMod = donePctTotal ? *donePctTotal : SpellHealingPctDone(victim, spellProto);
 
     // done scripted mod (take it from owner)
@@ -7332,7 +7329,7 @@ uint32 Unit::SpellHealingBonusDone(Unit* victim, SpellInfo const* spellProto, ui
             case 4415: // Increased Rejuvenation Healing
             case 4953:
             case 3736: // Hateful Totem of the Third Wind / Increased Lesser Healing Wave / LK Arena (4/5/6) Totem of the Third Wind / Savage Totem of the Third Wind
-                DoneTotal += aurEff->GetAmount();
+                relicSpellPower += aurEff->GetAmount(); // EG
                 break;
             default:
                 break;
@@ -7405,6 +7402,9 @@ uint32 Unit::SpellHealingBonusDone(Unit* victim, SpellInfo const* spellProto, ui
         if (spellProto->DmgClass == SPELL_DAMAGE_CLASS_NONE)
             return uint32(std::max(healamount * DoneTotalMod, 0.0f));
     }
+
+    if (relicSpellPower && coeff > 0.0f) // EG
+        DoneTotal += int32(std::lround(relicSpellPower * coeff * CalculateSpellpowerCoefficientLevelPenalty(spellProto) * stack));
 
     // Default calculation
     if (DoneAdvertisedBenefit)
