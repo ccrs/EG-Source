@@ -6918,6 +6918,9 @@ uint32 Unit::SpellDamageBonusTaken(Unit* caster, SpellInfo const* spellProto, ui
             return true;
         });
 
+        if (spellProto->DmgClass == SPELL_DAMAGE_CLASS_MELEE) // EG
+            TakenTotalMod *= GetTotalAuraMultiplier(SPELL_AURA_MOD_MELEE_DAMAGE_TAKEN_PCT);
+
         if (pdamage && damagetype == SPELL_DIRECT_DAMAGE && (spellProto->DmgClass == SPELL_DAMAGE_CLASS_MELEE || spellProto->DmgClass == SPELL_DAMAGE_CLASS_RANGED)) // EG
         {
             float coefficient = 0.0f;
