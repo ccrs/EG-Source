@@ -1385,9 +1385,9 @@ void Guardian::UpdateArmor()
     if (IsPet())
         bonus_armor = float(CalculatePct(m_owner->GetArmor(), IsHunterPet() ? 45 : 35)); // EG
 
-    value  = GetFlatModifierValue(unitMod, BASE_VALUE);
+    value  = GetFlatModifierValue(unitMod, BASE_VALUE) - GetCreateStat(STAT_AGILITY); // EG
     value *= GetPctModifierValue(unitMod, BASE_PCT);
-    value += GetStat(STAT_AGILITY) * 2.0f;
+    value += GetStat(STAT_AGILITY); // EG
     value += GetFlatModifierValue(unitMod, TOTAL_VALUE) + bonus_armor;
     value *= GetPctModifierValue(unitMod, TOTAL_PCT);
 
