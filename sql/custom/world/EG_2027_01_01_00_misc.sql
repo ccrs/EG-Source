@@ -36,3 +36,7 @@ INSERT INTO `spell_bonus_data` (`entry`, `direct_bonus`, `dot_bonus`, `ap_bonus`
 (19306, 1, 0, 0.2, 0, 'Hunter - Counterattack'),
 (57755, 0, -1, 0.5, -1, 'Warrior - Heroic Throw'),
 (64382, 0, -1, 0.5, -1, 'Warrior - Shattering Throw');
+
+DELETE FROM `spell_proc` WHERE `SpellId` = 53386;
+INSERT INTO `spell_proc` (`SpellId`, `SchoolMask`, `SpellFamilyName`, `SpellFamilyMask0`, `SpellFamilyMask1`, `SpellFamilyMask2`, `ProcFlags`, `SpellTypeMask`, `SpellPhaseMask`, `HitMask`, `AttributesMask`, `DisableEffectsMask`, `ProcsPerMinute`, `Chance`, `Cooldown`, `Charges`) VALUES
+(53386, 48, 15, 270338, 6, 128, 0, 5, 2, 0, 2, 0, 0, 0, 0, 0); -- Cinderglacier
