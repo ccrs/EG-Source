@@ -1381,9 +1381,9 @@ void Guardian::UpdateArmor()
     float bonus_armor = 0.0f;
     UnitMods unitMod = UNIT_MOD_ARMOR;
 
-    // hunter and warlock pets gain 35% of owner's armor value
+    // hunter pets gain 45% and warlock pets 35% of owner's armor value
     if (IsPet())
-        bonus_armor = float(CalculatePct(m_owner->GetArmor(), 35));
+        bonus_armor = float(CalculatePct(m_owner->GetArmor(), IsHunterPet() ? 45 : 35)); // EG
 
     value  = GetFlatModifierValue(unitMod, BASE_VALUE);
     value *= GetPctModifierValue(unitMod, BASE_PCT);
