@@ -1440,6 +1440,7 @@ void Guardian::UpdateAttackPowerAndDamage(bool ranged)
 
     float val = 0.0f;
     float bonusAP = 0.0f;
+    float ownerPct = 1.0f; // EG
     AttackPowerModIndex unitMod = AttackPowerModIndex::Melee;
 
     if (GetEntry() == ENTRY_IMP)                                   // imp's attack power
@@ -1469,11 +1470,8 @@ void Guardian::UpdateAttackPowerAndDamage(bool ranged)
             bonusAP = owner->GetTotalAttackPowerValue(RANGED_ATTACK) * 0.22f * mod;
             if (AuraEffect const* hunterVsWild = owner->GetAuraEffectOfRankedSpell(56339, EFFECT_0, owner->GetGUID())) // EG
                 bonusAP += CalculatePct(owner->GetStat(STAT_STAMINA), hunterVsWild->GetAmount());
-            if (AuraEffect* aurEff = owner->GetAuraEffectOfRankedSpell(34453, EFFECT_1, owner->GetGUID())) // Animal Handler
-            {
-                AddPct(bonusAP, aurEff->GetAmount());
-                AddPct(val, aurEff->GetAmount());
-            }
+            if (AuraEffect const* animalHandler = owner->GetAuraEffectOfRankedSpell(34453, EFFECT_1, owner->GetGUID())) // EG
+                AddPct(ownerPct, animalHandler->GetAmount());
             SetBonusDamage(int32(owner->GetTotalAttackPowerValue(RANGED_ATTACK) * 0.1287f * mod));
         }
         else if (IsPetGhoul() || IsRisenAlly()) //ghouls benefit from deathknight's attack power (may be summon pet or not)
@@ -1513,7 +1511,7 @@ void Guardian::UpdateAttackPowerAndDamage(bool ranged)
     float base_attPower      = val + bonusAP;
     float attPowerModPos     = GetAttackPowerModifierValue(unitMod, AttackPowerModType::FlatPositive);
     float attPowerModNeg     = GetAttackPowerModifierValue(unitMod, AttackPowerModType::FlatNegative);
-    float attPowerMultiplier = GetAttackPowerModifierValue(unitMod, AttackPowerModType::Pct) - 1.0f;
+    float attPowerMultiplier = GetAttackPowerModifierValue(unitMod, AttackPowerModType::Pct) * ownerPct - 1.0f; // EG
 
     SetAttackPower(int32(base_attPower));
     SetAttackPowerModPos(int32(attPowerModPos));
