@@ -10051,7 +10051,8 @@ uint32 createProcHitMask(SpellNonMeleeDamage* damageInfo, SpellMissInfo missCond
 {
     uint32 hitMask = PROC_HIT_NONE;
     // Check victim state
-    if (missCondition != SPELL_MISS_NONE && !(missCondition == SPELL_MISS_BLOCK && damageInfo->blocked)) // EG
+    bool const partlyBlocked = missCondition == SPELL_MISS_BLOCK && !sSpellMgr->AssertSpellInfo(damageInfo->SpellID)->HasAttribute(SPELL_ATTR3_COMPLETELY_BLOCKED); // EG
+    if (missCondition != SPELL_MISS_NONE && !partlyBlocked) // EG
     {
         switch (missCondition)
         {
@@ -10094,7 +10095,7 @@ uint32 createProcHitMask(SpellNonMeleeDamage* damageInfo, SpellMissInfo missCond
     else
     {
         // On block
-        if (damageInfo->blocked)
+        if (damageInfo->blocked || partlyBlocked) // EG
         {
             hitMask |= PROC_HIT_BLOCK;
             if (damageInfo->fullBlock)

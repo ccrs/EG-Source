@@ -9,3 +9,13 @@ INSERT INTO `spell_custom_attr` (`entry`, `attributes`) VALUES
 (54193, 1073741824), -- Earth's Fury (Dajik the Wasp Hunter)
 (54537, 1073741824), -- Detonation (Improved Land Mine)
 (56350, 1073741824); -- Saronite Bomb
+
+DELETE FROM `spell_proc` WHERE `SpellId` IN (-31244, -20177, 20375, 21084, 31801, 53736, 67653);
+INSERT INTO `spell_proc` (`SpellId`, `SchoolMask`, `SpellFamilyName`, `SpellFamilyMask0`, `SpellFamilyMask1`, `SpellFamilyMask2`, `ProcFlags`, `SpellTypeMask`, `SpellPhaseMask`, `HitMask`, `AttributesMask`, `DisableEffectsMask`, `ProcsPerMinute`, `Chance`, `Cooldown`, `Charges`) VALUES
+(-31244, 0, 8, 3801088, 9, 0, 0, 5, 2, 2748, 0, 0, 0, 0, 0, 0), -- Quick Recovery
+(-20177, 0, 0, 0, 0, 0, 0, 1, 0, 8195, 0, 0, 0, 0, 0, 0), -- Reckoning
+(20375, 1, 0, 0, 0, 0, 0, 1, 2, 9219, 0, 0, 0, 0, 0, 0), -- Seal of Command
+(21084, 0, 0, 0, 0, 0, 0, 1, 2, 9219, 2, 0, 0, 0, 0, 0), -- Seal of Righteousness
+(31801, 0, 0, 0, 0, 0, 0, 1, 2, 9219, 2, 0, 0, 0, 0, 0), -- Seal of Vengeance
+(53736, 0, 0, 0, 0, 0, 0, 1, 2, 9219, 2, 0, 0, 0, 0, 0), -- Seal of Corruption
+(67653, 0, 0, 0, 0, 0, 0, 1, 0, 9219, 0, 0, 0, 0, 50000, 0); -- The Black Heart
