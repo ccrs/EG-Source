@@ -843,3 +843,25 @@ INSERT INTO `pet_levelstats` (`creature_entry`, `level`, `hp`, `mana`, `armor`, 
 (19668, 68, 8500, 0, 0, 140, 10, 0, 0, 0, 0, 0),
 (19668, 69, 9000, 0, 0, 140, 10, 0, 0, 0, 0, 0),
 (19668, 70, 9630, 0, 0, 140, 10, 0, 0, 0, 0, 0);
+
+UPDATE `creature_template` SET `skinloot` = 27641 WHERE `entry` = 27970;
+UPDATE `creature_template` SET `skinloot` = 60083 WHERE `entry` = 37296;
+UPDATE `creature_template` SET `skinloot` = 60084 WHERE `entry` IN (37282, 37289);
+UPDATE `creature_template` SET `skinloot` = 60086 WHERE `entry` = 37294;
+UPDATE `creature_template` SET `skinloot` = 60098 WHERE `entry` IN (22727, 37237);
+UPDATE `creature_template` SET `skinloot` = 70062 WHERE `entry` = 18059;
+UPDATE `creature_template` SET `skinloot` = 70063 WHERE `entry` IN (20168, 20531, 20532, 20533, 20534, 20688);
+UPDATE `creature_template` SET `skinloot` = 70065 WHERE `entry` IN (17952, 20173, 20185, 20528, 21140, 22163, 22171, 22173);
+UPDATE `creature_template` SET `skinloot` = 70066 WHERE `entry` IN (20737, 20738, 20745);
+UPDATE `creature_template` SET `skinloot` = 70162 WHERE `entry` IN (20651, 21606, 21614);
+UPDATE `creature_template` SET `skinloot` = 70202 WHERE `entry` = 31341;
+UPDATE `creature_template` SET `skinloot` = 70205 WHERE `entry` IN (31187, 31188, 31442, 31443, 31449, 31450);
+UPDATE `creature_template` SET `skinloot` = 70207 WHERE `entry` = 34140;
+UPDATE `creature_template` SET `skinloot` = 70210 WHERE `entry` IN (30540, 30901, 30902, 30904, 30998, 30999, 31000, 31001, 31202, 31203, 31206, 31215, 31486, 31490, 31493, 31501, 31502, 31503, 31504, 31506, 31520, 31534, 31535, 31669, 32192, 32313, 33733, 37626, 40420);
+UPDATE `creature_template` SET `skinloot` = 70211 WHERE `entry` IN (30516, 30936);
+UPDATE `creature_template` SET `skinloot` = 70212 WHERE `entry` IN (30457, 30459, 30473, 30517, 30762, 30907, 30909, 30914, 30935, 30941, 30942, 31337, 31340, 31343, 31678);
+UPDATE `creature_template` SET `skinloot` = 70213 WHERE `entry` IN (31349, 31509);
+UPDATE `creature_template` SET `skinloot` = 80001 WHERE `entry` IN (20164, 20169, 20187, 20188, 20190, 21914);
+UPDATE `creature_template` SET `skinloot` = 80002 WHERE `entry` = 21582;
+UPDATE `creature_template` SET `skinloot` = 80007 WHERE `entry` IN (30524, 30526, 31463, 31470);
+UPDATE `creature_template` SET `skinloot` = 80103 WHERE `entry` = 30930;
