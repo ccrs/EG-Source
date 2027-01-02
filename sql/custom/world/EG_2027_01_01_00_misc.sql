@@ -2047,3 +2047,9 @@ DELETE FROM `spell_script_names` WHERE `spell_id` IN (71446, 71478, 71479, 71480
 DELETE FROM `spell_script_names` WHERE `spell_id` = 53386 AND `ScriptName` = 'EG_spell_dk_cinderglacier';
 INSERT INTO `spell_script_names` (`spell_id`, `ScriptName`) VALUES
 (53386, 'EG_spell_dk_cinderglacier'); -- Cinderglacier
+
+UPDATE `creature_template` SET `exp` = 2 WHERE `entry` = 27893; -- Rune Weapon
+
+DELETE FROM `spell_script_names` WHERE `spell_id` = 51906 AND `ScriptName` = 'spell_dk_rune_weapon_scaling_02';
+INSERT INTO `spell_script_names` (`spell_id`, `ScriptName`) VALUES
+(51906, 'spell_dk_rune_weapon_scaling_02'); -- Death Knight Rune Weapon Scaling 02

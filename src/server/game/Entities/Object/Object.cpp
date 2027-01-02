@@ -2242,7 +2242,7 @@ Player* WorldObject::GetSpellModOwner() const
     if (GetTypeId() == TYPEID_UNIT)
     {
         Creature const* creature = ToCreature();
-        if (creature->IsPet() || creature->IsTotem())
+        if (creature->IsPet() || creature->IsTotem() || (creature->IsMinion() && creature->ToMinion()->IsRuneWeapon())) // EG
         {
             if (Unit* owner = creature->GetOwner())
                 return owner->ToPlayer();

@@ -1710,45 +1710,18 @@ public:
 
         bool Load() override
         {
-            if (!GetCaster() || !GetCaster()->GetOwner() || GetCaster()->GetOwner()->GetTypeId() != TYPEID_PLAYER)
-                return false;
-            return true;
+            return GetCaster() && GetCaster()->IsMinion() && GetCaster()->ToMinion()->IsRuneWeapon() && GetCaster()->ToMinion()->GetOwner()->GetTypeId() == TYPEID_PLAYER; // EG
         }
 
-        void CalculateDamageDoneAmount(AuraEffect const* /* aurEff */, int32& amount, bool& /*canBeRecalculated*/)
+        void CalculateAmountMeleeHaste(AuraEffect const* /* aurEff */, int32& amount, bool& canBeRecalculated) // EG
         {
-            if (Unit* pet = GetUnitOwner())
-            {
-                Unit* owner = pet->GetOwner();
-                if (!owner)
-                    return;
-
-                if (pet->IsGuardian())
-                    ((Guardian*)pet)->SetBonusDamage(owner->GetTotalAttackPowerValue(BASE_ATTACK));
-
-                for (uint8 i = 0; i < MAX_ITEM_PROTO_DAMAGES; ++i)
-                    amount += owner->CalculateDamage(BASE_ATTACK, true, true, i);
-            }
-        }
-
-        void CalculateAmountMeleeHaste(AuraEffect const* /* aurEff */, int32& amount, bool& /*canBeRecalculated*/)
-        {
-            if (!GetCaster() || !GetCaster()->GetOwner())
-                return;
-            if (Player* owner = GetCaster()->GetOwner()->ToPlayer())
-            {
-                // For others recalculate it from:
-                float HasteMelee = 0.0f;
-                // Increase hit from SPELL_AURA_MOD_HIT_CHANCE
-                HasteMelee += (1-owner->m_modAttackSpeedPct[BASE_ATTACK])*100;
-
-                amount += int32(HasteMelee);
-            }
+            canBeRecalculated = false;
+            float const attackSpeed = GetCaster()->ToMinion()->GetOwner()->m_modAttackSpeedPct[BASE_ATTACK];
+            amount = int32(std::lround(100.0f * (attackSpeed < 1.0f ? 1.0f / attackSpeed - 1.0f : 1.0f - attackSpeed)));
         }
 
         void Register() override
         {
-            DoEffectCalcAmount += AuraEffectCalcAmountFn(spell_dk_rune_weapon_scaling_02_AuraScript::CalculateDamageDoneAmount, EFFECT_0, SPELL_AURA_MOD_DAMAGE_DONE);
             DoEffectCalcAmount += AuraEffectCalcAmountFn(spell_dk_rune_weapon_scaling_02_AuraScript::CalculateAmountMeleeHaste, EFFECT_1, SPELL_AURA_MELEE_SLOW);
         }
     };
@@ -1764,4 +1737,5 @@ void AddSC_pet_spell_scripts()
     new spell_gen_pet_calculate();
     new spell_warl_pet_passive(); // EG
     new spell_dk_avoidance_passive();
+    new spell_dk_rune_weapon_scaling_02(); // EG
 }

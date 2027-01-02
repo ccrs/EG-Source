@@ -1559,6 +1559,11 @@ void Guardian::UpdateAttackPowerAndDamage(bool ranged)
             val = sObjectMgr->GetCreatureBaseStats(GetLevel(), GetCreatureTemplate()->unit_class)->AttackPower + 2.0f * (GetStat(STAT_STRENGTH) - GetCreateStat(STAT_STRENGTH));
             bonusAP = std::max({ fire, shadow, 0 }) * 0.57f;
         }
+        else if (IsRuneWeapon()) // EG
+        {
+            val = GetLevel() * 5.0f;
+            bonusAP = owner->GetTotalAttackPowerValue(BASE_ATTACK);
+        }
     }
 
     float base_attPower      = val + bonusAP;
@@ -1612,6 +1617,13 @@ void Guardian::UpdateDamagePhysical(WeaponAttackType attType)
 
     float weapon_mindamage = GetWeaponDamageRange(BASE_ATTACK, MINDAMAGE);
     float weapon_maxdamage = GetWeaponDamageRange(BASE_ATTACK, MAXDAMAGE);
+
+    if (IsRuneWeapon() && m_owner->GetTypeId() == TYPEID_PLAYER) // EG
+    {
+        weapon_mindamage *= att_speed;
+        weapon_maxdamage *= att_speed;
+        base_value += (m_owner->GetFloatValue(UNIT_FIELD_MINDAMAGE) + m_owner->GetFloatValue(UNIT_FIELD_MAXDAMAGE) - weapon_mindamage - weapon_maxdamage) / 2.0f;
+    }
 
     float mindamage = ((base_value + weapon_mindamage) * base_pct + total_value) * total_pct;
     float maxdamage = ((base_value + weapon_maxdamage) * base_pct + total_value) * total_pct;

@@ -5056,6 +5056,12 @@ void SpellMgr::LoadSpellInfoCorrections()
         spellInfo->AttributesEx3 |= SPELL_ATTR3_NO_DONE_BONUS;
     });
 
+    // Rune Strike (Dancing Rune Weapon)
+    ApplySpellFix({ 62036 }, [](SpellInfo* spellInfo)
+    {
+        spellInfo->_GetEffect(EFFECT_0).Effect = SPELL_EFFECT_NORMALIZED_WEAPON_DMG;
+    });
+
     for (uint32 i = 0; i < GetSpellInfoStoreSize(); ++i)
     {
         SpellInfo* spellInfo = mSpellInfoMap[i];

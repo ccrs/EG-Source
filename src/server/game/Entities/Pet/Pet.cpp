@@ -1106,6 +1106,9 @@ bool Guardian::InitStatsForLevel(uint8 petlevel)
 
                     SetBaseWeaponDamage(BASE_ATTACK, MINDAMAGE, weaponBaseMinDamage);
                     SetBaseWeaponDamage(BASE_ATTACK, MAXDAMAGE, weaponBaseMaxDamage);
+
+                    if (IsRuneWeapon()) // EG
+                        SetAttackTime(BASE_ATTACK, cinfo->BaseAttackTime);
                     break;
                 }
             }
