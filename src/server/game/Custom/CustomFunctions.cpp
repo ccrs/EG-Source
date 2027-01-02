@@ -4,6 +4,8 @@
 #include "InstanceScript.h"
 #include "BattlefieldMgr.h"
 #include "CellImpl.h"
+#include "Channel.h"
+#include "ChannelMgr.h"
 #include "CharacterCache.h"
 #include "CombatLogPackets.h"
 #include "CombatPackets.h"
@@ -201,6 +203,20 @@ bool Aura::UpdateGenerators()
     });
 
     return !_generatorGuids.empty();
+}
+
+void ChannelMgr::JoinSystemChannel(Player* player, uint32 channelId, AreaTableEntry const* zoneEntry)
+{
+    std::lock_guard<std::mutex> lock(_channelsLock);
+    GetSystemChannel(channelId, zoneEntry)->JoinChannel(player);
+}
+
+void ChannelMgr::LeaveSystemChannel(Player* player, Channel* channel, bool send /*= true*/, bool suspend /*= false*/)
+{
+    std::lock_guard<std::mutex> lock(_channelsLock);
+    channel->LeaveChannel(player, send, suspend);
+    player->LeftChannel(channel);
+    LeftChannel(channel->GetChannelId(), channel->GetZoneEntry());
 }
 
 float Creature::GetMinSwimDepth(bool swimming) const

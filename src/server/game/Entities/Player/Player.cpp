@@ -4635,12 +4635,12 @@ void Player::CleanupChannels()
     {
         Channel* ch = *m_channels.begin();
         m_channels.erase(m_channels.begin());               // remove from player's channel list
-        ch->LeaveChannel(this, false);                     // not send to client, not remove from player's channel list
 
-        // delete channel if empty
-        if (ChannelMgr* cMgr = ChannelMgr::ForTeam(GetTeam()))
-            if (ch->IsConstant())
-                cMgr->LeftChannel(ch->GetChannelId(), ch->GetZoneEntry());
+        ChannelMgr* cMgr = ChannelMgr::ForTeam(GetTeam()); // EG
+        if (cMgr && ch->IsConstant())
+            cMgr->LeaveSystemChannel(this, ch, false);
+        else
+            ch->LeaveChannel(this, false);                 // not send to client, not remove from player's channel list
     }
     TC_LOG_DEBUG("chat.system", "Player::CleanupChannels: Channels of player '{}' ({}) cleaned up.", GetName(), GetGUID().ToString());
 }
@@ -4675,7 +4675,7 @@ void Player::UpdateLocalChannels(uint32 newZone)
         }
 
         Channel* removeChannel = nullptr;
-        Channel* joinChannel = nullptr;
+        bool joinChannel = false; // EG
         bool sendRemove = true;
 
         if (CanJoinConstantChannelInZone(channelEntry, current_zone))
@@ -4685,34 +4685,24 @@ void Player::UpdateLocalChannels(uint32 newZone)
                 if (channelEntry->Flags & CHANNEL_DBC_FLAG_CITY_ONLY && usedChannel)
                     continue;                            // Already on the channel, as city channel names are not changing
 
-                joinChannel = cMgr->GetSystemChannel(channelEntry->ID, current_zone);
-                if (usedChannel)
+                joinChannel = !usedChannel || usedChannel->GetZoneEntry() != current_zone; // EG
+                if (usedChannel && joinChannel)
                 {
-                    if (joinChannel != usedChannel)
-                    {
-                        removeChannel = usedChannel;
-                        sendRemove = false;              // Do not send leave channel, it already replaced at client
-                    }
-                    else
-                        joinChannel = nullptr;
+                    removeChannel = usedChannel;
+                    sendRemove = false;                  // Do not send leave channel, it already replaced at client
                 }
             }
             else
-                joinChannel = cMgr->GetSystemChannel(channelEntry->ID);
+                joinChannel = !usedChannel; // EG
         }
         else
             removeChannel = usedChannel;
 
         if (joinChannel)
-            joinChannel->JoinChannel(this);          // Changed Channel: ... or Joined Channel: ...
+            cMgr->JoinSystemChannel(this, channelEntry->ID, current_zone); // EG
 
         if (removeChannel)
-        {
-            removeChannel->LeaveChannel(this, sendRemove, true);                                // Leave old channel
-
-            LeftChannel(removeChannel);                                                         // Remove from player's channel list
-            cMgr->LeftChannel(removeChannel->GetChannelId(), removeChannel->GetZoneEntry());    // Delete if empty
-        }
+            cMgr->LeaveSystemChannel(this, removeChannel, sendRemove, true); // EG
     }
 }
 

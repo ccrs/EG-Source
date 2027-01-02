@@ -19,6 +19,7 @@
 
 #include "Define.h"
 #include "Hash.h"
+#include <mutex>
 #include <string>
 #include <unordered_map>
 
@@ -47,10 +48,13 @@ class TC_GAME_API ChannelMgr
         Channel* GetCustomChannel(std::string const& name) const;
         Channel* GetChannel(uint32 channelId, std::string const& name, Player* player, bool pkt = true, AreaTableEntry const* zoneEntry = nullptr) const;
         void LeftChannel(uint32 channelId, AreaTableEntry const* zoneEntry);
+        void JoinSystemChannel(Player* player, uint32 channelId, AreaTableEntry const* zoneEntry); // EG
+        void LeaveSystemChannel(Player* player, Channel* channel, bool send = true, bool suspend = false); // EG
 
     private:
         CustomChannelContainer _customChannels;
         BuiltinChannelContainer _channels;
+        std::mutex _channelsLock; // EG
         uint32 const _team;
 
         static void SendNotOnChannelNotify(Player const* player, std::string const& name);
