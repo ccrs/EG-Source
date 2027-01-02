@@ -1667,3 +1667,7 @@ INSERT INTO `creature_classlevelstats` (`level`, `class`, `basehp0`, `basehp1`, 
 (81, 4, 5492, 9474, 13033, 0, 10832, 708, 112, 47.9043, 132.978, 168.974),
 (82, 4, 5647, 9741, 13481, 0, 11142, 782, 121, 48.5709, 134.77, 173.024),
 (83, 4, 5808, 10019, 13945, 0, 11530, 805, 135, 49.2375, 136.562, 177.074);
+
+UPDATE `creature_template` SET `unit_class` = 2 WHERE `entry` IN (15438, 24103, 25820, 27936, 28017, 30036, 30197, 30198, 30199, 30200, 31048, 36021, 36024);
+UPDATE `creature_template` SET `unit_class` = 4 WHERE `entry` IN (24207, 30230);
+UPDATE `creature_template` SET `unit_class` = 8 WHERE `entry` IN (15720, 24096, 24099, 31216);
