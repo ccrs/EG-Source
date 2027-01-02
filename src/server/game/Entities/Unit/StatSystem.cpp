@@ -1381,8 +1381,8 @@ void Guardian::UpdateArmor()
     float bonus_armor = 0.0f;
     UnitMods unitMod = UNIT_MOD_ARMOR;
 
-    // hunter pets gain 45% and warlock pets 35% of owner's armor value
-    if (IsPet())
+    // hunter pets gain 45% and other pets 35% of owner's armor value, ghouls none
+    if (IsPet() && !IsPetGhoul()) // EG
         bonus_armor = float(CalculatePct(m_owner->GetArmor(), IsHunterPet() ? 45 : 35)); // EG
 
     value  = GetFlatModifierValue(unitMod, BASE_VALUE) - GetCreateStat(STAT_AGILITY); // EG
