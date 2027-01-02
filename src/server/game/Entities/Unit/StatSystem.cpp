@@ -1520,12 +1520,12 @@ void Guardian::UpdateAttackPowerAndDamage(bool ranged)
             bonusAP = maximum * 0.57f;
         }
         //water elementals benefit from mage's frost damage
-        else if (GetEntry() == ENTRY_WATER_ELEMENTAL)
+        else if (GetEntry() == ENTRY_WATER_ELEMENTAL || GetEntry() == ENTRY_WATER_ELEMENTAL_PERMANENT) // EG
         {
             int32 frost = owner->GetInt32Value(PLAYER_FIELD_MOD_DAMAGE_DONE_POS + AsUnderlyingType(SPELL_SCHOOL_FROST)) - owner->GetInt32Value(PLAYER_FIELD_MOD_DAMAGE_DONE_NEG + AsUnderlyingType(SPELL_SCHOOL_FROST));
             if (frost < 0)
                 frost = 0;
-            SetBonusDamage(int32(frost * 0.4f));
+            SetBonusDamage(int32(frost * 0.33f)); // EG
         }
     }
 
