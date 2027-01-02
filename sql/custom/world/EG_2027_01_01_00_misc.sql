@@ -2040,3 +2040,6 @@ UPDATE `creature_template_addon` SET `auras` = '32233 61013' WHERE `entry` = 118
 UPDATE `creature_template_addon` SET `auras` = '32233' WHERE `entry` = 15438; -- Greater Fire Elemental
 UPDATE `creature_template_addon` SET `auras` = '32233 61783 67561' WHERE `entry` = 29264; -- Spirit Wolf
 UPDATE `creature_template_addon` SET `auras` = '32233 67561' WHERE `entry` = 31216; -- Mirror Image
+
+DELETE FROM `spell_script_names` WHERE `spell_id` IN (70402, 72511, 72512, 72513) AND `ScriptName` = 'spell_abomination_mutated_transformation'; -- Mutated Transformation
+DELETE FROM `spell_script_names` WHERE `spell_id` IN (71446, 71478, 71479, 71480) AND `ScriptName` = 'spell_blood_queen_twilight_bloodbolt'; -- Twilight Bloodbolt
