@@ -88,6 +88,9 @@ void Totem::InitStats(uint32 duration)
     m_duration = duration;
 
     SetLevel(GetOwner()->GetLevel());
+
+    SetStatFlatModifier(UNIT_MOD_ARMOR, BASE_VALUE, float(sObjectMgr->GetCreatureBaseStats(GetLevel(), GetCreatureTemplate()->unit_class)->GenerateArmor(GetCreatureTemplate()))); // EG
+    UpdateArmor();
 }
 
 void Totem::InitSummon()
