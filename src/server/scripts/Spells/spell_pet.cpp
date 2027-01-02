@@ -1432,23 +1432,21 @@ public:
 
         bool Load() override
         {
-            if (!GetCaster() || !GetCaster()->GetOwner() || GetCaster()->GetOwner()->GetTypeId() != TYPEID_PLAYER)
-                return false;
-            return true;
+            return GetCaster() && GetCaster()->IsMinion() && GetCaster()->ToMinion()->GetOwner()->GetTypeId() == TYPEID_PLAYER; // EG
         }
 
         void CalculateAvoidanceAmount(AuraEffect const* /* aurEff */, int32& amount, bool& /*canBeRecalculated*/)
         {
             if (Unit* pet = GetUnitOwner())
             {
-                if (Unit* owner = pet->GetOwner())
+                if (Unit* owner = pet->ToMinion()->GetOwner()) // EG
                 {
                     // Army of the dead ghoul
                     if (pet->GetEntry() == ENTRY_ARMY_OF_THE_DEAD_GHOUL)
                         amount = -90;
                     // Night of the dead
                     else if (Aura* aur = owner->GetAuraOfRankedSpell(SPELL_NIGHT_OF_THE_DEAD))
-                        amount = aur->GetSpellInfo()->GetEffect(EFFECT_2).CalcValue();
+                        amount = -aur->GetSpellInfo()->GetEffect(EFFECT_2).CalcValue(); // EG
                 }
             }
         }
