@@ -19,6 +19,7 @@
 #include "Creature.h"
 #include "DBCStores.h"
 #include "Item.h"
+#include "ObjectMgr.h"
 #include "Pet.h"
 #include "Player.h"
 #include "SharedDefines.h"
@@ -1545,6 +1546,13 @@ void Guardian::UpdateAttackPowerAndDamage(bool ranged)
             if (frost < 0)
                 frost = 0;
             SetBonusDamage(int32(frost * 0.33f)); // EG
+        }
+        else if (GetEntry() == ENTRY_INFERNAL) // EG
+        {
+            int32 fire = owner->GetInt32Value(PLAYER_FIELD_MOD_DAMAGE_DONE_POS + AsUnderlyingType(SPELL_SCHOOL_FIRE)) - owner->GetInt32Value(PLAYER_FIELD_MOD_DAMAGE_DONE_NEG + AsUnderlyingType(SPELL_SCHOOL_FIRE));
+            int32 shadow = owner->GetInt32Value(PLAYER_FIELD_MOD_DAMAGE_DONE_POS + AsUnderlyingType(SPELL_SCHOOL_SHADOW)) - owner->GetInt32Value(PLAYER_FIELD_MOD_DAMAGE_DONE_NEG + AsUnderlyingType(SPELL_SCHOOL_SHADOW));
+            val = sObjectMgr->GetCreatureBaseStats(GetLevel(), GetCreatureTemplate()->unit_class)->AttackPower + 2.0f * (GetStat(STAT_STRENGTH) - GetCreateStat(STAT_STRENGTH));
+            bonusAP = std::max({ fire, shadow, 0 }) * 0.57f;
         }
     }
 

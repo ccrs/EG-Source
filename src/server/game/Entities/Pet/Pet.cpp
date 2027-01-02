@@ -1080,6 +1080,18 @@ bool Guardian::InitStatsForLevel(uint8 petlevel)
                     SetBaseWeaponDamage(BASE_ATTACK, MAXDAMAGE, float(petlevel - 30 + (petlevel / 4)));
                     break;
                 }
+                case 89: // Infernal EG
+                {
+                    float baseDamage = sObjectMgr->GetCreatureBaseStats(petlevel, cinfo->unit_class)->GenerateBaseDamage(cinfo);
+                    if (GetOwner()->GetTypeId() == TYPEID_PLAYER)
+                    {
+                        baseDamage *= GetAttackTime(BASE_ATTACK) / 1000.0f;
+                        SetStatPctModifier(UNIT_MOD_DAMAGE_MAINHAND, BASE_PCT, 3.15f);
+                    }
+                    SetBaseWeaponDamage(BASE_ATTACK, MINDAMAGE, baseDamage);
+                    SetBaseWeaponDamage(BASE_ATTACK, MAXDAMAGE, baseDamage * 1.5f);
+                    break;
+                }
                 case 24207: // Army of the Dead Ghoul EG
                     if (GetOwner()->GetTypeId() == TYPEID_PLAYER)
                         SetCreateHealth(CalculatePct(GetOwner()->GetMaxHealth(), 20));
