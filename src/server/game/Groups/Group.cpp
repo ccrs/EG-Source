@@ -1224,7 +1224,13 @@ void Group::NeedBeforeGreed(Loot* loot, WorldObject* lootedObject)
                     if (itr->second == PASS)
                         SendLootRoll(newitemGUID, p->GetGUID(), 128, ROLL_PASS, *r);
                     else
-                        SendLootStartRollToPlayer(60000, lootedObject->GetMapId(), p, p->CanRollForItemInLFG(item, lootedObject) == EQUIP_ERR_OK, *r);
+                    {
+                        bool const canNeed = p->CanRollForItemInLFG(item, lootedObject) == EQUIP_ERR_OK; // EG
+                        if (!canNeed)
+                            r->NeedDeniedPlayers.insert(p->GetGUID());
+
+                        SendLootStartRollToPlayer(60000, lootedObject->GetMapId(), p, canNeed, *r);
+                    }
                 }
 
                 RollId.push_back(r);
@@ -1292,7 +1298,13 @@ void Group::NeedBeforeGreed(Loot* loot, WorldObject* lootedObject)
                 if (itr->second == PASS)
                     SendLootRoll(newitemGUID, p->GetGUID(), 128, ROLL_PASS, *r);
                 else
-                    SendLootStartRollToPlayer(60000, lootedObject->GetMapId(), p, p->CanRollForItemInLFG(item, lootedObject) == EQUIP_ERR_OK, *r);
+                {
+                    bool const canNeed = p->CanRollForItemInLFG(item, lootedObject) == EQUIP_ERR_OK; // EG
+                    if (!canNeed)
+                        r->NeedDeniedPlayers.insert(p->GetGUID());
+
+                    SendLootStartRollToPlayer(60000, lootedObject->GetMapId(), p, canNeed, *r);
+                }
             }
 
             RollId.push_back(r);
@@ -1371,6 +1383,9 @@ bool Group::CountRollVote(ObjectGuid playerGUID, ObjectGuid Guid, uint8 Choice)
     Roll::PlayerVote::iterator itr = roll->playerVote.find(playerGUID);
     // this condition means that player joins to the party after roll begins
     if (itr == roll->playerVote.end() || itr->second != NOT_EMITED_YET)
+        return false;
+
+    if (Choice >= MAX_ROLL_TYPE || !(roll->rollVoteMask & (1 << Choice)) || (Choice == ROLL_NEED && roll->NeedDeniedPlayers.count(playerGUID))) // EG
         return false;
 
     if (roll->getLoot())

@@ -148,6 +148,7 @@ class Roll : public LootValidatorRef
         uint8 totalPass;
         uint8 itemSlot;
         uint8 rollVoteMask;
+        GuidSet NeedDeniedPlayers; // EG
 };
 
 struct InstanceGroupBind
