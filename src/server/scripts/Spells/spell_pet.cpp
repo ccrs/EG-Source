@@ -92,6 +92,7 @@ enum MiscPetCalculate
      SPELL_PET_HEALTH_SCALING           = 61679,
      SPELL_PET_SCALING_MASTER_06        = 67561, // EG
      SPELL_PET_UNK_02                   = 67557,
+     ENTRY_WATER_ELEMENTAL_PERMANENT    = 37994, // EG
 };
 
 class spell_gen_pet_calculate : public SpellScriptLoader
@@ -205,7 +206,7 @@ class spell_gen_pet_calculate : public SpellScriptLoader
 
             void CalculatePeriodic(AuraEffect const* /*aurEff*/, bool& isPeriodic, int32& amplitude) // EG
             {
-                if (!GetUnitOwner()->IsPet())
+                if (!GetUnitOwner()->IsPet() && GetUnitOwner()->GetEntry() != ENTRY_WATER_ELEMENTAL_PERMANENT)
                     return;
 
                 isPeriodic = true;
