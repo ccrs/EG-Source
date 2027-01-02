@@ -145,10 +145,9 @@ struct npc_pet_dk_rune_weapon : ScriptedAI
     {
         me->SetReactState(REACT_PASSIVE);
 
-        if (summoner->GetTypeId() != TYPEID_UNIT)
+        Unit* unitSummoner = summoner->ToUnit(); // EG
+        if (!unitSummoner)
             return;
-
-        Unit* unitSummoner = summoner->ToUnit();
 
         DoCast(unitSummoner, SPELL_COPY_WEAPON, true);
         DoCast(unitSummoner, SPELL_DK_RUNE_WEAPON_MARK, true);

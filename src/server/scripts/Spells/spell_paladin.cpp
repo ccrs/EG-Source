@@ -578,31 +578,6 @@ class spell_pal_divine_storm_dummy : public SpellScript
     }
 };
 
-// 33695 - Exorcism and Holy Wrath Damage
-class spell_pal_exorcism_and_holy_wrath_damage : public AuraScript
-{
-    PrepareAuraScript(spell_pal_exorcism_and_holy_wrath_damage);
-
-    void HandleEffectCalcSpellMod(AuraEffect const* aurEff, SpellModifier*& spellMod)
-    {
-        if (!spellMod)
-        {
-            spellMod = new SpellModifier(aurEff->GetBase());
-            spellMod->op = SPELLMOD_DAMAGE;
-            spellMod->type = SPELLMOD_FLAT;
-            spellMod->spellId = GetId();
-            spellMod->mask[1] = 0x200002;
-        }
-
-        spellMod->value = aurEff->GetAmount();
-    }
-
-    void Register() override
-    {
-        DoEffectCalcSpellMod += AuraEffectCalcSpellModFn(spell_pal_exorcism_and_holy_wrath_damage::HandleEffectCalcSpellMod, EFFECT_0, SPELL_AURA_DUMMY);
-    }
-};
-
 // -9799 - Eye for an Eye
 class spell_pal_eye_for_an_eye : public AuraScript
 {
@@ -2033,7 +2008,6 @@ void AddSC_paladin_spell_scripts()
     RegisterSpellScript(spell_pal_divine_sacrifice);
     RegisterSpellScript(spell_pal_divine_storm);
     RegisterSpellScript(spell_pal_divine_storm_dummy);
-    RegisterSpellScript(spell_pal_exorcism_and_holy_wrath_damage);
     RegisterSpellScript(spell_pal_eye_for_an_eye);
     RegisterSpellScript(spell_pal_glyph_of_divinity);
     RegisterSpellScript(spell_pal_glyph_of_holy_light);

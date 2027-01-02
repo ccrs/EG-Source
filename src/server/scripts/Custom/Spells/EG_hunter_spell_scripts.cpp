@@ -17,6 +17,7 @@
 
 #include "ScriptMgr.h"
 #include "Player.h"
+#include "Random.h"
 #include "Spell.h"
 #include "SpellAuraEffects.h"
 #include "SpellInfo.h"
@@ -61,6 +62,73 @@ class EG_hunter_rapid_fire : public AuraScript
     }
 };
 
+enum GoreMisc
+{
+    SPELL_HUNTER_PET_CHARGE_BONUS = 57627
+};
+
+// -35290 - Gore
+class EG_spell_hun_gore : public SpellScript
+{
+    PrepareSpellScript(EG_spell_hun_gore);
+
+    bool Validate(SpellInfo const* /*spellInfo*/) override
+    {
+        return ValidateSpellInfo({ SPELL_HUNTER_PET_CHARGE_BONUS });
+    }
+
+    void HandleLaunchTarget(SpellEffIndex /*effIndex*/)
+    {
+        if (GetCaster()->HasAura(SPELL_HUNTER_PET_CHARGE_BONUS))
+            SetEffectValue(GetEffectValue() * 2);
+    }
+
+    void Register() override
+    {
+        OnEffectLaunchTarget += SpellEffectFn(EG_spell_hun_gore::HandleLaunchTarget, EFFECT_0, SPELL_EFFECT_SCHOOL_DAMAGE);
+    }
+};
+
+enum SteadyShotMisc
+{
+    SPELL_ICON_DAZED = 15,
+    SPELL_ICON_AVENGERS_SHIELD = 2172
+};
+
+// -56641 - Steady Shot
+class EG_spell_hun_steady_shot : public SpellScript
+{
+    PrepareSpellScript(EG_spell_hun_steady_shot);
+
+    void HandleLaunchTarget(SpellEffIndex /*effIndex*/)
+    {
+        int32 damage = GetEffectValue();
+
+        for (AuraEffect const* slow : GetHitUnit()->GetAuraEffectsByType(SPELL_AURA_MOD_DECREASE_SPEED))
+        {
+            SpellInfo const* slowInfo = slow->GetSpellInfo();
+            if ((slowInfo->SpellIconID != SPELL_ICON_DAZED || slowInfo->Dispel) && slowInfo->SpellIconID != SPELL_ICON_AVENGERS_SHIELD)
+                continue;
+
+            damage += GetEffectInfo(EFFECT_1).CalcValue();
+            break;
+        }
+
+        if (Player* player = GetCaster()->ToPlayer())
+        {
+            damage += irand(int32(player->GetWeaponDamageRange(RANGED_ATTACK, MINDAMAGE)), int32(player->GetWeaponDamageRange(RANGED_ATTACK, MAXDAMAGE)));
+            damage += int32(player->GetAmmoDPS() * player->GetAPMultiplier(RANGED_ATTACK, false));
+        }
+
+        SetEffectValue(damage);
+    }
+
+    void Register() override
+    {
+        OnEffectLaunchTarget += SpellEffectFn(EG_spell_hun_steady_shot::HandleLaunchTarget, EFFECT_0, SPELL_EFFECT_SCHOOL_DAMAGE);
+    }
+};
+
 // -1510 - Volley
 class EG_spell_hun_volley : public AuraScript
 {
@@ -80,5 +148,7 @@ class EG_spell_hun_volley : public AuraScript
 void AddSC_EG_hunter_spell_scripts()
 {
     RegisterSpellScript(EG_hunter_rapid_fire);
+    RegisterSpellScript(EG_spell_hun_gore);
+    RegisterSpellScript(EG_spell_hun_steady_shot);
     RegisterSpellScript(EG_spell_hun_volley);
 }

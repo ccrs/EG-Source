@@ -80,7 +80,7 @@ class TC_GAME_API Pet : public Guardian
         }
 
         void LoseHappiness();
-        HappinessState GetHappinessState();
+        HappinessState GetHappinessState() const; // EG
         void GivePetXP(uint32 xp);
         void GivePetLevel(uint8 level);
         void SetPetExperience(uint32 xp) { SetUInt32Value(UNIT_FIELD_PETEXPERIENCE, xp); }

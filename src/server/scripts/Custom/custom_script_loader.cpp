@@ -24,11 +24,14 @@ void AddSC_EG_pet_scripts();
 void AddSC_EG_transmogrification();
 
 void AddSC_EG_dk_spell_scripts();
+void AddSC_EG_druid_spell_scripts();
 void AddSC_EG_gen_spell_scripts();
 void AddSC_EG_hunter_spell_scripts();
 void AddSC_EG_item_spell_scripts();
+void AddSC_EG_paladin_spell_scripts();
 void AddSC_EG_priest_spell_scripts();
 void AddSC_EG_rogue_spell_scripts();
+void AddSC_EG_warlock_spell_scripts();
 void AddSC_EG_warrior_spell_scripts();
 
 void AddSC_EG_achievement_scripts();
@@ -53,11 +56,14 @@ void AddCustomScripts()
     AddSC_EG_transmogrification();
 
     AddSC_EG_dk_spell_scripts();
+    AddSC_EG_druid_spell_scripts();
     AddSC_EG_gen_spell_scripts();
     AddSC_EG_hunter_spell_scripts();
     AddSC_EG_item_spell_scripts();
+    AddSC_EG_paladin_spell_scripts();
     AddSC_EG_priest_spell_scripts();
     AddSC_EG_rogue_spell_scripts();
+    AddSC_EG_warlock_spell_scripts();
     AddSC_EG_warrior_spell_scripts();
 
     AddSC_EG_achievement_scripts();

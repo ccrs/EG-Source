@@ -1482,27 +1482,6 @@ class spell_stinky_precious_decimate : public SpellScript
     }
 };
 
-// 70402, 72511, 72512, 72513 - Mutated Transformation
-class spell_abomination_mutated_transformation : public SpellScript
-{
-    PrepareSpellScript(spell_abomination_mutated_transformation);
-
-    void HandleResistance(DamageInfo const& damageInfo, uint32& resistAmount, int32& /*absorbAmount*/)
-    {
-        Unit* caster = damageInfo.GetAttacker();;
-        Unit* target = damageInfo.GetVictim();
-        uint32 damage = damageInfo.GetDamage();
-        uint32 resistedDamage = Unit::CalcSpellResistedDamage(caster, target, damage, SPELL_SCHOOL_MASK_SHADOW, nullptr);
-        resistedDamage += Unit::CalcSpellResistedDamage(caster, target, damage, SPELL_SCHOOL_MASK_NATURE, nullptr);
-        resistAmount = resistedDamage;
-    }
-
-    void Register() override
-    {
-        OnCalculateResistAbsorb += SpellOnResistAbsorbCalculateFn(spell_abomination_mutated_transformation::HandleResistance);
-    }
-};
-
 // 71278, 72460, 72619, 72620 - Choking Gas
 // 71279, 72459, 72621, 72622 - Choking Gas Explosion
 class spell_putricide_choking_gas_filter : public SpellScript
@@ -1562,6 +1541,5 @@ void AddSC_boss_professor_putricide()
     RegisterSpellScript(spell_putricide_regurgitated_ooze);
     RegisterSpellScript(spell_putricide_clear_aura_effect_value);
     RegisterSpellScript(spell_stinky_precious_decimate);
-    RegisterSpellScript(spell_abomination_mutated_transformation);
     RegisterSpellScript(spell_putricide_choking_gas_filter);
 }

@@ -1035,12 +1035,27 @@ void Unit::CalculateSpellDamageTaken(SpellNonMeleeDamage* damageInfo, int32 dama
             case SPELL_DAMAGE_CLASS_RANGED:
             case SPELL_DAMAGE_CLASS_MELEE:
             {
-                if (crit)
+                // Spell weapon based damage CAN BE crit & blocked at same time
+                if (blocked) // EG
+                {
+                    damageInfo->blocked = victim->GetShieldBlockValue();
+                    // double blocked amount if block is critical
+                    if (victim->IsBlockCritical())
+                        damageInfo->blocked += damageInfo->blocked;
+                    if (damage <= int32(damageInfo->blocked))
+                    {
+                        damageInfo->blocked = uint32(damage);
+                        damageInfo->fullBlock = true;
+                    }
+                    damage -= damageInfo->blocked;
+                }
+
+                if (crit && !damageInfo->fullBlock) // EG
                 {
                     damageInfo->HitInfo |= SPELL_HIT_TYPE_CRIT;
 
                     // Calculate crit bonus
-                    uint32 crit_bonus = damage;
+                    uint32 crit_bonus = uint32(damage * (2.0f * GetTotalAuraMultiplierByMiscMask(SPELL_AURA_MOD_CRIT_DAMAGE_BONUS, spellInfo->GetSchoolMask()) - 1.0f)); // EG
                     // Apply crit_damage bonus for melee spells
                     if (Player* modOwner = GetSpellModOwner())
                         modOwner->ApplySpellMod(spellInfo->Id, SPELLMOD_CRIT_DAMAGE_BONUS, crit_bonus);
@@ -1053,29 +1068,11 @@ void Unit::CalculateSpellDamageTaken(SpellNonMeleeDamage* damageInfo, int32 dama
                     else
                         critPctDamageMod += victim->GetTotalAuraModifier(SPELL_AURA_MOD_ATTACKER_MELEE_CRIT_DAMAGE);
 
-                    // Increase crit damage from SPELL_AURA_MOD_CRIT_DAMAGE_BONUS
-                    critPctDamageMod += (GetTotalAuraMultiplierByMiscMask(SPELL_AURA_MOD_CRIT_DAMAGE_BONUS, spellInfo->GetSchoolMask()) - 1.0f) * 100;
-
                     // Increase crit damage from SPELL_AURA_MOD_CRIT_PERCENT_VERSUS
                     critPctDamageMod += GetTotalAuraModifierByMiscMask(SPELL_AURA_MOD_CRIT_PERCENT_VERSUS, crTypeMask);
 
                     if (critPctDamageMod != 0)
                         AddPct(damage, critPctDamageMod);
-                }
-
-                // Spell weapon based damage CAN BE crit & blocked at same time
-                if (blocked)
-                {
-                    damageInfo->blocked = victim->GetShieldBlockValue();
-                    // double blocked amount if block is critical
-                    if (victim->IsBlockCritical())
-                        damageInfo->blocked += damageInfo->blocked;
-                    if (damage <= int32(damageInfo->blocked))
-                    {
-                        damageInfo->blocked = uint32(damage);
-                        damageInfo->fullBlock = true;
-                    }
-                    damage -= damageInfo->blocked;
                 }
 
                 if (CanApplyResilience())
@@ -1573,6 +1570,8 @@ void Unit::DealMeleeDamage(CalcDamageInfo* damageInfo, bool durabilityLoss)
                 damage = SpellDamageBonusTaken(caster, spellInfo, damage, SPELL_DIRECT_DAMAGE);
             }
 
+            damage -= Unit::CalcSpellResistedDamage(victim, this, damage, spellInfo->GetSchoolMask(), spellInfo); // EG
+
             // No Unit::CalcAbsorbResist here - opcode doesn't send that data - this damage is probably not affected by that
             Unit::DealDamageMods(this, damage, nullptr);
 
@@ -1687,14 +1686,13 @@ void Unit::HandleEmoteCommand(Emote emoteId)
     if ((schoolMask & SPELL_SCHOOL_MASK_HOLY) && victim->GetTypeId() != TYPEID_UNIT)
         return 0;
 
-    // Ignore spells that can't be resisted
-    if (spellInfo)
+    float averageResist = Unit::CalculateAverageResistReduction(attacker, schoolMask, victim, spellInfo); // EG
+    if (attacker && attacker->GetLevel() >= 20 && victim->GetLevel() > attacker->GetLevel() && victim->GetTypeId() == TYPEID_UNIT && !victim->IsControlledByPlayer() && !(spellInfo && spellInfo->HasAttribute(SPELL_ATTR3_NO_DONE_BONUS) && spellInfo->HasAttribute(SPELL_ATTR4_FIXED_DAMAGE))) // EG
     {
-        if (spellInfo->HasAttribute(SPELL_ATTR4_IGNORE_RESISTANCES))
-            return 0;
+        uint8 levelDifference = victim->GetLevel() - attacker->GetLevel();
+        averageResist = std::min(averageResist + (levelDifference < 5 ? 0.02f * levelDifference : 0.1f + 0.1f * levelDifference), 0.75f);
     }
 
-    float const averageResist = Unit::CalculateAverageResistReduction(attacker, schoolMask, victim, spellInfo);
     float discreteResistProbability[11] = { };
     if (averageResist <= 0.1f)
     {
@@ -1712,7 +1710,7 @@ void Unit::HandleEmoteCommand(Emote emoteId)
     float probabilitySum = 0.0f;
 
     uint32 resistance = 0;
-    for (; resistance < 11; ++resistance)
+    for (; resistance < 10; ++resistance) // EG
         if (roll < (probabilitySum += discreteResistProbability[resistance]))
             break;
 
@@ -1728,8 +1726,6 @@ void Unit::HandleEmoteCommand(Emote emoteId)
                     return true;
                 return false;
             });
-
-            ignoredResistance += attacker->GetTotalAuraModifierByMiscMask(SPELL_AURA_MOD_IGNORE_TARGET_RESIST, schoolMask);
         }
 
         ignoredResistance = std::min<int32>(ignoredResistance, 100);
@@ -1773,24 +1769,19 @@ void Unit::HandleEmoteCommand(Emote emoteId)
     if (spellInfo && spellInfo->SpellFamilyName == SPELLFAMILY_WARLOCK && spellInfo->SpellIconID == 3178)
         victimResistance = 0.0f;
 
+    if (spellInfo && ((spellInfo->HasAttribute(SPELL_ATTR4_IGNORE_RESISTANCES) && spellInfo->SpellFamilyName != SPELLFAMILY_GENERIC) || spellInfo->HasAura(SPELL_AURA_DAMAGE_SHIELD))) // EG
+        victimResistance = 0.0f;
+
     victimResistance = std::max(victimResistance, 0.0f);
 
-    // level-based resistance does not apply to binary spells, and cannot be overcome by spell penetration
-    // gameobject caster -- should it have level based resistance?
-    if (caster && caster->GetTypeId() != TYPEID_GAMEOBJECT && (!spellInfo || !spellInfo->HasAttribute(SPELL_ATTR0_CU_BINARY_SPELL)))
-        victimResistance += std::max((float(victim->GetLevelForTarget(caster)) - float(caster->GetLevelForTarget(victim))) * 5.0f, 0.0f);
+    Unit const* unitCaster = caster ? caster->ToUnit() : nullptr; // EG
+    float resistanceConstant = victim->GetLevel() * 5.0f;
+    if (unitCaster && unitCaster->GetLevel() > 60)
+        resistanceConstant = 150.0f + (unitCaster->GetLevel() - 60.0f) * (unitCaster->GetLevel() - 67.5f);
+    else if (unitCaster && unitCaster->GetLevel() >= 20)
+        resistanceConstant = 50.0f + (unitCaster->GetLevel() - 20.0f) * 2.5f;
 
-    static uint32 const BOSS_LEVEL = 83;
-    static float const BOSS_RESISTANCE_CONSTANT = 510.0f;
-    uint32 level = victim->GetLevel();
-    float resistanceConstant = 0.0f;
-
-    if (level == BOSS_LEVEL)
-        resistanceConstant = BOSS_RESISTANCE_CONSTANT;
-    else
-        resistanceConstant = level * 5.0f;
-
-    return victimResistance / (victimResistance + resistanceConstant);
+    return std::min(victimResistance / (victimResistance + resistanceConstant), 0.75f);
 }
 
 /*static*/ void Unit::CalcAbsorbResist(DamageInfo& damageInfo, Spell* spell /*= nullptr*/)
@@ -1825,6 +1816,7 @@ void Unit::HandleEmoteCommand(Emote emoteId)
         spell->CallScriptOnResistAbsorbCalculateHandlers(damageInfo, resistedDamage, absorbIgnoringDamage);
 
     damageInfo.ResistDamage(resistedDamage);
+    absorbIgnoringDamage = std::min<int32>(absorbIgnoringDamage, damageInfo.GetDamage()); // EG
     damageInfo.ModifyDamage(-absorbIgnoringDamage);
 
     // We're going to call functions which can modify content of the list during iteration over it's elements
@@ -4735,6 +4727,7 @@ uint32 Unit::GetDoTsByCaster(ObjectGuid casterGUID) const
     {
         SPELL_AURA_PERIODIC_DAMAGE,
         SPELL_AURA_PERIODIC_DAMAGE_PERCENT,
+        SPELL_AURA_PERIODIC_LEECH, // EG
         SPELL_AURA_NONE
     };
 
@@ -5849,8 +5842,8 @@ Minion* Unit::GetFirstMinion() const
     if (!pet_guid.IsEmpty())
     {
         if (Creature* pet = ObjectAccessor::GetCreatureOrPetOrVehicle(*this, pet_guid))
-            if (pet->HasUnitTypeMask(UNIT_MASK_MINION))
-                return (Minion*)pet;
+            if (Minion* minion = pet->ToMinion()) // EG
+                return minion;
 
         TC_LOG_ERROR("entities.unit", "Unit::GetFirstMinion: Minion {} not exist.", pet_guid.ToString());
         const_cast<Unit*>(this)->SetMinionGUID(ObjectGuid::Empty);
@@ -6118,7 +6111,7 @@ void Unit::SetCharm(Unit* charm, bool apply)
             charm->SetWalk(_isWalkingBeforeCharm);
 
         if (charm->GetTypeId() == TYPEID_PLAYER
-            || !charm->ToCreature()->HasUnitTypeMask(UNIT_MASK_MINION)
+            || !charm->ToCreature()->IsMinion() // EG
             || charm->GetOwnerGUID() != GetGUID())
         {
             m_Controlled.erase(charm);
@@ -6436,7 +6429,7 @@ uint32 Unit::SpellDamageBonusDone(Unit* victim, SpellInfo const* spellProto, uin
 
     // done scripted mod (take it from owner)
     Unit const* owner = GetOwner() ? GetOwner() : this;
-    DoneTotal += owner->GetTotalAuraModifier(SPELL_AURA_OVERRIDE_CLASS_SCRIPTS, [spellProto](AuraEffect const* aurEff) -> bool
+    int32 const relicSpellPower = owner->GetTotalAuraModifier(SPELL_AURA_OVERRIDE_CLASS_SCRIPTS, [spellProto](AuraEffect const* aurEff) -> bool // EG
     {
         if (!aurEff->IsAffectingSpell(spellProto))
             return false;
@@ -6530,6 +6523,9 @@ uint32 Unit::SpellDamageBonusDone(Unit* victim, SpellInfo const* spellProto, uin
             return uint32(std::max(pdamage * DoneTotalMod, 0.0f));
     }
 
+    if (relicSpellPower && coeff > 0.0f) // EG
+        DoneTotal += int32(std::lround(relicSpellPower * coeff * CalculateSpellpowerCoefficientLevelPenalty(spellProto) * stack));
+
     // Default calculation
     if (DoneAdvertisedBenefit)
     {
@@ -6547,13 +6543,13 @@ uint32 Unit::SpellDamageBonusDone(Unit* victim, SpellInfo const* spellProto, uin
         DoneTotal += int32(DoneAdvertisedBenefit * coeff * factorMod);
     }
 
-    float tmpDamage = float(int32(pdamage) + DoneTotal) * DoneTotalMod;
+    float tmpDamage = float(int32(pdamage) + DoneTotal); // EG
 
     // apply spellmod to Done damage (flat and pct)
     if (Player* modOwner = GetSpellModOwner())
         modOwner->ApplySpellMod(spellProto->Id, damagetype == DOT ? SPELLMOD_DOT : SPELLMOD_DAMAGE, tmpDamage);
 
-    return uint32(std::max(tmpDamage, 0.0f));
+    return uint32(std::max(tmpDamage * DoneTotalMod, 0.0f)); // EG
 }
 
 float Unit::SpellDamagePctDone(Unit* victim, SpellInfo const* spellProto, DamageEffectType damagetype) const
@@ -6565,9 +6561,17 @@ float Unit::SpellDamagePctDone(Unit* victim, SpellInfo const* spellProto, Damage
     if (spellProto->HasAttribute(SPELL_ATTR3_NO_DONE_BONUS))
         return 1.0f;
 
+    // bonus against aurastate
+    float const auraStateMod = GetTotalAuraMultiplier(SPELL_AURA_MOD_DAMAGE_DONE_VERSUS_AURASTATE, [victim](AuraEffect const* aurEff) -> bool // EG
+    {
+        if (victim->HasAuraState(static_cast<AuraStateType>(aurEff->GetMiscValue())))
+            return true;
+        return false;
+    });
+
     // Some spells don't benefit from pct done mods
     if (spellProto->HasAttribute(SPELL_ATTR6_LIMIT_PCT_DAMAGE_MODS))
-        return 1.0f;
+        return auraStateMod; // EG
 
     // For totems get damage bonus from owner
     if (GetTypeId() == TYPEID_UNIT && IsTotem())
@@ -6580,6 +6584,15 @@ float Unit::SpellDamagePctDone(Unit* victim, SpellInfo const* spellProto, Damage
     // Pet damage?
     if (GetTypeId() == TYPEID_UNIT && !IsPet())
         DoneTotalMod *= ToCreature()->GetSpellDamageMod(ToCreature()->GetCreatureTemplate()->rank);
+
+    if (IsHunterPet()) // EG
+    {
+        HappinessState const happiness = ToPet()->GetHappinessState();
+        if (happiness == HAPPY)
+            DoneTotalMod *= 1.25f;
+        else if (happiness == UNHAPPY)
+            DoneTotalMod *= 0.75f;
+    }
 
     float maxModDamagePercentSchool = 0.0f;
     if (GetTypeId() == TYPEID_PLAYER)
@@ -6597,13 +6610,7 @@ float Unit::SpellDamagePctDone(Unit* victim, SpellInfo const* spellProto, Damage
 
     DoneTotalMod *= GetTotalAuraMultiplierByMiscMask(SPELL_AURA_MOD_DAMAGE_DONE_VERSUS, creatureTypeMask);
 
-    // bonus against aurastate
-    DoneTotalMod *= GetTotalAuraMultiplier(SPELL_AURA_MOD_DAMAGE_DONE_VERSUS_AURASTATE, [victim](AuraEffect const* aurEff) -> bool
-    {
-        if (victim->HasAuraState(static_cast<AuraStateType>(aurEff->GetMiscValue())))
-            return true;
-        return false;
-    });
+    DoneTotalMod *= auraStateMod; // EG
 
     // Add SPELL_AURA_MOD_DAMAGE_DONE_FOR_MECHANIC percent bonus
     if (spellProto->Mechanic)
@@ -6830,7 +6837,7 @@ float Unit::SpellDamagePctDone(Unit* victim, SpellInfo const* spellProto, Damage
             // Fire and Brimstone
             if (spellProto->SpellFamilyFlags[1] & 0x00020040)
             {
-                if (victim->HasAuraState(AURA_STATE_CONFLAGRATE, nullptr, this))
+                if (victim->GetAuraEffect(SPELL_AURA_PERIODIC_DAMAGE, SPELLFAMILY_WARLOCK, 0x4, 0, 0)) // EG
                 {
                     if (AuraEffect const* aurEFf = GetDummyAuraEffect(SPELLFAMILY_WARLOCK, 3173, EFFECT_0))
                         AddPct(DoneTotalMod, aurEFf->GetAmount());
@@ -6844,10 +6851,6 @@ float Unit::SpellDamagePctDone(Unit* victim, SpellInfo const* spellProto, Damage
             // Drain Soul - If the target is at or below 25% health, Drain Soul causes four times the normal damage
             if (spellProto->SpellFamilyFlags[0] & 0x00004000 && !victim->HealthAbovePct(25))
                 DoneTotalMod *= 4;
-
-            // Don't let Conflagrate double dip from damage done bonuses (from Immolate/Shadowflame and then for itself)
-            if (spellProto->SpellFamilyFlags[1] & 0x800000)
-                DoneTotalMod = 1.0f;
             break;
         case SPELLFAMILY_HUNTER:
             // Steady Shot
@@ -6879,6 +6882,7 @@ uint32 Unit::SpellDamageBonusTaken(Unit* caster, SpellInfo const* spellProto, ui
         return pdamage;
 
     float TakenTotalMod = 1.0f;
+    int32 TakenFlatBenefit = 0; // EG
 
     // Mod damage from spell mechanic
     if (uint32 mechanicMask = spellProto->GetAllEffectsMechanicMask())
@@ -6925,6 +6929,18 @@ uint32 Unit::SpellDamageBonusTaken(Unit* caster, SpellInfo const* spellProto, ui
             return true;
         });
 
+        if (spellProto->DmgClass == SPELL_DAMAGE_CLASS_MELEE) // EG
+            TakenTotalMod *= GetTotalAuraMultiplier(SPELL_AURA_MOD_MELEE_DAMAGE_TAKEN_PCT);
+
+        if (pdamage && damagetype == SPELL_DIRECT_DAMAGE && (spellProto->DmgClass == SPELL_DAMAGE_CLASS_MELEE || spellProto->DmgClass == SPELL_DAMAGE_CLASS_RANGED)) // EG
+        {
+            float coefficient = 0.0f;
+            for (SpellEffectInfo const& spellEffectInfo : spellProto->GetEffects())
+                if (spellEffectInfo.IsEffect(SPELL_EFFECT_SCHOOL_DAMAGE))
+                    coefficient = std::max(coefficient, spellEffectInfo.BonusCoefficient);
+            TakenFlatBenefit = int32(GetTotalAuraModifier(spellProto->DmgClass == SPELL_DAMAGE_CLASS_MELEE ? SPELL_AURA_MOD_MELEE_DAMAGE_TAKEN : SPELL_AURA_MOD_RANGED_DAMAGE_TAKEN) * coefficient);
+        }
+
         // From caster spells
         if (caster)
         {
@@ -6953,7 +6969,10 @@ uint32 Unit::SpellDamageBonusTaken(Unit* caster, SpellInfo const* spellProto, ui
         TakenTotalMod = 1.0f - damageReduction;
     }
 
-    float tmpDamage = pdamage * TakenTotalMod;
+    if (TakenFlatBenefit < 0 && pdamage <= uint32(-TakenFlatBenefit)) // EG
+        return 1;
+
+    float tmpDamage = (float(pdamage) + TakenFlatBenefit) * TakenTotalMod; // EG
     return uint32(std::max(tmpDamage, 0.0f));
 }
 
@@ -6964,7 +6983,8 @@ int32 Unit::SpellBaseDamageBonusDone(SpellSchoolMask schoolMask) const
     if (GetTypeId() == TYPEID_PLAYER)
     {
         // Base value
-        DoneAdvertisedBenefit += ToPlayer()->GetBaseSpellPowerBonus();
+        if (schoolMask & SPELL_SCHOOL_MASK_MAGIC) // EG
+            DoneAdvertisedBenefit += ToPlayer()->GetBaseSpellPowerBonus();
 
         // Damage bonus from stats
         AuraEffectList const& mDamageDoneOfStatPercent = GetAuraEffectsByType(SPELL_AURA_MOD_SPELL_DAMAGE_OF_STAT_PERCENT);
@@ -7207,7 +7227,7 @@ float Unit::SpellCritChanceTaken(Unit const* caster, SpellInfo const* spellInfo,
             [[fallthrough]]; // Calculate critical strike chance for both Ranged and Melee spells
         }
         case SPELL_DAMAGE_CLASS_RANGED:
-            if (caster)
+            if (caster && (doneChance > 0.0f || caster->GetCharmerOrOwnerPlayerOrPlayerItself())) // EG
                 crit_chance = GetUnitCriticalChanceTaken(caster, attackType, crit_chance);
             break;
         case SPELL_DAMAGE_CLASS_NONE:
@@ -7318,6 +7338,7 @@ uint32 Unit::SpellHealingBonusDone(Unit* victim, SpellInfo const* spellProto, ui
 
     float ApCoeffMod = 1.0f;
     int32 DoneTotal = 0;
+    int32 relicSpellPower = 0; // EG
     float DoneTotalMod = donePctTotal ? *donePctTotal : SpellHealingPctDone(victim, spellProto);
 
     // done scripted mod (take it from owner)
@@ -7333,7 +7354,7 @@ uint32 Unit::SpellHealingBonusDone(Unit* victim, SpellInfo const* spellProto, ui
             case 4415: // Increased Rejuvenation Healing
             case 4953:
             case 3736: // Hateful Totem of the Third Wind / Increased Lesser Healing Wave / LK Arena (4/5/6) Totem of the Third Wind / Savage Totem of the Third Wind
-                DoneTotal += aurEff->GetAmount();
+                relicSpellPower += aurEff->GetAmount(); // EG
                 break;
             default:
                 break;
@@ -7407,6 +7428,9 @@ uint32 Unit::SpellHealingBonusDone(Unit* victim, SpellInfo const* spellProto, ui
             return uint32(std::max(healamount * DoneTotalMod, 0.0f));
     }
 
+    if (relicSpellPower && coeff > 0.0f) // EG
+        DoneTotal += int32(std::lround(relicSpellPower * coeff * CalculateSpellpowerCoefficientLevelPenalty(spellProto) * stack));
+
     // Default calculation
     if (DoneAdvertisedBenefit)
     {
@@ -7440,13 +7464,13 @@ uint32 Unit::SpellHealingBonusDone(Unit* victim, SpellInfo const* spellProto, ui
             DoneTotal = 0;
     }
 
-    float heal = float(int32(healamount) + DoneTotal) * DoneTotalMod;
+    float heal = float(int32(healamount) + DoneTotal); // EG
 
     // apply spellmod to Done amount
     if (Player* modOwner = GetSpellModOwner())
         modOwner->ApplySpellMod(spellProto->Id, damagetype == DOT ? SPELLMOD_DOT : SPELLMOD_DAMAGE, heal);
 
-    return uint32(std::max(heal, 0.0f));
+    return uint32(std::max(heal * DoneTotalMod, 0.0f)); // EG
 }
 
 float Unit::SpellHealingPctDone(Unit* victim, SpellInfo const* spellProto) const
@@ -7996,7 +8020,12 @@ uint32 Unit::MeleeDamageBonusTaken(Unit* attacker, uint32 pdamage, WeaponAttackT
     // ..taken
     TakenFlatBenefit += GetTotalAuraModifierByMiscMask(SPELL_AURA_MOD_DAMAGE_TAKEN, takenSchoolMask); // EG
 
-    if (spellProto && !(takenSchoolMask & SPELL_SCHOOL_MASK_NORMAL)) // EG
+    if (attType != RANGED_ATTACK) // EG
+        TakenFlatBenefit += GetTotalAuraModifier(SPELL_AURA_MOD_MELEE_DAMAGE_TAKEN);
+    else
+        TakenFlatBenefit += GetTotalAuraModifier(SPELL_AURA_MOD_RANGED_DAMAGE_TAKEN);
+
+    if (spellProto) // EG
     {
         float coefficient = 0.0f;
         for (SpellEffectInfo const& spellEffectInfo : spellProto->GetEffects())
@@ -8016,13 +8045,8 @@ uint32 Unit::MeleeDamageBonusTaken(Unit* attacker, uint32 pdamage, WeaponAttackT
         TakenFlatBenefit = int32(TakenFlatBenefit * coefficient);
     }
 
-    if (attType != RANGED_ATTACK)
-        TakenFlatBenefit += GetTotalAuraModifier(SPELL_AURA_MOD_MELEE_DAMAGE_TAKEN);
-    else
-        TakenFlatBenefit += GetTotalAuraModifier(SPELL_AURA_MOD_RANGED_DAMAGE_TAKEN);
-
-    if ((TakenFlatBenefit < 0) && (pdamage < static_cast<uint32>(-TakenFlatBenefit)))
-        return 0;
+    if (TakenFlatBenefit < 0 && pdamage <= static_cast<uint32>(-TakenFlatBenefit)) // EG
+        return 1;
 
     // Taken total percent damage auras
     float TakenTotalMod = 1.0f;
@@ -8586,7 +8610,7 @@ void Unit::UpdateSpeed(UnitMoveType mtype)
 
     if (Creature* creature = ToCreature())
     {
-        if (creature->HasUnitTypeMask(UNIT_MASK_MINION) && !creature->IsInCombat())
+        if (creature->IsMinion() && !creature->IsInCombat()) // EG
         {
             if (GetMotionMaster()->GetCurrentMovementGeneratorType() == FOLLOW_MOTION_TYPE)
             {
@@ -10060,7 +10084,8 @@ uint32 createProcHitMask(SpellNonMeleeDamage* damageInfo, SpellMissInfo missCond
 {
     uint32 hitMask = PROC_HIT_NONE;
     // Check victim state
-    if (missCondition != SPELL_MISS_NONE)
+    bool const partlyBlocked = missCondition == SPELL_MISS_BLOCK && !sSpellMgr->AssertSpellInfo(damageInfo->SpellID)->HasAttribute(SPELL_ATTR3_COMPLETELY_BLOCKED); // EG
+    if (missCondition != SPELL_MISS_NONE && !partlyBlocked) // EG
     {
         switch (missCondition)
         {
@@ -10103,7 +10128,7 @@ uint32 createProcHitMask(SpellNonMeleeDamage* damageInfo, SpellMissInfo missCond
     else
     {
         // On block
-        if (damageInfo->blocked)
+        if (damageInfo->blocked || partlyBlocked) // EG
         {
             hitMask |= PROC_HIT_BLOCK;
             if (damageInfo->fullBlock)
@@ -11855,7 +11880,7 @@ void Unit::RestoreFaction()
         ToPlayer()->SetFactionForRace(GetRace());
     else
     {
-        if (HasUnitTypeMask(UNIT_MASK_MINION))
+        if (IsMinion()) // EG
         {
             if (Unit* owner = GetOwner())
             {

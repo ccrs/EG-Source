@@ -5490,6 +5490,66 @@ void SpellMgr::LoadSpellInfoCorrections()
         spellInfo->AttributesEx |= SPELL_ATTR1_NO_THREAT;
     });
 
+    // Emberstorm (Conflagrate)
+    ApplySpellFix({
+        17954,
+        17955,
+        17956,
+        17957,
+        17958
+    }, [](SpellInfo* spellInfo)
+    {
+        spellInfo->_GetEffect(EFFECT_0).SpellClassMask[1] &= ~0x800000;
+        spellInfo->_GetEffect(EFFECT_1).SpellClassMask[1] &= ~0x800000;
+    });
+
+    // Blood Boil
+    ApplySpellFix({
+        48721,
+        49939,
+        49940,
+        49941
+    }, [](SpellInfo* spellInfo)
+    {
+        spellInfo->AttributesEx |= SPELL_ATTR1_CANT_BE_REFLECTED;
+    });
+
+    // Charge (Hunter Pet)
+    ApplySpellFix({ 57627 }, [](SpellInfo* spellInfo)
+    {
+        spellInfo->ProcCharges = 0;
+    });
+
+    // Exorcism and Holy Wrath Damage (Libram of Wracking)
+    ApplySpellFix({ 33695 }, [](SpellInfo* spellInfo)
+    {
+        spellInfo->_GetEffect(EFFECT_0).ApplyAuraName = SPELL_AURA_OVERRIDE_CLASS_SCRIPTS;
+        spellInfo->_GetEffect(EFFECT_0).MiscValue = 5147;
+        spellInfo->_GetEffect(EFFECT_0).SpellClassMask = flag96(0x00000000, 0x00200002, 0x00000000);
+    });
+
+    // Lifebloom
+    ApplySpellFix({
+        33763,
+        48450,
+        48451
+    }, [](SpellInfo* spellInfo)
+    {
+        spellInfo->_GetEffect(EFFECT_1).BonusCoefficient = 0.516233f;
+    });
+
+    // Lifebloom (Final Heal)
+    ApplySpellFix({ 33778 }, [](SpellInfo* spellInfo)
+    {
+        spellInfo->AttributesEx3 |= SPELL_ATTR3_NO_DONE_BONUS;
+    });
+
+    // Rune Strike (Dancing Rune Weapon)
+    ApplySpellFix({ 62036 }, [](SpellInfo* spellInfo)
+    {
+        spellInfo->_GetEffect(EFFECT_0).Effect = SPELL_EFFECT_NORMALIZED_WEAPON_DMG;
+    });
+
     for (uint32 i = 0; i < GetSpellInfoStoreSize(); ++i)
     {
         SpellInfo* spellInfo = mSpellInfoMap[i];
@@ -5525,11 +5585,6 @@ void SpellMgr::LoadSpellInfoCorrections()
                 case SPELL_EFFECT_LEAP_BACK:
                     if (!spellInfo->Speed && !spellInfo->SpellFamilyName)
                         spellInfo->Speed = SPEED_CHARGE;
-                    break;
-                case SPELL_EFFECT_APPLY_AURA:
-                    // special aura updates each 30 seconds
-                    if (spellEffectInfo.ApplyAuraName == SPELL_AURA_MOD_ATTACK_POWER_OF_ARMOR)
-                        spellEffectInfo.ApplyAuraPeriod = 30 * IN_MILLISECONDS;
                     break;
                 default:
                     break;

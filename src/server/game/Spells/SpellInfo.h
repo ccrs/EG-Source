@@ -169,6 +169,7 @@ enum SpellCustomAttributes
     SPELL_ATTR0_CU_UNINTERRUPTIBLE               = 0x08000000, // EG - cast cannot be stopped by interrupt effects or silence auras
     SPELL_ATTR0_CU_ALLOW_GHOST_TARGET            = 0x10000000, // EG - can target ghosts as well as living units
     SPELL_ATTR0_CU_VEHICLE_GEAR_SCALING          = 0x20000000, // EG - linked onto a vehicle only while the caster charms it
+    SPELL_ATTR0_CU_NO_AOE_DAMAGE_CAP             = 0x40000000, // EG - full damage above 10 targets
 
     SPELL_ATTR0_CU_NEGATIVE                      = SPELL_ATTR0_CU_NEGATIVE_EFF0 | SPELL_ATTR0_CU_NEGATIVE_EFF1 | SPELL_ATTR0_CU_NEGATIVE_EFF2
 };

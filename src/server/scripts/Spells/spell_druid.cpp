@@ -54,6 +54,7 @@ enum DruidSpells
     SPELL_DRUID_KING_OF_THE_JUNGLE          = 48492,
     SPELL_DRUID_LIFEBLOOM_ENERGIZE          = 64372,
     SPELL_DRUID_LIFEBLOOM_FINAL_HEAL        = 33778,
+    SPELL_DRUID_LIFEBLOOM_R1                = 33763, // EG
     SPELL_DRUID_LIVING_SEED_HEAL            = 48503,
     SPELL_DRUID_LIVING_SEED_PROC            = 48504,
     SPELL_DRUID_NATURES_SPLENDOR            = 57865,
@@ -705,6 +706,11 @@ class spell_dru_idol_lifebloom : public AuraScript
 {
     PrepareAuraScript(spell_dru_idol_lifebloom);
 
+    bool Validate(SpellInfo const* /*spellInfo*/) override // EG
+    {
+        return ValidateSpellInfo({ SPELL_DRUID_LIFEBLOOM_R1 });
+    }
+
     void HandleEffectCalcSpellMod(AuraEffect const* aurEff, SpellModifier*& spellMod)
     {
         if (!spellMod)
@@ -715,7 +721,7 @@ class spell_dru_idol_lifebloom : public AuraScript
             spellMod->spellId = GetId();
             spellMod->mask = aurEff->GetSpellEffectInfo().SpellClassMask;
         }
-        spellMod->value = aurEff->GetAmount() / 7;
+        spellMod->value = int32(std::lround(aurEff->GetAmount() * sSpellMgr->AssertSpellInfo(SPELL_DRUID_LIFEBLOOM_R1)->GetEffect(EFFECT_0).BonusCoefficient)); // EG
     }
 
     void Register() override
@@ -837,9 +843,17 @@ class spell_dru_lifebloom : public AuraScript
 
     void OnRemoveEffect(Unit* target, AuraEffect const* aurEff, uint32 stack)
     {
-        int32 healAmount = aurEff->GetAmount();
+        int32 healAmount = GetEffectInfo(EFFECT_1).CalcValue() * int32(stack); // EG
         if (Unit* caster = GetCaster())
         {
+            int32 spellModFlat = 0; // EG
+            float spellModPct = 1.0f;
+            if (Player* modOwner = caster->GetSpellModOwner())
+                modOwner->GetSpellModValues(GetSpellInfo(), SPELLMOD_EFFECT2, nullptr, healAmount, &spellModFlat, &spellModPct);
+
+            healAmount = caster->SpellHealingBonusDone(target, GetSpellInfo(), healAmount, HEAL, GetEffectInfo(EFFECT_1), { }, stack);
+            healAmount += int32(spellModFlat * int32(stack) * caster->SpellHealingPctDone(target, GetSpellInfo()));
+
             // restore mana
             CastSpellExtraArgs args(aurEff);
             args.OriginalCaster = GetCasterGUID();

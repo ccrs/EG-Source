@@ -258,8 +258,6 @@ Player::Player(WorldSession* session): Unit(true)
     ////////////////////Rest System/////////////////////
 
     m_mailsUpdated = false;
-    unReadMails = 0;
-    m_nextMailDelivereTime = 0;
 
     m_itemUpdateQueueBlocked = false;
 
@@ -936,16 +934,6 @@ void Player::Update(uint32 p_time)
 {
     if (!IsInWorld())
         return;
-
-    // undelivered mail
-    if (m_nextMailDelivereTime && m_nextMailDelivereTime <= GameTime::GetGameTime())
-    {
-        SendNewMail();
-        ++unReadMails;
-
-        // It will be recalculate at mailbox open (for unReadMails important non-0 until mailbox open, it also will be recalculated)
-        m_nextMailDelivereTime = 0;
-    }
 
     // Update cinematic location, if 500ms have passed and we're doing a cinematic now.
     _cinematicMgr->m_cinematicDiff += p_time;
@@ -2686,45 +2674,12 @@ void Player::SendMailResult(uint32 mailId, MailResponseType mailAction, MailResp
     SendDirectMessage(result.Write());
 }
 
-void Player::SendNewMail() const
+void Player::SendNewMail(float delay) const
 {
     // deliver undelivered mail
     WorldPackets::Mail::NotifyReceivedMail notify;
-    notify.Delay = 0.0f;
+    notify.Delay = delay;
     SendDirectMessage(notify.Write());
-}
-
-void Player::UpdateNextMailTimeAndUnreads()
-{
-    // calculate next delivery time (min. from non-delivered mails
-    // and recalculate unReadMail
-    time_t cTime = GameTime::GetGameTime();
-    m_nextMailDelivereTime = 0;
-    unReadMails = 0;
-    for (PlayerMails::iterator itr = m_mail.begin(); itr != m_mail.end(); ++itr)
-    {
-        if ((*itr)->deliver_time > cTime)
-        {
-            if (!m_nextMailDelivereTime || m_nextMailDelivereTime > (*itr)->deliver_time)
-                m_nextMailDelivereTime = (*itr)->deliver_time;
-        }
-        else if (((*itr)->checked & MAIL_CHECK_MASK_READ) == 0)
-            ++unReadMails;
-    }
-}
-
-void Player::AddNewMailDeliverTime(time_t deliver_time)
-{
-    if (deliver_time <= GameTime::GetGameTime())                          // ready now
-    {
-        ++unReadMails;
-        SendNewMail();
-    }
-    else                                                    // not ready and no have ready mails
-    {
-        if (!m_nextMailDelivereTime || m_nextMailDelivereTime > deliver_time)
-            m_nextMailDelivereTime = deliver_time;
-    }
 }
 
 void DeleteSpellFromAllPlayers(uint32 spellId)
@@ -4436,7 +4391,8 @@ Corpse* Player::GetCorpse() const
 
 void Player::SendDurabilityLoss()
 {
-    SendDirectMessage(WorldPackets::Misc::DurabilityDamageDeath().Write());
+    WorldPackets::Misc::DurabilityDamageDeath packet;
+    SendDirectMessage(packet.Write());
 }
 
 void Player::DurabilityLossAll(double percent, bool inventory)
@@ -4738,12 +4694,12 @@ void Player::CleanupChannels()
     {
         Channel* ch = *m_channels.begin();
         m_channels.erase(m_channels.begin());               // remove from player's channel list
-        ch->LeaveChannel(this, false);                     // not send to client, not remove from player's channel list
 
-        // delete channel if empty
-        if (ChannelMgr* cMgr = ChannelMgr::ForTeam(GetTeam()))
-            if (ch->IsConstant())
-                cMgr->LeftChannel(ch->GetChannelId(), ch->GetZoneEntry());
+        ChannelMgr* cMgr = ChannelMgr::ForTeam(GetTeam()); // EG
+        if (cMgr && ch->IsConstant())
+            cMgr->LeaveSystemChannel(this, ch, false);
+        else
+            ch->LeaveChannel(this, false);                 // not send to client, not remove from player's channel list
     }
     TC_LOG_DEBUG("chat.system", "Player::CleanupChannels: Channels of player '{}' ({}) cleaned up.", GetName(), GetGUID().ToString());
 }
@@ -4778,7 +4734,7 @@ void Player::UpdateLocalChannels(uint32 newZone)
         }
 
         Channel* removeChannel = nullptr;
-        Channel* joinChannel = nullptr;
+        bool joinChannel = false; // EG
         bool sendRemove = true;
 
         if (CanJoinConstantChannelInZone(channelEntry, current_zone))
@@ -4788,34 +4744,24 @@ void Player::UpdateLocalChannels(uint32 newZone)
                 if (channelEntry->Flags & CHANNEL_DBC_FLAG_CITY_ONLY && usedChannel)
                     continue;                            // Already on the channel, as city channel names are not changing
 
-                joinChannel = cMgr->GetSystemChannel(channelEntry->ID, current_zone);
-                if (usedChannel)
+                joinChannel = !usedChannel || usedChannel->GetZoneEntry() != current_zone; // EG
+                if (usedChannel && joinChannel)
                 {
-                    if (joinChannel != usedChannel)
-                    {
-                        removeChannel = usedChannel;
-                        sendRemove = false;              // Do not send leave channel, it already replaced at client
-                    }
-                    else
-                        joinChannel = nullptr;
+                    removeChannel = usedChannel;
+                    sendRemove = false;                  // Do not send leave channel, it already replaced at client
                 }
             }
             else
-                joinChannel = cMgr->GetSystemChannel(channelEntry->ID);
+                joinChannel = !usedChannel; // EG
         }
         else
             removeChannel = usedChannel;
 
         if (joinChannel)
-            joinChannel->JoinChannel(this);          // Changed Channel: ... or Joined Channel: ...
+            cMgr->JoinSystemChannel(this, channelEntry->ID, current_zone); // EG
 
         if (removeChannel)
-        {
-            removeChannel->LeaveChannel(this, sendRemove, true);                                // Leave old channel
-
-            LeftChannel(removeChannel);                                                         // Remove from player's channel list
-            cMgr->LeftChannel(removeChannel->GetChannelId(), removeChannel->GetZoneEntry());    // Delete if empty
-        }
+            cMgr->LeaveSystemChannel(this, removeChannel, sendRemove, true); // EG
     }
 }
 
@@ -7554,7 +7500,7 @@ void Player::CastItemCombatSpell(DamageInfo const& damageInfo, Item* item, ItemT
 {
     // Can do effect if any damage done to target
     // for done procs allow normal + critical + absorbs by default
-    bool canTrigger = (damageInfo.GetHitMask() & (PROC_HIT_NORMAL | PROC_HIT_CRITICAL | PROC_HIT_ABSORB)) != 0;
+    bool canTrigger = (damageInfo.GetHitMask() & (PROC_HIT_NORMAL | PROC_HIT_CRITICAL | PROC_HIT_ABSORB)) != 0 || damageInfo.GetBlock(); // EG
     if (canTrigger)
     {
         for (uint8 i = 0; i < MAX_ITEM_PROTO_SPELLS; ++i)
@@ -13791,30 +13737,33 @@ void Player::SendItemDurations()
     }
 }
 
-void Player::SendNewItem(Item* item, uint32 count, bool received, bool created, bool broadcast, bool sendChatMessage)
+void Player::SendNewItem(Item* item, uint32 quantity, bool pushed, bool created, bool broadcast, bool sendChatMessage)
 {
     if (!item)                                               // prevent crash
         return;
 
-                                                            // last check 2.0.10
-    WorldPacket data(SMSG_ITEM_PUSH_RESULT, (8+4+4+4+1+4+4+4+4+4));
-    data << GetGUID();                                      // player GUID
-    data << uint32(received);                               // 0=looted, 1=from npc
-    data << uint32(created);                                // 0=received, 1=created
-    data << uint32(sendChatMessage);                        // bool print message to chat
-    data << uint8(item->GetBagSlot());                      // bagslot
-                                                            // item slot, but when added to stack: 0xFFFFFFFF
-    data << uint32((item->GetCount() == count) ? item->GetSlot() : -1);
-    data << uint32(item->GetEntry());                       // item id
-    data << uint32(item->GetItemSuffixFactor());            // SuffixFactor
-    data << int32(item->GetItemRandomPropertyId());         // random item property id
-    data << uint32(count);                                  // count of items
-    data << uint32(GetItemCount(item->GetEntry()));         // count of items in inventory
+    WorldPackets::Item::ItemPushResult packet;
+
+    packet.PlayerGUID = GetGUID();
+
+    packet.Slot = item->GetBagSlot();
+    packet.SlotInBag = item->GetCount() == quantity ? item->GetSlot() : -1;
+
+    packet.ItemID = item->GetEntry();
+    packet.RandomPropertiesSeed = item->GetItemSuffixFactor();
+    packet.RandomPropertiesID = item->GetItemRandomPropertyId();
+
+    packet.Quantity = quantity;
+    packet.QuantityInInventory = GetItemCount(item->GetEntry());
+
+    packet.Pushed = pushed;
+    packet.DisplayText = sendChatMessage;
+    packet.Created = created;
 
     if (broadcast && GetGroup())
-        GetGroup()->BroadcastPacket(&data, true);
+        GetGroup()->BroadcastPacket(packet.Write(), true);
     else
-        SendDirectMessage(&data);
+        SendDirectMessage(packet.Write());
 }
 
 /*********************************************************/
@@ -16437,13 +16386,13 @@ bool Player::HasQuestForItem(uint32 itemid, uint32 excludeQuestId /* 0 */, bool 
     return false;
 }
 
-void Player::SendQuestComplete(uint32 quest_id) const
+void Player::SendQuestComplete(uint32 questId) const
 {
-    if (quest_id)
+    if (questId)
     {
-        WorldPacket data(SMSG_QUESTUPDATE_COMPLETE, 4);
-        data << uint32(quest_id);
-        SendDirectMessage(&data);
+        WorldPackets::Quest::QuestUpdateComplete data;
+        data.QuestID = questId;
+        SendDirectMessage(data.Write());
     }
 }
 
@@ -16499,25 +16448,25 @@ void Player::SendCanTakeQuestResponse(QuestFailedReason msg) const
     TC_LOG_DEBUG("network", "WORLD: Sent SMSG_QUESTGIVER_QUEST_INVALID");
 }
 
-void Player::SendQuestConfirmAccept(Quest const* quest, Player* pReceiver) const
+void Player::SendQuestConfirmAccept(Quest const* quest, Player* receiver) const
 {
-    if (pReceiver)
-    {
-        std::string strTitle = quest->GetLogTitle();
+    if (!receiver)
+        return;
 
-        LocaleConstant localeConstant = pReceiver->GetSession()->GetSessionDbLocaleIndex();
-        if (localeConstant != LOCALE_enUS)
-            if (QuestTemplateLocale const* pLocale = sObjectMgr->GetQuestLocale(quest->GetQuestId()))
-                ObjectMgr::GetLocaleString(pLocale->LogTitle, localeConstant, strTitle);
+    WorldPackets::Quest::QuestConfirmAcceptResponse packet;
 
-        WorldPacket data(SMSG_QUEST_CONFIRM_ACCEPT, (4 + strTitle.size() + 8));
-        data << uint32(quest->GetQuestId());
-        data << strTitle;
-        data << GetGUID();
-        pReceiver->SendDirectMessage(&data);
+    packet.QuestTitle = quest->GetLogTitle();
+    uint32 questID = quest->GetQuestId();
 
-        TC_LOG_DEBUG("network", "WORLD: Sent SMSG_QUEST_CONFIRM_ACCEPT");
-    }
+    LocaleConstant localeConstant = receiver->GetSession()->GetSessionDbLocaleIndex();
+    if (localeConstant != LOCALE_enUS)
+        if (QuestTemplateLocale const* questTemplateLocale = sObjectMgr->GetQuestLocale(questID))
+            ObjectMgr::GetLocaleString(questTemplateLocale->LogTitle, localeConstant, packet.QuestTitle);
+
+    packet.QuestID = questID;
+    packet.InitiatedBy = GetGUID();
+
+    receiver->SendDirectMessage(packet.Write());
 }
 
 void Player::SendPushToPartyResponse(Player const* player, QuestShareMessages msg) const
@@ -18124,8 +18073,6 @@ void Player::_LoadMail(PreparedQueryResult mailsResult, PreparedQueryResult mail
             _LoadMailedItem(GetGUID(), this, mailId, mailById[mailId], fields);
         } while (mailItemsResult->NextRow());
     }
-
-    UpdateNextMailTimeAndUnreads();
 }
 
 void Player::LoadPet()
@@ -20767,58 +20714,7 @@ void Player::ApplySpellMod(uint32 spellId, SpellModOp op, T& basevalue, Spell* s
     float totalmul = 1.0f;
     int32 totalflat = 0;
 
-    auto calculateSpellMod = [&](SpellModifier* mod)
-    {
-        switch (mod->type)
-        {
-            case SPELLMOD_FLAT:
-                totalflat += mod->value;
-                break;
-            case SPELLMOD_PCT:
-                // special case (skip > 10sec spell casts for instant cast setting)
-                if (op == SPELLMOD_CASTING_TIME && mod->value <= -100 && basevalue >= T(10000))
-                    return;
-                else if (!Player::HasSpellModApplied(mod, spell))
-                {
-                    // Special case for Surge of Light, do not apply critical chance reduction if others mods was not applied (i.e. procs while casting another spell)
-                    // (Surge of Light is the only PCT_MOD on critical chance)
-                    if (op == SPELLMOD_CRITICAL_CHANCE)
-                        return;
-                    // Special case for Backdraft: do not apply GCD reduction if cast time reduction was not applied (i.e. when Backlash is consumed first).
-                    // (Backdraft is the only PCT_MOD on global cooldown)
-                    else if (op == SPELLMOD_GLOBAL_COOLDOWN)
-                        return;
-                }
-
-                totalmul += CalculatePct(1.0f, mod->value);
-                break;
-        }
-
-        Player::ApplyModToSpell(mod, spell);
-    };
-
-    // Drop charges for triggering spells instead of triggered ones
-    if (m_spellModTakingSpell)
-        spell = m_spellModTakingSpell;
-
-    SpellModifier* chargedMod = nullptr;
-    for (SpellModifier* mod : m_spellMods[op])
-    {
-        if (!IsAffectedBySpellmod(spellInfo, mod, spell))
-            continue;
-
-        if (mod->ownerAura->IsUsingCharges())
-        {
-            if (!chargedMod || (chargedMod->ownerAura->GetSpellInfo()->Priority < mod->ownerAura->GetSpellInfo()->Priority))
-                chargedMod = mod;
-            continue;
-        }
-
-        calculateSpellMod(mod);
-    }
-
-    if (chargedMod)
-        calculateSpellMod(chargedMod);
+    GetSpellModValues(spellInfo, op, spell, basevalue, &totalflat, &totalmul); // EG
 
     basevalue = T(float(basevalue + totalflat) * totalmul);
 }
@@ -24217,7 +24113,7 @@ void Player::SetViewpoint(WorldObject* target, bool apply)
     }
 
     // HACK: Make sure update for PLAYER_FARSIGHT is received before SMSG_PET_SPELLS to properly hide "Release spirit" dialog
-    if (target->GetTypeId() == TYPEID_UNIT && static_cast<Unit*>(target)->HasUnitTypeMask(UNIT_MASK_MINION) && static_cast<Minion*>(target)->IsRisenAlly())
+    if (target->GetTypeId() == TYPEID_UNIT && target->ToUnit()->IsMinion() && target->ToUnit()->ToMinion()->IsRisenAlly()) // EG
     {
         if (apply)
         {

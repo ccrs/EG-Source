@@ -52,7 +52,6 @@ class TC_GAME_API Totem : public Minion
         bool UpdateStats(Stats /*stat*/) override { return true; }
         bool UpdateAllStats() override { return true; }
         void UpdateResistances(uint32 /*school*/) override { }
-        void UpdateArmor() override { }
         void UpdateMaxHealth() override { }
         void UpdateMaxPower(Powers /*power*/) override { }
         void UpdateAttackPowerAndDamage(bool /*ranged*/) override { }

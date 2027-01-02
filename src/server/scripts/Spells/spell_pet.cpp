@@ -28,7 +28,6 @@
 #include "SpellAuraEffects.h"
 #include "SpellMgr.h"
 #include "SpellScript.h"
-#include "TemporarySummon.h"
 #include "Unit.h"
 
 enum HunterPetCalculate
@@ -60,6 +59,7 @@ enum WarlockPetCalculate
      ENTRY_SUCCUBUS                     = 1863,
      ENTRY_IMP                          = 416,
      SPELL_WARLOCK_GLYPH_OF_VOIDWALKER  = 56247,
+     SPELL_WARLOCK_IMPROVED_DEMONIC_TACTICS = 54347, // EG
 };
 
 enum DKPetCalculate
@@ -81,12 +81,18 @@ enum ShamanPetCalculate
     SPELL_FERAL_SPIRIT_PET_SCALING_04  = 61783,
 };
 
+enum DruidPetCalculate // EG
+{
+    SPELL_DRUID_PET_SCALING_04 = 35672
+};
+
 enum MiscPetCalculate
 {
      SPELL_MAGE_PET_PASSIVE_ELEMENTAL   = 44559,
      SPELL_PET_HEALTH_SCALING           = 61679,
-     SPELL_PET_UNK_01                   = 67561,
+     SPELL_PET_SCALING_MASTER_06        = 67561, // EG
      SPELL_PET_UNK_02                   = 67557,
+     ENTRY_WATER_ELEMENTAL_PERMANENT    = 37994, // EG
 };
 
 class spell_gen_pet_calculate : public SpellScriptLoader
@@ -100,15 +106,17 @@ class spell_gen_pet_calculate : public SpellScriptLoader
 
             bool Load() override
             {
-                TempSummon* pet = GetCaster() ? GetCaster()->ToTempSummon() : nullptr;
-                return pet && !pet->GetSummonerGUID().IsEmpty() && pet->GetSummonerGUID().IsPlayer();
+                return GetCaster() && GetCaster()->IsMinion() && GetPetOwner(); // EG
+            }
+
+            Player* GetPetOwner() const // EG
+            {
+                return GetCaster()->ToMinion()->GetOwner()->ToPlayer();
             }
 
             void CalculateAmountCritSpell(AuraEffect const* /* aurEff */, int32& amount, bool& /*canBeRecalculated*/)
             {
-                TempSummon* pet = GetUnitOwner() ? GetUnitOwner()->ToTempSummon() : nullptr;
-                Unit* summoner = pet ? pet->GetSummonerUnit() : nullptr;
-                if (Player* owner = summoner ? summoner->ToPlayer() : nullptr)
+                if (Player* owner = GetCaster()->GetOwner()->ToPlayer())
                 {
                     // For others recalculate it from:
                     float CritSpell = 0.0f;
@@ -127,9 +135,7 @@ class spell_gen_pet_calculate : public SpellScriptLoader
 
             void CalculateAmountCritMelee(AuraEffect const* /* aurEff */, int32& amount, bool& /*canBeRecalculated*/)
             {
-                TempSummon* pet = GetUnitOwner() ? GetUnitOwner()->ToTempSummon() : nullptr;
-                Unit* summoner = pet ? pet->GetSummonerUnit() : nullptr;
-                if (Player* owner = summoner ? summoner->ToPlayer() : nullptr)
+                if (Player* owner = GetCaster()->GetOwner()->ToPlayer())
                 {
                     // For others recalculate it from:
                     float CritMelee = 0.0f;
@@ -146,55 +152,72 @@ class spell_gen_pet_calculate : public SpellScriptLoader
                 }
             }
 
+            bool HasCasterOwner() const // EG
+            {
+                switch (GetPetOwner()->GetClass())
+                {
+                    case CLASS_PRIEST:
+                    case CLASS_MAGE:
+                    case CLASS_WARLOCK:
+                    case CLASS_DRUID:
+                        return true;
+                    default:
+                        return false;
+                }
+            }
+
+            float GetOwnerHitChance() const // EG
+            {
+                Player const* owner = GetPetOwner();
+                if (HasCasterOwner())
+                    return owner->GetRatingBonusValue(CR_HIT_SPELL);
+
+                int32 const auraHitChance = owner->GetTotalAuraModifier(SPELL_AURA_MOD_HIT_CHANCE, [](AuraEffect const* aurEff)
+                {
+                    return aurEff->GetSpellEffectInfo().IsEffect(SPELL_EFFECT_APPLY_AURA) && aurEff->GetSpellInfo()->EquippedItemClass == -1 && !aurEff->GetSpellInfo()->HasAttribute(SPELL_ATTR3_REQ_OFFHAND);
+                });
+                return owner->GetRatingBonusValue(CR_HIT_MELEE) + auraHitChance;
+            }
+
             void CalculateAmountMeleeHit(AuraEffect const* /* aurEff */, int32& amount, bool& /*canBeRecalculated*/)
             {
-                TempSummon* pet = GetUnitOwner() ? GetUnitOwner()->ToTempSummon() : nullptr;
-                Unit* summoner = pet ? pet->GetSummonerUnit() : nullptr;
-                if (Player* owner = summoner ? summoner->ToPlayer() : nullptr)
-                {
-                    // For others recalculate it from:
-                    float HitMelee = 0.0f;
-                    // Increase hit from SPELL_AURA_MOD_HIT_CHANCE
-                    HitMelee += owner->GetTotalAuraModifier(SPELL_AURA_MOD_HIT_CHANCE);
-                    // Increase hit melee from meele hit ratings
-                    HitMelee += owner->GetRatingBonusValue(CR_HIT_MELEE);
-
-                    amount += int32(HitMelee);
-                }
+                float const hitChance = GetOwnerHitChance(); // EG
+                if (HasCasterOwner() && GetPetOwner()->GetClass() != CLASS_WARLOCK)
+                    amount += int32(hitChance * 8.0f / 17.0f);
+                else
+                    amount += int32(hitChance);
             }
 
             void CalculateAmountSpellHit(AuraEffect const* /* aurEff */, int32& amount, bool& /*canBeRecalculated*/)
             {
-                TempSummon* pet = GetUnitOwner() ? GetUnitOwner()->ToTempSummon() : nullptr;
-                Unit* summoner = pet ? pet->GetSummonerUnit() : nullptr;
-                if (Player* owner = summoner ? summoner->ToPlayer() : nullptr)
-                {
-                    // For others recalculate it from:
-                    float HitSpell = 0.0f;
-                    // Increase hit from SPELL_AURA_MOD_SPELL_HIT_CHANCE
-                    HitSpell += owner->GetTotalAuraModifier(SPELL_AURA_MOD_SPELL_HIT_CHANCE);
-                    // Increase hit spell from spell hit ratings
-                    HitSpell += owner->GetRatingBonusValue(CR_HIT_SPELL);
-
-                    amount += int32(HitSpell);
-                }
+                float const hitChance = GetOwnerHitChance(); // EG
+                if (GetPetOwner()->GetClass() == CLASS_WARLOCK)
+                    amount += int32(hitChance) + int32(hitChance * 8.0f / 17.0f);
+                else if (HasCasterOwner())
+                    amount += int32(hitChance);
+                else
+                    amount += int32(hitChance * 17.0f / 8.0f);
             }
 
             void CalculateAmountExpertise(AuraEffect const* /* aurEff */, int32& amount, bool& /*canBeRecalculated*/)
             {
-                TempSummon* pet = GetUnitOwner() ? GetUnitOwner()->ToTempSummon() : nullptr;
-                Unit* summoner = pet ? pet->GetSummonerUnit() : nullptr;
-                if (Player* owner = summoner ? summoner->ToPlayer() : nullptr)
-                {
-                    // For others recalculate it from:
-                    float Expertise = 0.0f;
-                    // Increase hit from SPELL_AURA_MOD_EXPERTISE
-                    Expertise += owner->GetTotalAuraModifier(SPELL_AURA_MOD_EXPERTISE);
-                    // Increase Expertise from Expertise ratings
-                    Expertise += owner->GetRatingBonusValue(CR_EXPERTISE);
+                amount += int32(GetOwnerHitChance() * 26.0f / (HasCasterOwner() ? 17.0f : 8.0f)); // EG
+            }
 
-                    amount += int32(Expertise);
-                }
+            void CalculatePeriodic(AuraEffect const* /*aurEff*/, bool& isPeriodic, int32& amplitude) // EG
+            {
+                if (!GetUnitOwner()->IsPet() && GetUnitOwner()->GetEntry() != ENTRY_WATER_ELEMENTAL_PERMANENT)
+                    return;
+
+                isPeriodic = true;
+                amplitude = 5 * IN_MILLISECONDS;
+            }
+
+            void HandlePeriodic(AuraEffect const* aurEff)
+            {
+                PreventDefaultAction();
+                if (GetCaster() && GetCaster()->GetOwner())
+                    GetEffect(aurEff->GetEffIndex())->RecalculateAmount();
             }
 
             void Register() override
@@ -216,13 +239,22 @@ class spell_gen_pet_calculate : public SpellScriptLoader
                         DoEffectCalcAmount += AuraEffectCalcAmountFn(spell_gen_pet_calculate_AuraScript::CalculateAmountExpertise, EFFECT_2, SPELL_AURA_MOD_EXPERTISE);
                         break;
                     case SPELL_DEATH_KNIGHT_PET_SCALING_03:
-//                    case SPELL_SHAMAN_PET_HIT:
+                    case SPELL_FERAL_SPIRIT_PET_SCALING_04: // EG
                         DoEffectCalcAmount += AuraEffectCalcAmountFn(spell_gen_pet_calculate_AuraScript::CalculateAmountMeleeHit, EFFECT_0, SPELL_AURA_MOD_HIT_CHANCE);
-                        DoEffectCalcAmount += AuraEffectCalcAmountFn(spell_gen_pet_calculate_AuraScript::CalculateAmountSpellHit, EFFECT_1, SPELL_AURA_MOD_SPELL_HIT_CHANCE);
+                        break;
+                    case SPELL_DRUID_PET_SCALING_04: // EG
+                        DoEffectCalcAmount += AuraEffectCalcAmountFn(spell_gen_pet_calculate_AuraScript::CalculateAmountMeleeHit, EFFECT_1, SPELL_AURA_MOD_HIT_CHANCE);
+                        break;
+                    case SPELL_PET_SCALING_MASTER_06: // EG
+                        DoEffectCalcAmount += AuraEffectCalcAmountFn(spell_gen_pet_calculate_AuraScript::CalculateAmountSpellHit, EFFECT_0, SPELL_AURA_MOD_SPELL_HIT_CHANCE);
+                        DoEffectCalcAmount += AuraEffectCalcAmountFn(spell_gen_pet_calculate_AuraScript::CalculateAmountExpertise, EFFECT_1, SPELL_AURA_MOD_EXPERTISE);
                         break;
                     default:
                         break;
                 }
+
+                DoEffectCalcPeriodic += AuraEffectCalcPeriodicFn(spell_gen_pet_calculate_AuraScript::CalculatePeriodic, EFFECT_ALL, SPELL_AURA_ANY); // EG
+                OnEffectPeriodic += AuraEffectPeriodicFn(spell_gen_pet_calculate_AuraScript::HandlePeriodic, EFFECT_ALL, SPELL_AURA_ANY);
             }
         };
 
@@ -683,7 +715,7 @@ public:
             return true;
         }
 
-        void CalculateAmountCritSpell(AuraEffect const* /* aurEff */, int32& amount, bool& /*canBeRecalculated*/)
+        void CalculateAmountCrit(AuraEffect const* /* aurEff */, int32& amount, bool& /*canBeRecalculated*/) // EG
         {
             if (Player* owner = GetCaster()->GetOwner()->ToPlayer())
             {
@@ -698,39 +730,32 @@ public:
                 // Increase crit spell from spell crit ratings
                 CritSpell += owner->GetRatingBonusValue(CR_CRIT_SPELL);
 
-                if (AuraApplication* improvedDemonicTacticsApp = owner->GetAuraApplicationOfRankedSpell(54347))
+                if (AuraApplication* improvedDemonicTacticsApp = owner->GetAuraApplicationOfRankedSpell(SPELL_WARLOCK_IMPROVED_DEMONIC_TACTICS)) // EG
                     if (Aura* improvedDemonicTactics = improvedDemonicTacticsApp->GetBase())
                         if (AuraEffect* improvedDemonicTacticsEffect = improvedDemonicTactics->GetEffect(EFFECT_0))
                             amount += CalculatePct(CritSpell, improvedDemonicTacticsEffect->GetAmount());
             }
         }
 
-        void CalculateAmountCritMelee(AuraEffect const* /* aurEff */, int32& amount, bool& /*canBeRecalculated*/)
+        void CalculatePeriodic(AuraEffect const* /*aurEff*/, bool& isPeriodic, int32& amplitude) // EG
         {
-            if (Player* owner = GetCaster()->GetOwner()->ToPlayer())
-            {
-                // For others recalculate it from:
-                float CritMelee = 0.0f;
-                // Crit from Agility
-                CritMelee += owner->GetMeleeCritFromAgility();
-                // Increase crit from SPELL_AURA_MOD_WEAPON_CRIT_PERCENT
-                CritMelee += owner->GetTotalAuraModifier(SPELL_AURA_MOD_WEAPON_CRIT_PERCENT);
-                // Increase crit from SPELL_AURA_MOD_CRIT_PCT
-                CritMelee += owner->GetTotalAuraModifier(SPELL_AURA_MOD_CRIT_PCT);
-                // Increase crit melee from melee crit ratings
-                CritMelee += owner->GetRatingBonusValue(CR_CRIT_MELEE);
+            isPeriodic = true;
+            amplitude = 5 * IN_MILLISECONDS;
+        }
 
-                if (AuraApplication* improvedDemonicTacticsApp = owner->GetAuraApplicationOfRankedSpell(54347))
-                    if (Aura* improvedDemonicTactics = improvedDemonicTacticsApp->GetBase())
-                        if (AuraEffect* improvedDemonicTacticsEffect = improvedDemonicTactics->GetEffect(EFFECT_0))
-                            amount += CalculatePct(CritMelee, improvedDemonicTacticsEffect->GetAmount());
-            }
+        void HandlePeriodic(AuraEffect const* aurEff)
+        {
+            PreventDefaultAction();
+            if (GetCaster() && GetCaster()->GetOwner())
+                GetEffect(aurEff->GetEffIndex())->RecalculateAmount();
         }
 
         void Register() override
         {
-            DoEffectCalcAmount += AuraEffectCalcAmountFn(spell_warl_pet_passive_AuraScript::CalculateAmountCritSpell, EFFECT_0, SPELL_AURA_MOD_SPELL_CRIT_CHANCE);
-            DoEffectCalcAmount += AuraEffectCalcAmountFn(spell_warl_pet_passive_AuraScript::CalculateAmountCritMelee, EFFECT_1, SPELL_AURA_MOD_WEAPON_CRIT_PERCENT);
+            DoEffectCalcAmount += AuraEffectCalcAmountFn(spell_warl_pet_passive_AuraScript::CalculateAmountCrit, EFFECT_0, SPELL_AURA_MOD_SPELL_CRIT_CHANCE); // EG
+            DoEffectCalcAmount += AuraEffectCalcAmountFn(spell_warl_pet_passive_AuraScript::CalculateAmountCrit, EFFECT_1, SPELL_AURA_MOD_WEAPON_CRIT_PERCENT);
+            DoEffectCalcPeriodic += AuraEffectCalcPeriodicFn(spell_warl_pet_passive_AuraScript::CalculatePeriodic, EFFECT_ALL, SPELL_AURA_ANY);
+            OnEffectPeriodic += AuraEffectPeriodicFn(spell_warl_pet_passive_AuraScript::HandlePeriodic, EFFECT_ALL, SPELL_AURA_ANY);
         }
     };
 
@@ -1436,23 +1461,21 @@ public:
 
         bool Load() override
         {
-            TempSummon* pet = GetCaster() ? GetCaster()->ToTempSummon() : nullptr;
-            return pet && !pet->GetSummonerGUID().IsEmpty() && pet->GetSummonerGUID().IsPlayer();
+            return GetCaster() && GetCaster()->IsMinion() && GetCaster()->ToMinion()->GetOwner()->GetTypeId() == TYPEID_PLAYER; // EG
         }
 
         void CalculateAvoidanceAmount(AuraEffect const* /* aurEff */, int32& amount, bool& /*canBeRecalculated*/)
         {
-            Unit* unitOwner = GetUnitOwner();
-            if (TempSummon* pet = unitOwner ? unitOwner->ToTempSummon() : nullptr)
+            if (Unit* pet = GetUnitOwner())
             {
-                if (Unit* owner = pet->GetSummonerUnit())
+                if (Unit* owner = pet->ToMinion()->GetOwner()) // EG
                 {
                     // Army of the dead ghoul
                     if (pet->GetEntry() == ENTRY_ARMY_OF_THE_DEAD_GHOUL)
                         amount = -90;
                     // Night of the dead
                     else if (Aura* aur = owner->GetAuraOfRankedSpell(SPELL_NIGHT_OF_THE_DEAD))
-                        amount = -aur->GetSpellInfo()->GetEffect(EFFECT_2).CalcValue(); // EG - dbc datapoint is positive (45/90)
+                        amount = -aur->GetSpellInfo()->GetEffect(EFFECT_2).CalcValue(); // EG
                 }
             }
         }
@@ -1687,45 +1710,18 @@ public:
 
         bool Load() override
         {
-            if (!GetCaster() || !GetCaster()->GetOwner() || GetCaster()->GetOwner()->GetTypeId() != TYPEID_PLAYER)
-                return false;
-            return true;
+            return GetCaster() && GetCaster()->IsMinion() && GetCaster()->ToMinion()->IsRuneWeapon() && GetCaster()->ToMinion()->GetOwner()->GetTypeId() == TYPEID_PLAYER; // EG
         }
 
-        void CalculateDamageDoneAmount(AuraEffect const* /* aurEff */, int32& amount, bool& /*canBeRecalculated*/)
+        void CalculateAmountMeleeHaste(AuraEffect const* /* aurEff */, int32& amount, bool& canBeRecalculated) // EG
         {
-            if (Unit* pet = GetUnitOwner())
-            {
-                Unit* owner = pet->GetOwner();
-                if (!owner)
-                    return;
-
-                if (pet->IsGuardian())
-                    ((Guardian*)pet)->SetBonusDamage(owner->GetTotalAttackPowerValue(BASE_ATTACK));
-
-                for (uint8 i = 0; i < MAX_ITEM_PROTO_DAMAGES; ++i)
-                    amount += owner->CalculateDamage(BASE_ATTACK, true, true, i);
-            }
-        }
-
-        void CalculateAmountMeleeHaste(AuraEffect const* /* aurEff */, int32& amount, bool& /*canBeRecalculated*/)
-        {
-            if (!GetCaster() || !GetCaster()->GetOwner())
-                return;
-            if (Player* owner = GetCaster()->GetOwner()->ToPlayer())
-            {
-                // For others recalculate it from:
-                float HasteMelee = 0.0f;
-                // Increase hit from SPELL_AURA_MOD_HIT_CHANCE
-                HasteMelee += (1-owner->m_modAttackSpeedPct[BASE_ATTACK])*100;
-
-                amount += int32(HasteMelee);
-            }
+            canBeRecalculated = false;
+            float const attackSpeed = GetCaster()->ToMinion()->GetOwner()->m_modAttackSpeedPct[BASE_ATTACK];
+            amount = int32(std::lround(100.0f * (attackSpeed < 1.0f ? 1.0f / attackSpeed - 1.0f : 1.0f - attackSpeed)));
         }
 
         void Register() override
         {
-            DoEffectCalcAmount += AuraEffectCalcAmountFn(spell_dk_rune_weapon_scaling_02_AuraScript::CalculateDamageDoneAmount, EFFECT_0, SPELL_AURA_MOD_DAMAGE_DONE);
             DoEffectCalcAmount += AuraEffectCalcAmountFn(spell_dk_rune_weapon_scaling_02_AuraScript::CalculateAmountMeleeHaste, EFFECT_1, SPELL_AURA_MELEE_SLOW);
         }
     };
@@ -1739,5 +1735,7 @@ public:
 void AddSC_pet_spell_scripts()
 {
     new spell_gen_pet_calculate();
+    new spell_warl_pet_passive(); // EG
     new spell_dk_avoidance_passive();
+    new spell_dk_rune_weapon_scaling_02(); // EG
 }

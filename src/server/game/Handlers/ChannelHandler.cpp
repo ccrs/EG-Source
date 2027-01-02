@@ -74,8 +74,7 @@ void WorldSession::HandleJoinChannel(WorldPackets::Channel::JoinChannel& packet)
 
     if (packet.ChatChannelId)
     { // system channel
-        if (Channel* channel = cMgr->GetSystemChannel(packet.ChatChannelId, zone))
-            channel->JoinChannel(GetPlayer());
+        cMgr->JoinSystemChannel(GetPlayer(), packet.ChatChannelId, zone); // EG
     }
     else
     { // custom channel
@@ -153,10 +152,12 @@ void WorldSession::HandleLeaveChannel(WorldPackets::Channel::LeaveChannel& packe
     if (ChannelMgr* cMgr = ChannelMgr::ForTeam(GetPlayer()->GetTeam()))
     {
         if (Channel* channel = cMgr->GetChannel(packet.ZoneChannelID, packet.ChannelName, GetPlayer(), true, zone))
-            channel->LeaveChannel(GetPlayer(), true);
-
-        if (packet.ZoneChannelID)
-            cMgr->LeftChannel(packet.ZoneChannelID, zone);
+        {
+            if (channel->IsConstant()) // EG
+                cMgr->LeaveSystemChannel(GetPlayer(), channel);
+            else
+                channel->LeaveChannel(GetPlayer(), true);
+        }
     }
 }
 

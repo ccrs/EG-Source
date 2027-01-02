@@ -16,6 +16,7 @@
  */
 
 #include "ScriptMgr.h"
+#include "Random.h"
 #include "Spell.h"
 #include "SpellAuraEffects.h"
 #include "SpellInfo.h"
@@ -82,7 +83,43 @@ class EG_spell_priest_mind_control_aura : public AuraScript
     }
 };
 
+enum MindBlastMisc
+{
+    SPELL_PRIEST_MIND_TRAUMA = 48301
+};
+
+// -8092 - Mind Blast
+class EG_spell_pri_mind_blast : public SpellScript
+{
+    PrepareSpellScript(EG_spell_pri_mind_blast);
+
+    bool Validate(SpellInfo const* /*spellInfo*/) override
+    {
+        return ValidateSpellInfo({ SPELL_PRIEST_MIND_TRAUMA });
+    }
+
+    void HandleLaunchTarget(SpellEffIndex /*effIndex*/)
+    {
+        Unit* caster = GetCaster();
+        Unit* target = GetHitUnit();
+        if (target == caster || caster->GetShapeshiftForm() != FORM_SHADOW)
+            return;
+
+        AuraEffect const* improvedMindBlast = caster->GetAuraEffect(SPELL_AURA_ADD_FLAT_MODIFIER, SPELLFAMILY_PRIEST, 95, EFFECT_0);
+        if (!improvedMindBlast || !roll_chance_i(improvedMindBlast->GetSpellInfo()->GetEffect(EFFECT_1).CalcValue(caster)))
+            return;
+
+        caster->CastSpell(target, SPELL_PRIEST_MIND_TRAUMA, true);
+    }
+
+    void Register() override
+    {
+        OnEffectLaunchTarget += SpellEffectFn(EG_spell_pri_mind_blast::HandleLaunchTarget, EFFECT_0, SPELL_EFFECT_SCHOOL_DAMAGE);
+    }
+};
+
 void AddSC_EG_priest_spell_scripts()
 {
     RegisterSpellAndAuraScriptPair(EG_spell_priest_mind_control, EG_spell_priest_mind_control_aura);
+    RegisterSpellScript(EG_spell_pri_mind_blast);
 }

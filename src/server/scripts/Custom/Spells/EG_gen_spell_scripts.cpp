@@ -1638,6 +1638,48 @@ class EG_spell_infra_green_rescue_parachute : public AuraScript
     }
 };
 
+// 24340, 26558, 28884, 36837, 38903, 41276, 57467 - Meteor
+// 26789 - Shard of the Fallen Star
+// 31436 - Malevolent Cleave
+// 35181 - Dive Bomb
+// 40810, 43267, 43268 - Saber Lash
+// 42384, 55319, 55324, 56586 - Brutal Swipe
+// 45150 - Meteor Slash
+// 64422, 64688 - Sonic Screech
+// 70492, 72505, 72624, 72625 - Ooze Eruption
+// 71904 - Chaos Bane
+// 72373 - Shared Suffering
+class EG_spell_gen_split_damage : public SpellScript
+{
+    PrepareSpellScript(EG_spell_gen_split_damage);
+
+    void HandleLaunchTarget(SpellEffIndex effIndex)
+    {
+        SetEffectValue(int32(GetEffectValue() / GetSpell()->GetUnitTargetCountForEffect(effIndex)));
+    }
+
+    void Register() override
+    {
+        OnEffectLaunchTarget += SpellEffectFn(EG_spell_gen_split_damage::HandleLaunchTarget, EFFECT_ALL, SPELL_EFFECT_SCHOOL_DAMAGE);
+    }
+};
+
+// 71021 - Saber Lash
+class EG_spell_gen_saber_lash : public SpellScript
+{
+    PrepareSpellScript(EG_spell_gen_saber_lash);
+
+    void HandleHit()
+    {
+        SetHitDamage(int32(GetHitDamage() / GetUnitTargetCountForEffect(EFFECT_0)));
+    }
+
+    void Register() override
+    {
+        OnHit += SpellHitFn(EG_spell_gen_saber_lash::HandleHit);
+    }
+};
+
 void AddSC_EG_gen_spell_scripts()
 {
     RegisterSpellScript(EG_spell_cosmetic___divine_shield_blue);
@@ -1694,4 +1736,6 @@ void AddSC_EG_gen_spell_scripts()
     RegisterSpellScript(EG_spell_infra_green_bomber_eject_player);
     RegisterSpellScript(EG_spell_infra_green_rescue_craft_pick_up);
     RegisterSpellScript(EG_spell_infra_green_rescue_parachute);
+    RegisterSpellScript(EG_spell_gen_saber_lash);
+    RegisterSpellScript(EG_spell_gen_split_damage);
 }

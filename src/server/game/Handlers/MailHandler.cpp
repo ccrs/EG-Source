@@ -32,6 +32,9 @@
 #include "Player.h"
 #include "World.h"
 #include "WorldPacket.h"
+#include <boost/container/static_vector.hpp>
+#include <algorithm>
+#include <functional>
 
 bool WorldSession::CanOpenMailBox(ObjectGuid guid)
 {
@@ -342,8 +345,6 @@ void WorldSession::HandleMailMarkAsRead(WorldPackets::Mail::MailMarkAsRead& mark
     Mail* m = player->GetMail(markAsRead.MailID);
     if (m && m->state != MAIL_STATE_DELETED)
     {
-        if (player->unReadMails)
-            --player->unReadMails;
         m->checked = m->checked | MAIL_CHECK_MASK_READ;
         player->m_mailsUpdated = true;
         m->state = MAIL_STATE_CHANGED;
@@ -574,9 +575,6 @@ void WorldSession::HandleGetMailList(WorldPackets::Mail::MailGetList& getList)
     }
 
     SendPacket(response.Write());
-
-    // recalculate m_nextMailDelivereTime and unReadMails
-    _player->UpdateNextMailTimeAndUnreads();
 }
 
 //used when player copies mail body to his inventory
@@ -635,37 +633,54 @@ void WorldSession::HandleQueryNextMailTime(WorldPackets::Mail::MailQueryNextMail
 {
     WorldPackets::Mail::MailQueryNextTimeResult result;
 
-    if (_player->unReadMails > 0)
+    boost::container::static_vector<Mail const*, 4 /*fourth slot is spare capacity for convenient inserting*/> next;
+
+    // returns the usable end without spare capacity
+    auto end = [](boost::container::static_vector<Mail const*, 4>& v) { return v.begin() + std::min<std::ptrdiff_t>(std::ranges::ssize(v), 3); };
+
+    auto findSender = [&](Mail const* candidate)
     {
-        result.NextMailTime = 0.0f;
-
-        time_t now = GameTime::GetGameTime();
-        std::set<ObjectGuid::LowType> sentSenders;
-
-        for (Mail* mail : _player->GetMails())
+        return std::ranges::find_if(next.begin(), end(next), [candidate](Mail const* selected)
         {
-            if (mail->checked & MAIL_CHECK_MASK_READ)
+            return selected->messageType == candidate->messageType && selected->sender == candidate->sender;
+        });
+    };
+
+    Mail const* earliest = nullptr; // EG
+
+    for (Mail const* mail : _player->GetMails())
+    {
+        if (mail->state == MAIL_STATE_DELETED || (mail->checked & MAIL_CHECK_MASK_READ)) // EG
+            continue;
+
+        if (!earliest || mail->deliver_time < earliest->deliver_time) // EG
+            earliest = mail;
+
+        auto endItr = end(next);
+        auto where = std::ranges::upper_bound(next.begin(), endItr, mail->deliver_time, std::ranges::greater(), &Mail::deliver_time); // EG
+        auto existing = findSender(mail);
+        if (existing != endItr)
+        {
+            // ignore second mail from the same sender
+            if (mail->deliver_time <= (*existing)->deliver_time) // EG
                 continue;
 
-            // already delivered
-            if (now < mail->deliver_time)
-                continue;
-
-            // only send each mail sender once
-            if (sentSenders.count(mail->sender))
-                continue;
-
-            result.Next.emplace_back(mail);
-
-            sentSenders.insert(mail->sender);
-
-            // do not send more than 2 mails
-            if (sentSenders.size() > 2)
-                break;
+            *existing = mail;
+            if (existing != where)
+                std::ranges::rotate(where, existing, std::ranges::next(existing)); // EG
+        }
+        else
+        {
+            next.insert(where, mail);
+            if (next.size() > 3)
+                next.pop_back();
         }
     }
-    else
-        result.NextMailTime = -DAY;
+
+    for (auto itr = next.begin(); itr != end(next); ++itr)
+        result.Next.emplace_back(*itr);
+
+    result.NextMailTime = earliest ? float(std::max(earliest->deliver_time - GameTime::GetGameTime(), time_t(0))) : -1.0f; // EG
 
     SendPacket(result.Write());
 }

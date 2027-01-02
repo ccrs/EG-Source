@@ -110,7 +110,13 @@ enum DeathKnightSpells
     SPELL_DK_DEATH_STRIKE                       = 49998,
     SPELL_DK_HEART_STRIKE                       = 55050,
     SPELL_DK_OBLITERATE                         = 49020,
-    SPELL_DK_RUNE_STRIKE                        = 56815
+    SPELL_DK_RUNE_STRIKE                        = 56815,
+    SPELL_DK_TWO_HANDED_SPECIALIZATION_R1       = 55107, // EG
+    SPELL_DK_RUNE_STRIKE_RUNE_WEAPON            = 62036, // EG
+    SPELL_DK_THREAT_OF_THASSARIAN_R1            = 65661, // EG
+    SPELL_DK_DEATH_COIL_SUDDEN_DOOM_R1          = 62900,
+    SPELL_DK_BLOOD_BOIL                         = 48721,
+    SPELL_DK_PESTILENCE                         = 50842
 };
 
 enum DeathKnightSpellIcons
@@ -1832,10 +1838,11 @@ public:
 
 private:
     float multiplier;
+    uint32 strikeDamage = 0; // EG
 
     bool Validate(SpellInfo const* /*spellInfo*/) override
     {
-        return ValidateSpellInfo({ SPELL_DK_SCOURGE_STRIKE_TRIGGERED });
+        return ValidateSpellInfo({ SPELL_DK_SCOURGE_STRIKE_TRIGGERED, SPELL_DK_TWO_HANDED_SPECIALIZATION_R1 }); // EG
     }
 
     void HandleDummy(SpellEffIndex /*effIndex*/)
@@ -1850,15 +1857,36 @@ private:
         }
     }
 
+    void HandleStrikeDamage(DamageInfo const& damageInfo, uint32& /*resistAmount*/, int32& /*absorbAmount*/) // EG
+    {
+        strikeDamage = damageInfo.GetDamage();
+    }
+
     void HandleAfterHit()
     {
         Unit* caster = GetCaster();
         if (Unit* unitTarget = GetHitUnit())
         {
-            int32 bp = GetHitDamage() * multiplier;
+            int32 bp = strikeDamage * multiplier; // EG
 
-            if (AuraEffect* aurEff = caster->GetAuraEffectOfRankedSpell(SPELL_DK_BLACK_ICE_R1, EFFECT_0))
-                AddPct(bp, aurEff->GetAmount());
+            AddPct(bp, caster->GetTotalAuraModifier(SPELL_AURA_MOD_DAMAGE_PERCENT_DONE, [](AuraEffect const* aurEff) // EG
+            {
+                return (aurEff->GetMiscValue() & SPELL_SCHOOL_MASK_SHADOW) && aurEff->GetSpellInfo()->SpellFamilyName == SPELLFAMILY_DEATHKNIGHT && aurEff->GetId() != SPELL_DK_ADVANTAGE_T10_4P_MELEE;
+            }));
+            AddPct(bp, unitTarget->GetMaxPositiveAuraModifier(SPELL_AURA_MOD_DAMAGE_PERCENT_TAKEN, [](AuraEffect const* aurEff) // EG
+            {
+                if (!(aurEff->GetMiscValue() & SPELL_SCHOOL_MASK_SHADOW) || (aurEff->GetMiscValue() & SPELL_SCHOOL_MASK_NORMAL))
+                    return false;
+
+                uint32 const family = aurEff->GetSpellInfo()->SpellFamilyName;
+                return family == SPELLFAMILY_DEATHKNIGHT || family == SPELLFAMILY_WARLOCK || family == SPELLFAMILY_DRUID;
+            }));
+            AuraEffect const* twoHandedSpecialization = caster->GetAuraEffectOfRankedSpell(SPELL_DK_TWO_HANDED_SPECIALIZATION_R1, EFFECT_0); // EG
+            if (twoHandedSpecialization && caster->CheckAttackFitToAuraRequirement(BASE_ATTACK, twoHandedSpecialization))
+                AddPct(bp, twoHandedSpecialization->GetAmount());
+
+            if (bp <= 0) // EG
+                return;
 
             CastSpellExtraArgs args(TRIGGERED_FULL_MASK);
             args.AddSpellBP0(bp);
@@ -1869,6 +1897,7 @@ private:
     void Register() override
     {
         OnEffectHitTarget += SpellEffectFn(spell_dk_scourge_strike::HandleDummy, EFFECT_2, SPELL_EFFECT_DUMMY);
+        OnCalculateResistAbsorb += SpellOnResistAbsorbCalculateFn(spell_dk_scourge_strike::HandleStrikeDamage); // EG
         AfterHit += SpellHitFn(spell_dk_scourge_strike::HandleAfterHit);
     }
 };
@@ -1920,7 +1949,7 @@ class spell_dk_sudden_doom : public AuraScript
 
     bool Validate(SpellInfo const* /*spellInfo*/) override
     {
-        return ValidateSpellInfo({ SPELL_DK_DEATH_COIL_R1 });
+        return ValidateSpellInfo({ SPELL_DK_DEATH_COIL_R1, SPELL_DK_DEATH_COIL_SUDDEN_DOOM_R1 }); // EG
     }
 
     void HandleProc(AuraEffect const* aurEff, ProcEventInfo& eventInfo)
@@ -1943,7 +1972,7 @@ class spell_dk_sudden_doom : public AuraScript
         if (!spellId)
             return;
 
-        caster->CastSpell(eventInfo.GetActionTarget(), spellId, aurEff);
+        caster->CastSpell(eventInfo.GetActionTarget(), sSpellMgr->GetSpellWithRank(SPELL_DK_DEATH_COIL_SUDDEN_DOOM_R1, sSpellMgr->GetSpellRank(spellId)), aurEff); // EG
     }
 
     void Register() override
@@ -1952,10 +1981,10 @@ class spell_dk_sudden_doom : public AuraScript
     }
 };
 
-// -65661 Threat of Thassarian
-class spell_dk_threat_of_thassarian : public AuraScript
+// -45462, -45902, -49020, -49143, -49998, 56815 - Threat of Thassarian
+class spell_dk_threat_of_thassarian : public SpellScript // EG
 {
-    PrepareAuraScript(spell_dk_threat_of_thassarian);
+    PrepareSpellScript(spell_dk_threat_of_thassarian);
 
     bool Validate(SpellInfo const* /*spellInfo*/) override
     {
@@ -1966,25 +1995,28 @@ class spell_dk_threat_of_thassarian : public AuraScript
             SPELL_DK_PLAGUE_STRIKE_OFF_HAND_R1,
             SPELL_DK_DEATH_STRIKE_OFF_HAND_R1,
             SPELL_DK_RUNE_STRIKE_OFF_HAND_R1,
-            SPELL_DK_BLOOD_STRIKE_OFF_HAND_R1
+            SPELL_DK_BLOOD_STRIKE_OFF_HAND_R1,
+            SPELL_DK_THREAT_OF_THASSARIAN_R1 // EG
         });
     }
 
-    void HandleProc(AuraEffect const* aurEff, ProcEventInfo& eventInfo)
+    bool IsBloodStrike() const // EG
     {
-        PreventDefaultAction();
+        return GetSpellInfo()->SpellFamilyFlags[0] & 0x00400000;
+    }
 
-        if (!roll_chance_i(aurEff->GetAmount()))
-            return;
-
-        SpellInfo const* spellInfo = eventInfo.GetSpellInfo();
-        if (!spellInfo)
+    void CastOffHandStrike() // EG
+    {
+        Unit* caster = GetCaster();
+        AuraEffect const* aurEff = caster->GetAuraEffectOfRankedSpell(SPELL_DK_THREAT_OF_THASSARIAN_R1, EFFECT_0);
+        if (!aurEff || !roll_chance_i(aurEff->GetAmount()))
             return;
 
         // Must dual wield
-        Unit* caster = eventInfo.GetActor();
         if (!caster->haveOffhandWeapon())
             return;
+
+        SpellInfo const* spellInfo = GetSpellInfo();
 
         uint32 spellId = 0;
         // Plague Strike
@@ -2010,12 +2042,29 @@ class spell_dk_threat_of_thassarian : public AuraScript
             return;
 
         spellId = sSpellMgr->GetSpellWithRank(spellId, spellInfo->GetRank());
-        caster->CastSpell(eventInfo.GetActionTarget(), spellId, aurEff);
+        caster->CastSpell(GetHitUnit(), spellId, aurEff); // EG
+    }
+
+    void HandleBeforeHit(SpellMissInfo /*missInfo*/) // EG
+    {
+        if (IsBloodStrike())
+            return;
+
+        CastOffHandStrike();
+        if (!GetCaster()->IsValidAttackTarget(GetHitUnit(), GetSpellInfo()))
+            PreventHitDamage();
+    }
+
+    void HandleAfterHit() // EG
+    {
+        if (IsBloodStrike())
+            CastOffHandStrike();
     }
 
     void Register() override
     {
-        OnEffectProc += AuraEffectProcFn(spell_dk_threat_of_thassarian::HandleProc, EFFECT_0, SPELL_AURA_DUMMY);
+        BeforeHit += BeforeSpellHitFn(spell_dk_threat_of_thassarian::HandleBeforeHit); // EG
+        AfterHit += SpellHitFn(spell_dk_threat_of_thassarian::HandleAfterHit);
     }
 };
 
@@ -2710,7 +2759,13 @@ class spell_dk_dancing_rune_weapon : public AuraScript
             SPELL_DK_DEATH_STRIKE,
             SPELL_DK_HEART_STRIKE,
             SPELL_DK_OBLITERATE,
-            SPELL_DK_RUNE_STRIKE
+            SPELL_DK_RUNE_STRIKE,
+            SPELL_DK_RUNE_STRIKE_RUNE_WEAPON, // EG
+            SPELL_DK_DEATH_COIL_SUDDEN_DOOM_R1,
+            SPELL_DK_BLOOD_BOIL,
+            SPELL_DK_PESTILENCE,
+            SPELL_DK_FROST_FEVER,
+            SPELL_DK_BLOOD_PLAGUE
         });
     }
 
@@ -2741,6 +2796,11 @@ class spell_dk_dancing_rune_weapon : public AuraScript
                 procSpell->IsRankOf(sSpellMgr->GetSpellInfo(SPELL_DK_DEATH_STRIKE)) ||
                 procSpell->IsRankOf(sSpellMgr->GetSpellInfo(SPELL_DK_HEART_STRIKE)) ||
                 procSpell->IsRankOf(sSpellMgr->GetSpellInfo(SPELL_DK_OBLITERATE)) ||
+                procSpell->IsRankOf(sSpellMgr->GetSpellInfo(SPELL_DK_DEATH_COIL_SUDDEN_DOOM_R1)) || // EG
+                procSpell->IsRankOf(sSpellMgr->GetSpellInfo(SPELL_DK_BLOOD_BOIL)) ||
+                procSpell->IsRankOf(sSpellMgr->GetSpellInfo(SPELL_DK_PESTILENCE)) ||
+                procSpell->IsRankOf(sSpellMgr->GetSpellInfo(SPELL_DK_FROST_FEVER)) ||
+                procSpell->IsRankOf(sSpellMgr->GetSpellInfo(SPELL_DK_BLOOD_PLAGUE)) ||
                 procSpell->IsRankOf(sSpellMgr->GetSpellInfo(SPELL_DK_RUNE_STRIKE)))
                 return true;
         }
@@ -2766,7 +2826,7 @@ class spell_dk_dancing_rune_weapon : public AuraScript
             return;
 
         if (runeWeapon->IsInCombat() && runeWeapon->GetVictim())
-            runeWeapon->CastSpell(runeWeapon->GetVictim(), procSpell->Id, TRIGGERED_IGNORE_POWER_AND_REAGENT_COST);
+            runeWeapon->CastSpell(runeWeapon->GetVictim(), procSpell->Id == SPELL_DK_RUNE_STRIKE ? uint32(SPELL_DK_RUNE_STRIKE_RUNE_WEAPON) : procSpell->Id, TRIGGERED_IGNORE_POWER_AND_REAGENT_COST); // EG
     }
 
     void Register() override
