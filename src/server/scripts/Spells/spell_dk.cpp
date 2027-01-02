@@ -2798,7 +2798,7 @@ class spell_dk_dancing_rune_weapon : public AuraScript
             return;
 
         if (runeWeapon->IsInCombat() && runeWeapon->GetVictim())
-            runeWeapon->CastSpell(runeWeapon->GetVictim(), procSpell->Id == SPELL_DK_RUNE_STRIKE ? SPELL_DK_RUNE_STRIKE_RUNE_WEAPON : procSpell->Id, TRIGGERED_IGNORE_POWER_AND_REAGENT_COST); // EG
+            runeWeapon->CastSpell(runeWeapon->GetVictim(), procSpell->Id == SPELL_DK_RUNE_STRIKE ? uint32(SPELL_DK_RUNE_STRIKE_RUNE_WEAPON) : procSpell->Id, TRIGGERED_IGNORE_POWER_AND_REAGENT_COST); // EG
     }
 
     void Register() override
