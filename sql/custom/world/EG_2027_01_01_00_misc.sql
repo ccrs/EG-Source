@@ -1983,3 +1983,8 @@ INSERT INTO `pet_levelstats` (`creature_entry`, `level`, `hp`, `mana`, `armor`, 
 (12473, 78, 2615, 0, 0, 22, 22, 25, 28, 27, 0, 0),
 (12473, 79, 2688, 0, 0, 22, 22, 25, 28, 27, 0, 0),
 (12473, 80, 2765, 0, 0, 22, 22, 25, 28, 27, 0, 0);
+
+UPDATE `creature_template` SET `ArmorModifier` = 4.96 WHERE `entry` = 30270; -- Oathbound Warder
+UPDATE `creature_template` SET `ArmorModifier` = 2.9815 WHERE `entry` = 30301; -- Tamed Jormungar
+UPDATE `creature_template` SET `ArmorModifier` = 2.8366 WHERE `entry` = 33060; -- Salvaged Siege Engine
+UPDATE `creature_template` SET `ArmorModifier` = 2.8366 WHERE `entry` = 33067; -- Salvaged Siege Turret
