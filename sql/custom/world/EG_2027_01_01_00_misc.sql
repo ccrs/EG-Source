@@ -2053,3 +2053,16 @@ UPDATE `creature_template` SET `exp` = 2 WHERE `entry` = 27893; -- Rune Weapon
 DELETE FROM `spell_script_names` WHERE `spell_id` = 51906 AND `ScriptName` = 'spell_dk_rune_weapon_scaling_02';
 INSERT INTO `spell_script_names` (`spell_id`, `ScriptName`) VALUES
 (51906, 'spell_dk_rune_weapon_scaling_02'); -- Death Knight Rune Weapon Scaling 02
+
+DELETE FROM `spell_proc` WHERE `SpellId` = -65661; -- Threat of Thassarian
+
+DELETE FROM `spell_script_names` WHERE `spell_id` = -65661 AND `ScriptName` = 'spell_dk_threat_of_thassarian'; -- Threat of Thassarian
+
+DELETE FROM `spell_script_names` WHERE `spell_id` IN (-49998, -49143, -49020, -45902, -45462, 56815) AND `ScriptName` = 'spell_dk_threat_of_thassarian';
+INSERT INTO `spell_script_names` (`spell_id`, `ScriptName`) VALUES
+(-49998, 'spell_dk_threat_of_thassarian'), -- Death Strike
+(-49143, 'spell_dk_threat_of_thassarian'), -- Frost Strike
+(-49020, 'spell_dk_threat_of_thassarian'), -- Obliterate
+(-45902, 'spell_dk_threat_of_thassarian'), -- Blood Strike
+(-45462, 'spell_dk_threat_of_thassarian'), -- Plague Strike
+(56815, 'spell_dk_threat_of_thassarian'); -- Rune Strike

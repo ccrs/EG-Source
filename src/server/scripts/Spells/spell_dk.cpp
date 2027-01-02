@@ -113,6 +113,7 @@ enum DeathKnightSpells
     SPELL_DK_RUNE_STRIKE                        = 56815,
     SPELL_DK_TWO_HANDED_SPECIALIZATION_R1       = 55107, // EG
     SPELL_DK_RUNE_STRIKE_RUNE_WEAPON            = 62036, // EG
+    SPELL_DK_THREAT_OF_THASSARIAN_R1            = 65661, // EG
     SPELL_DK_DEATH_COIL_SUDDEN_DOOM_R1          = 62900,
     SPELL_DK_BLOOD_BOIL                         = 48721,
     SPELL_DK_PESTILENCE                         = 50842
@@ -1980,10 +1981,10 @@ class spell_dk_sudden_doom : public AuraScript
     }
 };
 
-// -65661 Threat of Thassarian
-class spell_dk_threat_of_thassarian : public AuraScript
+// -45462, -45902, -49020, -49143, -49998, 56815 - Threat of Thassarian
+class spell_dk_threat_of_thassarian : public SpellScript // EG
 {
-    PrepareAuraScript(spell_dk_threat_of_thassarian);
+    PrepareSpellScript(spell_dk_threat_of_thassarian);
 
     bool Validate(SpellInfo const* /*spellInfo*/) override
     {
@@ -1994,25 +1995,28 @@ class spell_dk_threat_of_thassarian : public AuraScript
             SPELL_DK_PLAGUE_STRIKE_OFF_HAND_R1,
             SPELL_DK_DEATH_STRIKE_OFF_HAND_R1,
             SPELL_DK_RUNE_STRIKE_OFF_HAND_R1,
-            SPELL_DK_BLOOD_STRIKE_OFF_HAND_R1
+            SPELL_DK_BLOOD_STRIKE_OFF_HAND_R1,
+            SPELL_DK_THREAT_OF_THASSARIAN_R1 // EG
         });
     }
 
-    void HandleProc(AuraEffect const* aurEff, ProcEventInfo& eventInfo)
+    bool IsBloodStrike() const // EG
     {
-        PreventDefaultAction();
+        return GetSpellInfo()->SpellFamilyFlags[0] & 0x00400000;
+    }
 
-        if (!roll_chance_i(aurEff->GetAmount()))
-            return;
-
-        SpellInfo const* spellInfo = eventInfo.GetSpellInfo();
-        if (!spellInfo)
+    void CastOffHandStrike() // EG
+    {
+        Unit* caster = GetCaster();
+        AuraEffect const* aurEff = caster->GetAuraEffectOfRankedSpell(SPELL_DK_THREAT_OF_THASSARIAN_R1, EFFECT_0);
+        if (!aurEff || !roll_chance_i(aurEff->GetAmount()))
             return;
 
         // Must dual wield
-        Unit* caster = eventInfo.GetActor();
         if (!caster->haveOffhandWeapon())
             return;
+
+        SpellInfo const* spellInfo = GetSpellInfo();
 
         uint32 spellId = 0;
         // Plague Strike
@@ -2038,12 +2042,29 @@ class spell_dk_threat_of_thassarian : public AuraScript
             return;
 
         spellId = sSpellMgr->GetSpellWithRank(spellId, spellInfo->GetRank());
-        caster->CastSpell(eventInfo.GetActionTarget(), spellId, aurEff);
+        caster->CastSpell(GetHitUnit(), spellId, aurEff); // EG
+    }
+
+    void HandleBeforeHit(SpellMissInfo /*missInfo*/) // EG
+    {
+        if (IsBloodStrike())
+            return;
+
+        CastOffHandStrike();
+        if (!GetHitUnit()->IsAlive())
+            PreventHitDamage();
+    }
+
+    void HandleAfterHit() // EG
+    {
+        if (IsBloodStrike())
+            CastOffHandStrike();
     }
 
     void Register() override
     {
-        OnEffectProc += AuraEffectProcFn(spell_dk_threat_of_thassarian::HandleProc, EFFECT_0, SPELL_AURA_DUMMY);
+        BeforeHit += BeforeSpellHitFn(spell_dk_threat_of_thassarian::HandleBeforeHit); // EG
+        AfterHit += SpellHitFn(spell_dk_threat_of_thassarian::HandleAfterHit);
     }
 };
 
