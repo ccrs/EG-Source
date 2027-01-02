@@ -5540,6 +5540,25 @@ void SpellMgr::LoadSpellInfoCorrections()
         spellInfo->_GetEffect(EFFECT_0).Effect = SPELL_EFFECT_NORMALIZED_WEAPON_DMG;
     });
 
+    // Judgements of the Wise (Mana)
+    ApplySpellFix({ 31930 }, [](SpellInfo* spellInfo)
+    {
+        spellInfo->SpellFamilyName = SPELLFAMILY_PALADIN;
+        spellInfo->SpellFamilyFlags = flag96(0x00000000, 0x00000020, 0x00000000); // unused by other paladin spells
+    });
+
+    // Corrupted Wisdom (General Vezax)
+    ApplySpellFix({ 64646 }, [](SpellInfo* spellInfo)
+    {
+        spellInfo->_GetEffect(EFFECT_1).SpellClassMask = flag96(0x00000000, 0x00000020, 0x00000000); // Judgements of the Wise (Mana)
+    });
+
+    // Corrupted Rage (General Vezax)
+    ApplySpellFix({ 68415 }, [](SpellInfo* spellInfo)
+    {
+        spellInfo->_GetEffect(EFFECT_1).SpellClassMask = flag96(0x00000000, 0x00020000, 0x00000000); // Shamanistic Rage
+    });
+
     for (uint32 i = 0; i < GetSpellInfoStoreSize(); ++i)
     {
         SpellInfo* spellInfo = mSpellInfoMap[i];
