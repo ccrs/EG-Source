@@ -1237,6 +1237,12 @@ enum PetStatSystemMisc // EG
     ENTRY_GHOUL = 26125,
     ENTRY_BLOODWORM = 28017,
     ENTRY_SHADOWFIEND = 19668,
+    ENTRY_SPIRIT_WOLF = 29264,
+    ENTRY_MIRROR_IMAGE = 31216,
+    ENTRY_EBON_GARGOYLE = 27829,
+    ENTRY_INFERNAL = 89,
+    ENTRY_DOOMGUARD = 11859,
+    ENTRY_EARTH_ELEMENTAL = 15352,
 
     SPELL_DK_GLYPH_OF_THE_GHOUL = 58686,
     SPELL_HUNTER_ANIMAL_HANDLER = 34453,
@@ -1260,7 +1266,7 @@ bool Guardian::UpdateStats(Stats stat)
     Unit* owner = GetOwner();
     // Handle Death Knight Glyphs and Talents
     float mod = 0.75f;
-    if ((IsPetGhoul() || IsRisenAlly()) && (stat == STAT_STAMINA || stat == STAT_STRENGTH))
+    if (((IsPetGhoul() || IsRisenAlly()) && (stat == STAT_STAMINA || stat == STAT_STRENGTH)) || (GetEntry() == ENTRY_EBON_GARGOYLE && stat == STAT_STAMINA)) // EG
     {
         if (stat == STAT_STAMINA)
             mod = 0.3f; // Default Owner's Stamina scale
@@ -1290,7 +1296,21 @@ bool Guardian::UpdateStats(Stats stat)
         }
         else
         {
-            mod = (GetEntry() == ENTRY_WATER_ELEMENTAL || GetEntry() == ENTRY_WATER_ELEMENTAL_PERMANENT) ? 0.3f : 0.45f; // EG
+            switch (GetEntry()) // EG
+            {
+                case ENTRY_WATER_ELEMENTAL:
+                case ENTRY_WATER_ELEMENTAL_PERMANENT:
+                case ENTRY_TREANT:
+                case ENTRY_BLOODWORM:
+                case ENTRY_SHADOWFIEND:
+                case ENTRY_SPIRIT_WOLF:
+                case ENTRY_MIRROR_IMAGE: mod = 0.3f; break;
+                case ENTRY_INFERNAL:
+                case ENTRY_DOOMGUARD:
+                case ENTRY_FIRE_ELEMENTAL: mod = 0.75f; break;
+                case ENTRY_EARTH_ELEMENTAL: mod = 1.0f; break;
+                default: mod = IsPet() ? 0.45f : 0.0f; break;
+            }
             if (IsPet())
             {
                 PetSpellMap::const_iterator itr = (ToPet()->m_spells.find(SPELL_HUNTER_PET_WILD_HUNT_R1)); // EG
@@ -1413,10 +1433,9 @@ void Guardian::UpdateMaxHealth()
         case ENTRY_SUCCUBUS:    multiplicator = 9.1f;   break;
         case ENTRY_FELHUNTER:   multiplicator = 9.5f;   break;
         case ENTRY_FELGUARD:    multiplicator = 11.0f;  break;
-        case ENTRY_BLOODWORM:   multiplicator = 1.0f;   break;
         case ENTRY_WATER_ELEMENTAL: // EG
         case ENTRY_WATER_ELEMENTAL_PERMANENT: multiplicator = 7.5f; break;
-        default:                multiplicator = 10.0f;  break;
+        default: multiplicator = IsPet() ? 10.0f : 10.0f * GetCreatureTemplate()->ModHealth; break; // EG
     }
 
     float value = GetFlatModifierValue(unitMod, BASE_VALUE) + GetCreateHealth();
