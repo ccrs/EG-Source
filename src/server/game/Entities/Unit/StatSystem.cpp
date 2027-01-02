@@ -1231,6 +1231,7 @@ enum PetStatSystemMisc // EG
     ENTRY_FELHUNTER = 417,
     ENTRY_FELGUARD = 17252,
     ENTRY_WATER_ELEMENTAL = 510,
+    ENTRY_WATER_ELEMENTAL_PERMANENT = 37994,
     ENTRY_TREANT = 1964,
     ENTRY_FIRE_ELEMENTAL = 15438,
     ENTRY_GHOUL = 26125,
@@ -1289,7 +1290,7 @@ bool Guardian::UpdateStats(Stats stat)
         }
         else
         {
-            mod = 0.45f;
+            mod = (GetEntry() == ENTRY_WATER_ELEMENTAL || GetEntry() == ENTRY_WATER_ELEMENTAL_PERMANENT) ? 0.3f : 0.45f; // EG
             if (IsPet())
             {
                 PetSpellMap::const_iterator itr = (ToPet()->m_spells.find(SPELL_HUNTER_PET_WILD_HUNT_R1)); // EG
@@ -1413,6 +1414,8 @@ void Guardian::UpdateMaxHealth()
         case ENTRY_FELHUNTER:   multiplicator = 9.5f;   break;
         case ENTRY_FELGUARD:    multiplicator = 11.0f;  break;
         case ENTRY_BLOODWORM:   multiplicator = 1.0f;   break;
+        case ENTRY_WATER_ELEMENTAL: // EG
+        case ENTRY_WATER_ELEMENTAL_PERMANENT: multiplicator = 7.5f; break;
         default:                multiplicator = 10.0f;  break;
     }
 
@@ -1433,6 +1436,8 @@ void Guardian::UpdateMaxPower(Powers power)
 
     switch (GetEntry())
     {
+        case ENTRY_WATER_ELEMENTAL: // EG
+        case ENTRY_WATER_ELEMENTAL_PERMANENT:
         case ENTRY_IMP:         multiplicator = 4.95f;  break;
         case ENTRY_VOIDWALKER:
         case ENTRY_SUCCUBUS:
