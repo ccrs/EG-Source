@@ -2051,7 +2051,7 @@ class spell_dk_threat_of_thassarian : public SpellScript // EG
             return;
 
         CastOffHandStrike();
-        if (!GetHitUnit()->IsAlive())
+        if (!GetCaster()->IsValidAttackTarget(GetHitUnit(), GetSpellInfo()))
             PreventHitDamage();
     }
 

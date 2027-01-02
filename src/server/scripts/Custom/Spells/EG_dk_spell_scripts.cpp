@@ -147,10 +147,38 @@ class EG_spell_dk_cinderglacier : public AuraScript
     }
 };
 
+enum DeathKnightDeathchillMisc
+{
+    SPELL_KILLING_MACHINE = 51124
+};
+
+// 49796 - Deathchill
+class EG_spell_dk_deathchill : public AuraScript
+{
+    PrepareAuraScript(EG_spell_dk_deathchill);
+
+    bool Validate(SpellInfo const* /*spellInfo*/) override
+    {
+        return ValidateSpellInfo({ SPELL_KILLING_MACHINE });
+    }
+
+    bool CheckProc(ProcEventInfo& eventInfo)
+    {
+        AuraEffect const* killingMachine = GetTarget()->GetAuraEffect(SPELL_KILLING_MACHINE, EFFECT_0);
+        return !killingMachine || !killingMachine->IsAffectingSpell(eventInfo.GetSpellInfo());
+    }
+
+    void Register() override
+    {
+        DoCheckProc += AuraCheckProcFn(EG_spell_dk_deathchill::CheckProc);
+    }
+};
+
 void AddSC_EG_dk_spell_scripts()
 {
     RegisterSpellScript(EG_spell_dk_blood_boil);
     RegisterSpellScript(EG_spell_dk_cinderglacier);
+    RegisterSpellScript(EG_spell_dk_deathchill);
     RegisterSpellScript(EG_spell_dk_ghoul_taunt);
     RegisterSpellScript(EG_spell_dk_rune_damage);
     RegisterSpellScript(EG_spell_dk_obliterate);

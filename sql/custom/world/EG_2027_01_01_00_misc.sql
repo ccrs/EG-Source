@@ -2066,3 +2066,12 @@ INSERT INTO `spell_script_names` (`spell_id`, `ScriptName`) VALUES
 (-45902, 'spell_dk_threat_of_thassarian'), -- Blood Strike
 (-45462, 'spell_dk_threat_of_thassarian'), -- Plague Strike
 (56815, 'spell_dk_threat_of_thassarian'); -- Rune Strike
+
+DELETE FROM `spell_proc` WHERE `SpellId` IN (49796, 51124);
+INSERT INTO `spell_proc` (`SpellId`, `SchoolMask`, `SpellFamilyName`, `SpellFamilyMask0`, `SpellFamilyMask1`, `SpellFamilyMask2`, `ProcFlags`, `SpellTypeMask`, `SpellPhaseMask`, `HitMask`, `AttributesMask`, `DisableEffectsMask`, `ProcsPerMinute`, `Chance`, `Cooldown`, `Charges`) VALUES
+(49796, 0, 15, 2, 131078, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0), -- Deathchill
+(51124, 0, 15, 2, 6, 0, 65552, 1, 1, 0, 0, 0, 0, 0, 0, 1); -- Killing Machine
+
+DELETE FROM `spell_script_names` WHERE `spell_id` = 49796 AND `ScriptName` = 'EG_spell_dk_deathchill';
+INSERT INTO `spell_script_names` (`spell_id`, `ScriptName`) VALUES
+(49796, 'EG_spell_dk_deathchill'); -- Deathchill
