@@ -1999,3 +1999,15 @@ DELETE FROM `spell_script_names` WHERE `spell_id` IN (19591, 35695) AND `ScriptN
 DELETE FROM `spell_script_names` WHERE `spell_id` = 35695 AND `ScriptName` = 'spell_warl_pet_passive';
 INSERT INTO `spell_script_names` (`spell_id`, `ScriptName`) VALUES
 (35695, 'spell_warl_pet_passive'); -- Pet Passive (Improved Demonic Tactics)
+
+UPDATE `spell_dbc` SET `Attributes` = 448, `Effect1` = 6, `EffectImplicitTargetA1` = 1, `EffectApplyAuraName1` = 55, `Effect2` = 6, `EffectImplicitTargetA2` = 1, `EffectApplyAuraName2` = 240 WHERE `Id` = 67561; -- Pet Scaling - Master Spell 06 - Spell Hit, Expertise, Spell Penetration
+
+DELETE FROM `spell_script_names` WHERE `spell_id` = 67561 AND `ScriptName` = 'spell_gen_pet_calculate';
+INSERT INTO `spell_script_names` (`spell_id`, `ScriptName`) VALUES
+(67561, 'spell_gen_pet_calculate'); -- Pet Scaling - Master Spell 06 - Spell Hit, Expertise, Spell Penetration
+
+DELETE FROM `creature_template_addon` WHERE `entry` IN (24207, 26125, 27829);
+INSERT INTO `creature_template_addon` (`entry`, `auras`) VALUES
+(24207, '62137 61697 51996 67561'), -- Army of the Dead Ghoul
+(26125, '62137 61697 67561'), -- Risen Ghoul
+(27829, '62137 61697 67561'); -- Ebon Gargoyle

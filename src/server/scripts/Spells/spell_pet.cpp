@@ -85,7 +85,7 @@ enum MiscPetCalculate
 {
      SPELL_MAGE_PET_PASSIVE_ELEMENTAL   = 44559,
      SPELL_PET_HEALTH_SCALING           = 61679,
-     SPELL_PET_UNK_01                   = 67561,
+     SPELL_PET_SCALING_MASTER_06        = 67561, // EG
      SPELL_PET_UNK_02                   = 67557,
 };
 
@@ -100,9 +100,12 @@ class spell_gen_pet_calculate : public SpellScriptLoader
 
             bool Load() override
             {
-                if (!GetCaster() || !GetCaster()->GetOwner() || GetCaster()->GetOwner()->GetTypeId() != TYPEID_PLAYER)
-                    return false;
-                return true;
+                return GetCaster() && GetCaster()->HasUnitTypeMask(UNIT_MASK_MINION) && GetPetOwner(); // EG
+            }
+
+            Player* GetPetOwner() const // EG
+            {
+                return static_cast<Minion*>(GetCaster())->GetOwner()->ToPlayer();
             }
 
             void CalculateAmountCritSpell(AuraEffect const* /* aurEff */, int32& amount, bool& /*canBeRecalculated*/)
@@ -145,7 +148,7 @@ class spell_gen_pet_calculate : public SpellScriptLoader
 
             float GetOwnerHitChance() const // EG
             {
-                Player const* owner = GetCaster()->GetOwner()->ToPlayer();
+                Player const* owner = GetPetOwner();
                 if (owner->GetClass() == CLASS_WARLOCK)
                     return owner->GetRatingBonusValue(CR_HIT_SPELL);
 
@@ -164,7 +167,7 @@ class spell_gen_pet_calculate : public SpellScriptLoader
             void CalculateAmountSpellHit(AuraEffect const* /* aurEff */, int32& amount, bool& /*canBeRecalculated*/)
             {
                 float const hitChance = GetOwnerHitChance(); // EG
-                if (GetCaster()->GetOwner()->GetClass() == CLASS_WARLOCK)
+                if (GetPetOwner()->GetClass() == CLASS_WARLOCK)
                     amount += int32(hitChance) + int32(hitChance * 8.0f / 17.0f);
                 else
                     amount += int32(hitChance * 17.0f / 8.0f);
@@ -172,11 +175,14 @@ class spell_gen_pet_calculate : public SpellScriptLoader
 
             void CalculateAmountExpertise(AuraEffect const* /* aurEff */, int32& amount, bool& /*canBeRecalculated*/)
             {
-                amount += int32(GetOwnerHitChance() * 26.0f / (GetCaster()->GetOwner()->GetClass() == CLASS_WARLOCK ? 17.0f : 8.0f)); // EG
+                amount += int32(GetOwnerHitChance() * 26.0f / (GetPetOwner()->GetClass() == CLASS_WARLOCK ? 17.0f : 8.0f)); // EG
             }
 
             void CalculatePeriodic(AuraEffect const* /*aurEff*/, bool& isPeriodic, int32& amplitude) // EG
             {
+                if (!GetUnitOwner()->IsPet())
+                    return;
+
                 isPeriodic = true;
                 amplitude = 5 * IN_MILLISECONDS;
             }
@@ -209,7 +215,10 @@ class spell_gen_pet_calculate : public SpellScriptLoader
                     case SPELL_DEATH_KNIGHT_PET_SCALING_03:
 //                    case SPELL_SHAMAN_PET_HIT:
                         DoEffectCalcAmount += AuraEffectCalcAmountFn(spell_gen_pet_calculate_AuraScript::CalculateAmountMeleeHit, EFFECT_0, SPELL_AURA_MOD_HIT_CHANCE);
-                        DoEffectCalcAmount += AuraEffectCalcAmountFn(spell_gen_pet_calculate_AuraScript::CalculateAmountSpellHit, EFFECT_1, SPELL_AURA_MOD_SPELL_HIT_CHANCE);
+                        break;
+                    case SPELL_PET_SCALING_MASTER_06: // EG
+                        DoEffectCalcAmount += AuraEffectCalcAmountFn(spell_gen_pet_calculate_AuraScript::CalculateAmountSpellHit, EFFECT_0, SPELL_AURA_MOD_SPELL_HIT_CHANCE);
+                        DoEffectCalcAmount += AuraEffectCalcAmountFn(spell_gen_pet_calculate_AuraScript::CalculateAmountExpertise, EFFECT_1, SPELL_AURA_MOD_EXPERTISE);
                         break;
                     default:
                         break;
