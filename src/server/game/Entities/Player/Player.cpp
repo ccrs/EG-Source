@@ -23919,7 +23919,7 @@ void Player::SetViewpoint(WorldObject* target, bool apply)
     }
 
     // HACK: Make sure update for PLAYER_FARSIGHT is received before SMSG_PET_SPELLS to properly hide "Release spirit" dialog
-    if (target->GetTypeId() == TYPEID_UNIT && static_cast<Unit*>(target)->HasUnitTypeMask(UNIT_MASK_MINION) && static_cast<Minion*>(target)->IsRisenAlly())
+    if (target->GetTypeId() == TYPEID_UNIT && target->ToUnit()->IsMinion() && target->ToUnit()->ToMinion()->IsRisenAlly()) // EG
     {
         if (apply)
         {

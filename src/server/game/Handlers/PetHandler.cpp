@@ -243,9 +243,9 @@ void WorldSession::HandlePetActionHelper(Unit* pet, ObjectGuid guid1, uint32 spe
                                 GetPlayer()->RemovePet(pet->ToPet(), PET_SAVE_NOT_IN_SLOT);
                             }
                         }
-                        else if (pet->HasUnitTypeMask(UNIT_MASK_MINION))
+                        else if (Minion* minion = pet->ToMinion()) // EG
                         {
-                            ((Minion*)pet)->UnSummon();
+                            minion->UnSummon();
                         }
                     }
                     break;

@@ -5842,8 +5842,8 @@ Minion* Unit::GetFirstMinion() const
     if (!pet_guid.IsEmpty())
     {
         if (Creature* pet = ObjectAccessor::GetCreatureOrPetOrVehicle(*this, pet_guid))
-            if (pet->HasUnitTypeMask(UNIT_MASK_MINION))
-                return (Minion*)pet;
+            if (Minion* minion = pet->ToMinion()) // EG
+                return minion;
 
         TC_LOG_ERROR("entities.unit", "Unit::GetFirstMinion: Minion {} not exist.", pet_guid.ToString());
         const_cast<Unit*>(this)->SetMinionGUID(ObjectGuid::Empty);
@@ -6111,7 +6111,7 @@ void Unit::SetCharm(Unit* charm, bool apply)
             charm->SetWalk(_isWalkingBeforeCharm);
 
         if (charm->GetTypeId() == TYPEID_PLAYER
-            || !charm->ToCreature()->HasUnitTypeMask(UNIT_MASK_MINION)
+            || !charm->ToCreature()->IsMinion() // EG
             || charm->GetOwnerGUID() != GetGUID())
         {
             m_Controlled.erase(charm);
@@ -8610,7 +8610,7 @@ void Unit::UpdateSpeed(UnitMoveType mtype)
 
     if (Creature* creature = ToCreature())
     {
-        if (creature->HasUnitTypeMask(UNIT_MASK_MINION) && !creature->IsInCombat())
+        if (creature->IsMinion() && !creature->IsInCombat()) // EG
         {
             if (GetMotionMaster()->GetCurrentMovementGeneratorType() == FOLLOW_MOTION_TYPE)
             {
@@ -11871,7 +11871,7 @@ void Unit::RestoreFaction()
         ToPlayer()->SetFactionForRace(GetRace());
     else
     {
-        if (HasUnitTypeMask(UNIT_MASK_MINION))
+        if (IsMinion()) // EG
         {
             if (Unit* owner = GetOwner())
             {

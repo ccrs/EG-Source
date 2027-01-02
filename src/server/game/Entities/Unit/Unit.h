@@ -896,6 +896,7 @@ class TC_GAME_API Unit : public WorldObject
         uint32 HasUnitTypeMask(uint32 mask) const { return mask & m_unitTypeMask; }
         void AddUnitTypeMask(uint32 mask) { m_unitTypeMask |= mask; }
         bool IsSummon() const   { return (m_unitTypeMask & UNIT_MASK_SUMMON) != 0; }
+        bool IsMinion() const { return (m_unitTypeMask & UNIT_MASK_MINION) != 0; } // EG
         bool IsGuardian() const { return (m_unitTypeMask & UNIT_MASK_GUARDIAN) != 0; }
         bool IsPet() const      { return (m_unitTypeMask & UNIT_MASK_PET) != 0; }
         bool IsHunterPet() const{ return (m_unitTypeMask & UNIT_MASK_HUNTER_PET) != 0; }
@@ -1823,6 +1824,9 @@ class TC_GAME_API Unit : public WorldObject
 
         Pet* ToPet() { if (IsPet()) return reinterpret_cast<Pet*>(this); else return nullptr; }
         Pet const* ToPet() const { if (IsPet()) return reinterpret_cast<Pet const*>(this); else return nullptr; }
+
+        Minion* ToMinion() { if (IsMinion()) return reinterpret_cast<Minion*>(this); else return nullptr; } // EG
+        Minion const* ToMinion() const { if (IsMinion()) return reinterpret_cast<Minion const*>(this); else return nullptr; } // EG
 
         Totem* ToTotem() { if (IsTotem()) return reinterpret_cast<Totem*>(this); else return nullptr; }
         Totem const* ToTotem() const { if (IsTotem()) return reinterpret_cast<Totem const*>(this); else return nullptr; }

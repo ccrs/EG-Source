@@ -1801,7 +1801,7 @@ void Spell::EffectSummonType()
                         return;
 
                     summon = unitCaster->GetMap()->SummonCreature(entry, *destTarget, properties, duration, unitCaster, m_spellInfo->Id, 0, privateObjectOwner);
-                    if (!summon || !summon->HasUnitTypeMask(UNIT_MASK_MINION))
+                    if (!summon || !summon->IsMinion()) // EG
                         return;
 
                     summon->SelectLevel();       // some summoned creaters have different from 1 DB data for level/hp
@@ -5033,8 +5033,8 @@ void Spell::SummonGuardian(SpellEffectInfo const& spellEffectInfo, uint32 entry,
         if (properties && properties->Control == SUMMON_CATEGORY_ALLY)
             summon->SetFaction(unitCaster->GetFaction());
 
-        if (summon->HasUnitTypeMask(UNIT_MASK_MINION) && m_targets.HasDst())
-            ((Minion*)summon)->SetFollowAngle(unitCaster->GetAbsoluteAngle(summon));
+        if (summon->IsMinion() && m_targets.HasDst()) // EG
+            summon->ToMinion()->SetFollowAngle(unitCaster->GetAbsoluteAngle(summon));
 
         if (summon->GetEntry() == 27893)
         {

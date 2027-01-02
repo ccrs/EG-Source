@@ -100,12 +100,12 @@ class spell_gen_pet_calculate : public SpellScriptLoader
 
             bool Load() override
             {
-                return GetCaster() && GetCaster()->HasUnitTypeMask(UNIT_MASK_MINION) && GetPetOwner(); // EG
+                return GetCaster() && GetCaster()->IsMinion() && GetPetOwner(); // EG
             }
 
             Player* GetPetOwner() const // EG
             {
-                return static_cast<Minion*>(GetCaster())->GetOwner()->ToPlayer();
+                return GetCaster()->ToMinion()->GetOwner()->ToPlayer();
             }
 
             void CalculateAmountCritSpell(AuraEffect const* /* aurEff */, int32& amount, bool& /*canBeRecalculated*/)

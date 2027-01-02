@@ -190,7 +190,7 @@ void ThreatReference::HeapNotifyDecreased()
         return false;
 
     // summons cannot have a threat list if they were summoned by a player
-    if (cWho->HasUnitTypeMask(UNIT_MASK_MINION | UNIT_MASK_GUARDIAN))
+    if (cWho->IsMinion() || cWho->IsGuardian()) // EG
         if (TempSummon const* tWho = cWho->ToTempSummon())
             if (tWho->GetSummonerGUID().IsPlayer())
                 return false;
