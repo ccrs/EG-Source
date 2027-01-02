@@ -2011,3 +2011,21 @@ INSERT INTO `creature_template_addon` (`entry`, `auras`) VALUES
 (24207, '62137 61697 51996 67561'), -- Army of the Dead Ghoul
 (26125, '62137 61697 67561'), -- Risen Ghoul
 (27829, '62137 61697 67561'); -- Ebon Gargoyle
+
+UPDATE `spell_dbc` SET `Effect2` = 6, `EffectImplicitTargetA2` = 1, `EffectApplyAuraName2` = 54 WHERE `Id` = 35672; -- Druid Pet Scaling 04
+
+DELETE FROM `spell_script_names` WHERE `spell_id` IN (35672, 61783) AND `ScriptName` = 'spell_gen_pet_calculate';
+INSERT INTO `spell_script_names` (`spell_id`, `ScriptName`) VALUES
+(35672, 'spell_gen_pet_calculate'), -- Druid Pet Scaling 04
+(61783, 'spell_gen_pet_calculate'); -- Feral Spirit Pet Scaling 04
+
+DELETE FROM `creature_template_addon` WHERE `entry` IN (1964, 11859, 29264);
+INSERT INTO `creature_template_addon` (`entry`, `auras`) VALUES
+(1964, '35672 67561'), -- Treant
+(11859, '61013'), -- Doomguard
+(29264, '61783 67561'); -- Spirit Wolf
+
+UPDATE `creature_template_addon` SET `auras` = '19483 61013' WHERE `entry` = 89; -- Infernal
+UPDATE `creature_template_addon` SET `auras` = '32233 67561' WHERE `entry` = 510; -- Water Elemental
+UPDATE `creature_template_addon` SET `auras` = '67561' WHERE `entry` = 31216; -- Mirror Image
+UPDATE `creature_template_addon` SET `auras` = '32233 67561' WHERE `entry` = 37994; -- Water Elemental (Glyph of Eternal Water)

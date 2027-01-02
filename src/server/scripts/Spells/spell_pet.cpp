@@ -81,6 +81,11 @@ enum ShamanPetCalculate
     SPELL_FERAL_SPIRIT_PET_SCALING_04  = 61783,
 };
 
+enum DruidPetCalculate // EG
+{
+    SPELL_DRUID_PET_SCALING_04 = 35672
+};
+
 enum MiscPetCalculate
 {
      SPELL_MAGE_PET_PASSIVE_ELEMENTAL   = 44559,
@@ -146,22 +151,40 @@ class spell_gen_pet_calculate : public SpellScriptLoader
                 }
             }
 
+            bool HasCasterOwner() const // EG
+            {
+                switch (GetPetOwner()->GetClass())
+                {
+                    case CLASS_PRIEST:
+                    case CLASS_MAGE:
+                    case CLASS_WARLOCK:
+                    case CLASS_DRUID:
+                        return true;
+                    default:
+                        return false;
+                }
+            }
+
             float GetOwnerHitChance() const // EG
             {
                 Player const* owner = GetPetOwner();
-                if (owner->GetClass() == CLASS_WARLOCK)
+                if (HasCasterOwner())
                     return owner->GetRatingBonusValue(CR_HIT_SPELL);
 
                 int32 const auraHitChance = owner->GetTotalAuraModifier(SPELL_AURA_MOD_HIT_CHANCE, [](AuraEffect const* aurEff)
                 {
-                    return aurEff->GetSpellEffectInfo().IsEffect(SPELL_EFFECT_APPLY_AURA) && aurEff->GetSpellInfo()->EquippedItemClass == -1;
+                    return aurEff->GetSpellEffectInfo().IsEffect(SPELL_EFFECT_APPLY_AURA) && aurEff->GetSpellInfo()->EquippedItemClass == -1 && !aurEff->GetSpellInfo()->HasAttribute(SPELL_ATTR3_REQ_OFFHAND);
                 });
                 return owner->GetRatingBonusValue(CR_HIT_MELEE) + auraHitChance;
             }
 
             void CalculateAmountMeleeHit(AuraEffect const* /* aurEff */, int32& amount, bool& /*canBeRecalculated*/)
             {
-                amount += int32(GetOwnerHitChance()); // EG
+                float const hitChance = GetOwnerHitChance(); // EG
+                if (HasCasterOwner() && GetPetOwner()->GetClass() != CLASS_WARLOCK)
+                    amount += int32(hitChance * 8.0f / 17.0f);
+                else
+                    amount += int32(hitChance);
             }
 
             void CalculateAmountSpellHit(AuraEffect const* /* aurEff */, int32& amount, bool& /*canBeRecalculated*/)
@@ -169,13 +192,15 @@ class spell_gen_pet_calculate : public SpellScriptLoader
                 float const hitChance = GetOwnerHitChance(); // EG
                 if (GetPetOwner()->GetClass() == CLASS_WARLOCK)
                     amount += int32(hitChance) + int32(hitChance * 8.0f / 17.0f);
+                else if (HasCasterOwner())
+                    amount += int32(hitChance);
                 else
                     amount += int32(hitChance * 17.0f / 8.0f);
             }
 
             void CalculateAmountExpertise(AuraEffect const* /* aurEff */, int32& amount, bool& /*canBeRecalculated*/)
             {
-                amount += int32(GetOwnerHitChance() * 26.0f / (GetPetOwner()->GetClass() == CLASS_WARLOCK ? 17.0f : 8.0f)); // EG
+                amount += int32(GetOwnerHitChance() * 26.0f / (HasCasterOwner() ? 17.0f : 8.0f)); // EG
             }
 
             void CalculatePeriodic(AuraEffect const* /*aurEff*/, bool& isPeriodic, int32& amplitude) // EG
@@ -213,8 +238,11 @@ class spell_gen_pet_calculate : public SpellScriptLoader
                         DoEffectCalcAmount += AuraEffectCalcAmountFn(spell_gen_pet_calculate_AuraScript::CalculateAmountExpertise, EFFECT_2, SPELL_AURA_MOD_EXPERTISE);
                         break;
                     case SPELL_DEATH_KNIGHT_PET_SCALING_03:
-//                    case SPELL_SHAMAN_PET_HIT:
+                    case SPELL_FERAL_SPIRIT_PET_SCALING_04: // EG
                         DoEffectCalcAmount += AuraEffectCalcAmountFn(spell_gen_pet_calculate_AuraScript::CalculateAmountMeleeHit, EFFECT_0, SPELL_AURA_MOD_HIT_CHANCE);
+                        break;
+                    case SPELL_DRUID_PET_SCALING_04: // EG
+                        DoEffectCalcAmount += AuraEffectCalcAmountFn(spell_gen_pet_calculate_AuraScript::CalculateAmountMeleeHit, EFFECT_1, SPELL_AURA_MOD_HIT_CHANCE);
                         break;
                     case SPELL_PET_SCALING_MASTER_06: // EG
                         DoEffectCalcAmount += AuraEffectCalcAmountFn(spell_gen_pet_calculate_AuraScript::CalculateAmountSpellHit, EFFECT_0, SPELL_AURA_MOD_SPELL_HIT_CHANCE);
