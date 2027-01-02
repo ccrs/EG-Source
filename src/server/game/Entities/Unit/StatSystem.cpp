@@ -112,16 +112,8 @@ bool Player::UpdateStats(Stats stat)
 
     if (stat == STAT_STAMINA || stat == STAT_INTELLECT || stat == STAT_STRENGTH)
     {
-        Pet* pet = GetPet();
-        if (pet)
+        if (Guardian* pet = GetGuardianPet()) // EG
             pet->UpdateStats(stat);
-    }
-
-    if (stat == STAT_STAMINA || stat == STAT_INTELLECT) // EG
-    {
-        for (Unit* controlled : m_Controlled)
-            if (controlled->IsGuardian() && !controlled->IsPet() && static_cast<Guardian*>(controlled)->GetBonusStatFromOwner(stat) > 0.0f)
-                controlled->UpdateStats(stat);
     }
 
     switch (stat)
