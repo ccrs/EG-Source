@@ -172,17 +172,7 @@ class spell_gen_pet_calculate : public SpellScriptLoader
 
             void CalculateAmountExpertise(AuraEffect const* /* aurEff */, int32& amount, bool& /*canBeRecalculated*/)
             {
-                if (Player* owner = GetCaster()->GetOwner()->ToPlayer())
-                {
-                    // For others recalculate it from:
-                    float Expertise = 0.0f;
-                    // Increase hit from SPELL_AURA_MOD_EXPERTISE
-                    Expertise += owner->GetTotalAuraModifier(SPELL_AURA_MOD_EXPERTISE);
-                    // Increase Expertise from Expertise ratings
-                    Expertise += owner->GetRatingBonusValue(CR_EXPERTISE);
-
-                    amount += int32(Expertise);
-                }
+                amount += int32(GetOwnerHitChance() * 26.0f / (GetCaster()->GetOwner()->GetClass() == CLASS_WARLOCK ? 17.0f : 8.0f)); // EG
             }
 
             void CalculatePeriodic(AuraEffect const* /*aurEff*/, bool& isPeriodic, int32& amplitude) // EG
