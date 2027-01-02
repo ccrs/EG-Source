@@ -290,6 +290,10 @@ void Player::UpdateArmor()
     Pet* pet = GetPet();
     if (pet)
         pet->UpdateArmor();
+
+    for (Unit* controlled : m_Controlled) // EG
+        if (controlled->IsGuardian() && !controlled->IsPet())
+            controlled->UpdateArmor();
 }
 
 float Player::GetHealthBonusFromStamina()
@@ -1231,6 +1235,7 @@ enum PetStatSystemMisc // EG
     ENTRY_FIRE_ELEMENTAL = 15438,
     ENTRY_GHOUL = 26125,
     ENTRY_BLOODWORM = 28017,
+    ENTRY_SHADOWFIEND = 19668,
 
     SPELL_DK_GLYPH_OF_THE_GHOUL = 58686,
     SPELL_HUNTER_ANIMAL_HANDLER = 34453,
@@ -1382,7 +1387,7 @@ void Guardian::UpdateArmor()
     UnitMods unitMod = UNIT_MOD_ARMOR;
 
     // hunter pets gain 45% and other pets 35% of owner's armor value, ghouls none
-    if (IsPet() && !IsPetGhoul()) // EG
+    if ((IsPet() && !IsPetGhoul()) || IsSpiritWolf() || GetEntry() == ENTRY_TREANT || GetEntry() == ENTRY_SHADOWFIEND) // EG
         bonus_armor = float(CalculatePct(m_owner->GetArmor(), IsHunterPet() ? 45 : 35)); // EG
 
     value  = GetFlatModifierValue(unitMod, BASE_VALUE) - GetCreateStat(STAT_AGILITY); // EG
