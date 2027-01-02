@@ -1993,3 +1993,9 @@ UPDATE `creature_template` SET `unit_class` = 1 WHERE `entry` IN (3573, 3579, 39
 UPDATE `creature_template` SET `unit_class` = 2 WHERE `entry` IN (7779, 19477, 20157, 22818, 24232, 24259, 24420, 25757, 26341, 27664, 34879, 40281);
 UPDATE `creature_template` SET `unit_class` = 4 WHERE `entry` IN (34778, 35417, 36356, 36358, 39713);
 UPDATE `creature_template` SET `unit_class` = 8 WHERE `entry` = 22817;
+
+DELETE FROM `spell_script_names` WHERE `spell_id` IN (19591, 35695) AND `ScriptName` = 'spell_gen_pet_calculate'; -- Tamed Pet Passive 06, Pet Passive
+
+DELETE FROM `spell_script_names` WHERE `spell_id` = 35695 AND `ScriptName` = 'spell_warl_pet_passive';
+INSERT INTO `spell_script_names` (`spell_id`, `ScriptName`) VALUES
+(35695, 'spell_warl_pet_passive'); -- Pet Passive (Improved Demonic Tactics)

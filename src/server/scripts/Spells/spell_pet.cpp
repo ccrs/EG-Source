@@ -59,6 +59,7 @@ enum WarlockPetCalculate
      ENTRY_SUCCUBUS                     = 1863,
      ENTRY_IMP                          = 416,
      SPELL_WARLOCK_GLYPH_OF_VOIDWALKER  = 56247,
+     SPELL_WARLOCK_IMPROVED_DEMONIC_TACTICS = 54347, // EG
 };
 
 enum DKPetCalculate
@@ -673,7 +674,7 @@ public:
             return true;
         }
 
-        void CalculateAmountCritSpell(AuraEffect const* /* aurEff */, int32& amount, bool& /*canBeRecalculated*/)
+        void CalculateAmountCrit(AuraEffect const* /* aurEff */, int32& amount, bool& /*canBeRecalculated*/) // EG
         {
             if (Player* owner = GetCaster()->GetOwner()->ToPlayer())
             {
@@ -688,39 +689,32 @@ public:
                 // Increase crit spell from spell crit ratings
                 CritSpell += owner->GetRatingBonusValue(CR_CRIT_SPELL);
 
-                if (AuraApplication* improvedDemonicTacticsApp = owner->GetAuraApplicationOfRankedSpell(54347))
+                if (AuraApplication* improvedDemonicTacticsApp = owner->GetAuraApplicationOfRankedSpell(SPELL_WARLOCK_IMPROVED_DEMONIC_TACTICS)) // EG
                     if (Aura* improvedDemonicTactics = improvedDemonicTacticsApp->GetBase())
                         if (AuraEffect* improvedDemonicTacticsEffect = improvedDemonicTactics->GetEffect(EFFECT_0))
                             amount += CalculatePct(CritSpell, improvedDemonicTacticsEffect->GetAmount());
             }
         }
 
-        void CalculateAmountCritMelee(AuraEffect const* /* aurEff */, int32& amount, bool& /*canBeRecalculated*/)
+        void CalculatePeriodic(AuraEffect const* /*aurEff*/, bool& isPeriodic, int32& amplitude) // EG
         {
-            if (Player* owner = GetCaster()->GetOwner()->ToPlayer())
-            {
-                // For others recalculate it from:
-                float CritMelee = 0.0f;
-                // Crit from Agility
-                CritMelee += owner->GetMeleeCritFromAgility();
-                // Increase crit from SPELL_AURA_MOD_WEAPON_CRIT_PERCENT
-                CritMelee += owner->GetTotalAuraModifier(SPELL_AURA_MOD_WEAPON_CRIT_PERCENT);
-                // Increase crit from SPELL_AURA_MOD_CRIT_PCT
-                CritMelee += owner->GetTotalAuraModifier(SPELL_AURA_MOD_CRIT_PCT);
-                // Increase crit melee from melee crit ratings
-                CritMelee += owner->GetRatingBonusValue(CR_CRIT_MELEE);
+            isPeriodic = true;
+            amplitude = 5 * IN_MILLISECONDS;
+        }
 
-                if (AuraApplication* improvedDemonicTacticsApp = owner->GetAuraApplicationOfRankedSpell(54347))
-                    if (Aura* improvedDemonicTactics = improvedDemonicTacticsApp->GetBase())
-                        if (AuraEffect* improvedDemonicTacticsEffect = improvedDemonicTactics->GetEffect(EFFECT_0))
-                            amount += CalculatePct(CritMelee, improvedDemonicTacticsEffect->GetAmount());
-            }
+        void HandlePeriodic(AuraEffect const* aurEff)
+        {
+            PreventDefaultAction();
+            if (GetCaster() && GetCaster()->GetOwner())
+                GetEffect(aurEff->GetEffIndex())->RecalculateAmount();
         }
 
         void Register() override
         {
-            DoEffectCalcAmount += AuraEffectCalcAmountFn(spell_warl_pet_passive_AuraScript::CalculateAmountCritSpell, EFFECT_0, SPELL_AURA_MOD_SPELL_CRIT_CHANCE);
-            DoEffectCalcAmount += AuraEffectCalcAmountFn(spell_warl_pet_passive_AuraScript::CalculateAmountCritMelee, EFFECT_1, SPELL_AURA_MOD_WEAPON_CRIT_PERCENT);
+            DoEffectCalcAmount += AuraEffectCalcAmountFn(spell_warl_pet_passive_AuraScript::CalculateAmountCrit, EFFECT_0, SPELL_AURA_MOD_SPELL_CRIT_CHANCE); // EG
+            DoEffectCalcAmount += AuraEffectCalcAmountFn(spell_warl_pet_passive_AuraScript::CalculateAmountCrit, EFFECT_1, SPELL_AURA_MOD_WEAPON_CRIT_PERCENT);
+            DoEffectCalcPeriodic += AuraEffectCalcPeriodicFn(spell_warl_pet_passive_AuraScript::CalculatePeriodic, EFFECT_ALL, SPELL_AURA_ANY);
+            OnEffectPeriodic += AuraEffectPeriodicFn(spell_warl_pet_passive_AuraScript::HandlePeriodic, EFFECT_ALL, SPELL_AURA_ANY);
         }
     };
 
@@ -1729,5 +1723,6 @@ public:
 void AddSC_pet_spell_scripts()
 {
     new spell_gen_pet_calculate();
+    new spell_warl_pet_passive(); // EG
     new spell_dk_avoidance_passive();
 }
