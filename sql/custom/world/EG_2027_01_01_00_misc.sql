@@ -2029,3 +2029,14 @@ UPDATE `creature_template_addon` SET `auras` = '19483 61013' WHERE `entry` = 89;
 UPDATE `creature_template_addon` SET `auras` = '32233 67561' WHERE `entry` = 510; -- Water Elemental
 UPDATE `creature_template_addon` SET `auras` = '67561' WHERE `entry` = 31216; -- Mirror Image
 UPDATE `creature_template_addon` SET `auras` = '32233 67561' WHERE `entry` = 37994; -- Water Elemental (Glyph of Eternal Water)
+
+DELETE FROM `creature_template_addon` WHERE `entry` = 15352;
+INSERT INTO `creature_template_addon` (`entry`, `auras`) VALUES
+(15352, '32233'); -- Greater Earth Elemental
+
+UPDATE `creature_template_addon` SET `auras` = '19483 32233 61013' WHERE `entry` = 89; -- Infernal
+UPDATE `creature_template_addon` SET `auras` = '32233 35672 67561' WHERE `entry` = 1964; -- Treant
+UPDATE `creature_template_addon` SET `auras` = '32233 61013' WHERE `entry` = 11859; -- Doomguard
+UPDATE `creature_template_addon` SET `auras` = '32233' WHERE `entry` = 15438; -- Greater Fire Elemental
+UPDATE `creature_template_addon` SET `auras` = '32233 61783 67561' WHERE `entry` = 29264; -- Spirit Wolf
+UPDATE `creature_template_addon` SET `auras` = '32233 67561' WHERE `entry` = 31216; -- Mirror Image
