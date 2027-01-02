@@ -20,6 +20,7 @@
 #include "SpellAuraEffects.h"
 #include "SpellInfo.h"
 #include "SpellScript.h"
+#include "TemporarySummon.h"
 
 // 43263 - Ghoul Taunt
 class EG_spell_dk_ghoul_taunt : public SpellScript
@@ -174,6 +175,28 @@ class EG_spell_dk_deathchill : public AuraScript
     }
 };
 
+// 51905 - Death Knight Rune Weapon Scaling 01
+class EG_spell_dk_rune_weapon_scaling_01 : public AuraScript
+{
+    PrepareAuraScript(EG_spell_dk_rune_weapon_scaling_01);
+
+    bool Load() override
+    {
+        return GetCaster() && GetCaster()->IsMinion() && GetCaster()->ToMinion()->IsRuneWeapon() && GetCaster()->ToMinion()->GetOwner()->GetTypeId() == TYPEID_PLAYER;
+    }
+
+    void CalculateAmountCrit(AuraEffect const* /*aurEff*/, int32& amount, bool& canBeRecalculated)
+    {
+        canBeRecalculated = false;
+        amount = int32(std::lround(GetCaster()->ToMinion()->GetOwner()->GetUnitCriticalChanceDone(BASE_ATTACK) - GetCaster()->GetUnitCriticalChanceDone(BASE_ATTACK)));
+    }
+
+    void Register() override
+    {
+        DoEffectCalcAmount += AuraEffectCalcAmountFn(EG_spell_dk_rune_weapon_scaling_01::CalculateAmountCrit, EFFECT_0, SPELL_AURA_MOD_CRIT_PCT);
+    }
+};
+
 void AddSC_EG_dk_spell_scripts()
 {
     RegisterSpellScript(EG_spell_dk_blood_boil);
@@ -181,5 +204,6 @@ void AddSC_EG_dk_spell_scripts()
     RegisterSpellScript(EG_spell_dk_deathchill);
     RegisterSpellScript(EG_spell_dk_ghoul_taunt);
     RegisterSpellScript(EG_spell_dk_rune_damage);
+    RegisterSpellScript(EG_spell_dk_rune_weapon_scaling_01);
     RegisterSpellScript(EG_spell_dk_obliterate);
 }

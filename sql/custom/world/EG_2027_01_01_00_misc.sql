@@ -2067,6 +2067,12 @@ INSERT INTO `spell_script_names` (`spell_id`, `ScriptName`) VALUES
 (-45462, 'spell_dk_threat_of_thassarian'), -- Plague Strike
 (56815, 'spell_dk_threat_of_thassarian'); -- Rune Strike
 
+UPDATE `spell_dbc` SET `Effect1` = 6, `EffectImplicitTargetA1` = 1, `EffectApplyAuraName1` = 290 WHERE `Id` = 51905; -- Death Knight Rune Weapon Scaling 01
+
+DELETE FROM `spell_script_names` WHERE `spell_id` = 51905 AND `ScriptName` = 'EG_spell_dk_rune_weapon_scaling_01';
+INSERT INTO `spell_script_names` (`spell_id`, `ScriptName`) VALUES
+(51905, 'EG_spell_dk_rune_weapon_scaling_01'); -- Death Knight Rune Weapon Scaling 01
+
 DELETE FROM `spell_proc` WHERE `SpellId` IN (49796, 51124);
 INSERT INTO `spell_proc` (`SpellId`, `SchoolMask`, `SpellFamilyName`, `SpellFamilyMask0`, `SpellFamilyMask1`, `SpellFamilyMask2`, `ProcFlags`, `SpellTypeMask`, `SpellPhaseMask`, `HitMask`, `AttributesMask`, `DisableEffectsMask`, `ProcsPerMinute`, `Chance`, `Cooldown`, `Charges`) VALUES
 (49796, 0, 15, 2, 131078, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0), -- Deathchill
