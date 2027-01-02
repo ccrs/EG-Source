@@ -2043,3 +2043,7 @@ UPDATE `creature_template_addon` SET `auras` = '32233 67561' WHERE `entry` = 312
 
 DELETE FROM `spell_script_names` WHERE `spell_id` IN (70402, 72511, 72512, 72513) AND `ScriptName` = 'spell_abomination_mutated_transformation'; -- Mutated Transformation
 DELETE FROM `spell_script_names` WHERE `spell_id` IN (71446, 71478, 71479, 71480) AND `ScriptName` = 'spell_blood_queen_twilight_bloodbolt'; -- Twilight Bloodbolt
+
+DELETE FROM `spell_script_names` WHERE `spell_id` = 53386 AND `ScriptName` = 'EG_spell_dk_cinderglacier';
+INSERT INTO `spell_script_names` (`spell_id`, `ScriptName`) VALUES
+(53386, 'EG_spell_dk_cinderglacier'); -- Cinderglacier

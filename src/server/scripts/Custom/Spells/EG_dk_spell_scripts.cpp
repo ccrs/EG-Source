@@ -130,9 +130,27 @@ class EG_spell_dk_blood_boil : public SpellScript
     }
 };
 
+// 53386 - Cinderglacier
+class EG_spell_dk_cinderglacier : public AuraScript
+{
+    PrepareAuraScript(EG_spell_dk_cinderglacier);
+
+    bool CheckProc(ProcEventInfo& eventInfo)
+    {
+        SpellInfo const* spellInfo = eventInfo.GetSpellInfo();
+        return spellInfo && !spellInfo->HasAttribute(SPELL_ATTR3_REQ_OFFHAND);
+    }
+
+    void Register() override
+    {
+        DoCheckProc += AuraCheckProcFn(EG_spell_dk_cinderglacier::CheckProc);
+    }
+};
+
 void AddSC_EG_dk_spell_scripts()
 {
     RegisterSpellScript(EG_spell_dk_blood_boil);
+    RegisterSpellScript(EG_spell_dk_cinderglacier);
     RegisterSpellScript(EG_spell_dk_ghoul_taunt);
     RegisterSpellScript(EG_spell_dk_rune_damage);
     RegisterSpellScript(EG_spell_dk_obliterate);
