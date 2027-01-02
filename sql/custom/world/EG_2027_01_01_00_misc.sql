@@ -1988,3 +1988,8 @@ UPDATE `creature_template` SET `ArmorModifier` = 4.96 WHERE `entry` = 30270; -- 
 UPDATE `creature_template` SET `ArmorModifier` = 2.9815 WHERE `entry` = 30301; -- Tamed Jormungar
 UPDATE `creature_template` SET `ArmorModifier` = 2.8366 WHERE `entry` = 33060; -- Salvaged Siege Engine
 UPDATE `creature_template` SET `ArmorModifier` = 2.8366 WHERE `entry` = 33067; -- Salvaged Siege Turret
+
+UPDATE `creature_template` SET `unit_class` = 1 WHERE `entry` IN (3573, 3579, 3904, 3906, 3907, 3908, 3909, 3911, 3913, 6012, 6112, 7366, 7367, 7368, 7402, 7403, 7412, 7413, 7414, 7415, 7416, 7423, 7464, 7465, 7466, 7467, 7468, 7469, 9637, 24411);
+UPDATE `creature_template` SET `unit_class` = 2 WHERE `entry` IN (7779, 19477, 20157, 22818, 24232, 24259, 24420, 25757, 26341, 27664, 34879, 40281);
+UPDATE `creature_template` SET `unit_class` = 4 WHERE `entry` IN (34778, 35417, 36356, 36358, 39713);
+UPDATE `creature_template` SET `unit_class` = 8 WHERE `entry` = 22817;
